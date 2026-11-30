@@ -58,7 +58,12 @@ export function findingMarkdown(
     block(L.references, list(f.references)),
     block(
       L.evidence,
-      list(captions.map((c, i) => `${L.figure} ${i + 1}${c.trim() ? `: ${c.trim()}` : ''}`)),
+      [
+        list(captions.map((c, i) => `${L.figure} ${i + 1}${c.trim() ? `: ${c.trim()}` : ''}`)),
+        captions.length ? (f.evidenceCaption?.replace(/\s+/g, ' ').trim() ?? '') : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
     ),
   ].filter(Boolean);
   // Sub-headings follow the finding heading level.

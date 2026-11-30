@@ -14,6 +14,14 @@ const finding = (patch: Partial<Finding> = {}): Finding => ({
   ...patch,
 });
 
+describe('findingMarkdown evidence', () => {
+  it('adds the caption for all the evidence after the figures', () => {
+    const md = findingMarkdown(finding({ evidenceCaption: 'Taken on\n12 May' }), ['A', ''], 'en');
+    expect(md).toContain('- Figure 1: A\n- Figure 2\n\nTaken on 12 May\n');
+    expect(findingMarkdown(finding({ evidenceCaption: 'Alone' }), [], 'en')).not.toContain('Alone');
+  });
+});
+
 describe('findingMarkdown', () => {
   it('writes every section in order, keeping Markdown-lite as is', () => {
     const recs = [

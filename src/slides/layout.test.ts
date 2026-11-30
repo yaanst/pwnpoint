@@ -229,6 +229,19 @@ describe('evidence on the slide', () => {
     );
     expect(s.elements.filter((e) => e.kind === 'image')).toHaveLength(2);
   });
+  it('shows the caption for all the evidence under the images', () => {
+    const f = finding({ evidenceCaption: 'Captured on 12 May' });
+    const s = buildFindingSlide(f, ev(2), DEFAULT_THEME, fakeMeasure);
+    const group = first(s, 'evidence-caption');
+    expect(textOf(group)).toBe('Captured on 12 May');
+    for (const e of s.elements) {
+      if (e.kind === 'image') expect(e.y + e.h).toBeLessThanOrEqual(group.y);
+    }
+    // No images: no group caption.
+    expect(texts(buildFindingSlide(f, [], DEFAULT_THEME, fakeMeasure), 'evidence-caption')).toEqual(
+      [],
+    );
+  });
 });
 
 describe('buildCoverSlide', () => {

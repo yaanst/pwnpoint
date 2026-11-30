@@ -158,6 +158,21 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
         />
 
         <EvidencePanel vault={vault} finding={f} />
+        <div class="field">
+          <label for="f-evidence-caption">Caption for all the evidence</label>
+          <input
+            id="f-evidence-caption"
+            type="text"
+            maxLength={1000}
+            value={f.evidenceCaption ?? ''}
+            aria-describedby="f-evidence-caption-hint"
+            onInput={(e) => update({ evidenceCaption: e.currentTarget.value })}
+          />
+          <p class="hint" id="f-evidence-caption-hint">
+            Optional. Shown under the screenshots on the slides, in addition to each image's own
+            caption.
+          </p>
+        </div>
 
         <CvssCalculator
           value={f.cvss}

@@ -65,6 +65,8 @@ test('shows a live 16:9 slide preview with title, severity, CVSS and evidence', 
   await page.getByLabel('Caption for evidence 1').fill('Hash cracked in 4 minutes');
   await page.getByLabel('Caption for evidence 1').press('Enter');
   await expect(preview(page)).toContainText('Hash cracked in 4 minutes');
+  await page.getByLabel('Caption for all the evidence').fill('Lab, 12 May');
+  await expect(preview(page)).toContainText('Lab, 12 May');
 });
 
 test('warns when text overflows instead of shrinking it', async ({ page }) => {
