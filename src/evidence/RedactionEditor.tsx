@@ -15,8 +15,13 @@ import {
 import { pixelsToPng, pngToPixels } from './image';
 import { type Evidence, getEvidenceBytes, replaceEvidenceImage } from './repository';
 
-type Tool = 'box' | 'pixelate' | 'crop';
-const TOOL_LABEL: Record<Tool, string> = { box: 'Black box', pixelate: 'Pixelate', crop: 'Crop' };
+type Tool = 'box' | 'pixelate' | 'highlight' | 'crop';
+const TOOL_LABEL: Record<Tool, string> = {
+  box: 'Black box',
+  pixelate: 'Pixelate',
+  highlight: 'Red frame',
+  crop: 'Crop',
+};
 const SIZE_LABEL: Record<PixelSize, string> = {
   large: 'Large (safest)',
   medium: 'Medium',
@@ -31,7 +36,7 @@ interface Props {
 }
 
 /**
- * Redact (black boxes, pixelation) and crop an evidence image. Edits are previewed live; "Apply"
+ * Redact (black boxes, pixelation), highlight (red frames) and crop an evidence image. Edits are previewed live; "Apply"
  * flattens them into a new image shown for review, and the stored original is only replaced
  * once the user confirms.
  */
@@ -109,7 +114,8 @@ export function RedactionEditor({ vault, evidence, onSaved, onClose }: Props) {
     const r = clampRect(rect, source.width, source.height);
     if (isEmpty(r)) return;
     if (tool === 'crop') setCropRect(r);
-    else if (tool === 'box') setRedactions((list) => [...list, { kind: 'box', rect: r }]);
+    else if (tool === 'box' || tool === 'highlight')
+      setRedactions((list) => [...list, { kind: tool, rect: r }]);
     else setRedactions((list) => [...list, { kind: 'pixelate', rect: r, size: pixelSize }]);
   };
 
@@ -137,7 +143,7 @@ export function RedactionEditor({ vault, evidence, onSaved, onClose }: Props) {
         onClose();
       }}
     >
-      <h2 id="redact-title">{result ? 'Review the redacted image' : 'Redact and crop'}</h2>
+      <h2 id="redact-title">{result ? 'Review the edited image' : 'Redact, highlight and crop'}</h2>
 
       {!result && (
         <>
@@ -229,9 +235,9 @@ export function RedactionEditor({ vault, evidence, onSaved, onClose }: Props) {
           <ul class="regions" aria-label="Edits">
             {redactions.map((r, i) => (
               <li key={i}>
-                {r.kind === 'box'
-                  ? 'Black box'
-                  : `Pixelate, ${pixelBlockSize(r.rect, r.size)} px squares,`}{' '}
+                {r.kind === 'pixelate'
+                  ? `Pixelate, ${pixelBlockSize(r.rect, r.size)} px squares,`
+                  : TOOL_LABEL[r.kind]}{' '}
                 at {r.rect.x},{r.rect.y} ({r.rect.w} × {r.rect.h} px){' '}
                 <button
                   type="button"
