@@ -55,6 +55,19 @@ describe('buildFindingSlides', () => {
     expect(s?.warnings).toEqual([]);
   });
 
+  it('lists the steps to reproduce, numbered, after the impact', () => {
+    const [s] = slides(
+      finding({ impact: 'Data theft', steps: ['Open the search', ' ', "Send `q=1'`"] }),
+    );
+    expect(byRole(s, 'heading').map((e) => textOf(e)[0])).toEqual([
+      'Description',
+      'Impact',
+      'Steps to reproduce',
+    ]);
+    const steps = byRole(s, 'section').at(-1);
+    expect(steps && textOf(steps)).toEqual(['1. Open the search', "2. Send q=1'"]);
+  });
+
   it('shows up to 4 images and warns about the rest', () => {
     const [s] = slides(finding(), ev(5));
     expect(s?.elements.filter((e) => e.kind === 'image')).toHaveLength(4);

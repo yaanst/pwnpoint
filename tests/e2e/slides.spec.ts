@@ -54,6 +54,10 @@ test('shows a live 16:9 slide preview with title, severity, CVSS and evidence', 
   await expect(preview(page)).toContainText('Base score');
   await expect(preview(page)).toContainText('9.8');
   await expect(preview(page)).toContainText('Impact');
+  await page.getByRole('button', { name: '+ Add step' }).click();
+  await page.getByRole('textbox', { name: 'Step 1' }).fill('Request a TGS');
+  await expect(preview(page)).toContainText('Steps to reproduce');
+  await expect(preview(page)).toContainText('1. Request a TGS');
   await expect(preview(page).locator('tspan', { hasText: 'gMSA' })).toHaveAttribute(
     'font-weight',
     'bold',

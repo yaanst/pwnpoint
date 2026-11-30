@@ -133,7 +133,8 @@ easily with smaller squares.
 
 Each finding shows a live 16:9 slide preview next to the editor (on wide screens). A finding
 always looks the same, in its preview, its own export, the project deck and the full report: the
-report layout, with the CVSS table, affected assets, description and impact on the left, up to
+report layout, with the CVSS table, affected assets, description, impact and numbered steps to
+reproduce on the left, up to
 4 screenshots on the right (a 2 × 2 grid, with a warning from 3 on since they get small), and the
 linked recommendations at the bottom. Text is never shrunk to fit: the preview marks what
 overflows and says what to shorten.
