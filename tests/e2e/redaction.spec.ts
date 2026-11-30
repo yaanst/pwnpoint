@@ -74,7 +74,7 @@ test('draws a black box with the mouse and replaces the image only after confirm
   await expect(dialog(page).getByRole('list', { name: 'Edits' })).toContainText('Black box at');
   await dialog(page).getByRole('button', { name: 'Apply…' }).click();
   await expect(
-    dialog(page).getByRole('heading', { name: 'Review the redacted image' }),
+    dialog(page).getByRole('heading', { name: 'Review the edited image' }),
   ).toBeVisible();
   await expect(dialog(page)).toContainText('Until you confirm, the original is kept.');
   await dialog(page).getByRole('button', { name: 'Replace original' }).click();
@@ -157,4 +157,18 @@ test('pixelates with smaller squares when asked', async ({ page }) => {
   const edits = dialog(page).getByRole('list', { name: 'Edits' });
   await expect(edits).toContainText('Pixelate, 35 px squares');
   await expect(edits).toContainText('Pixelate, 9 px squares');
+});
+
+test('highlights an area with a red frame', async ({ page }) => {
+  await setup(page);
+  await openEditor(page);
+  await dialog(page).getByLabel('Red frame').check();
+  await dragOnImage(page, [50, 50], [150, 100]);
+  await expect(dialog(page).getByRole('list', { name: 'Edits' })).toContainText('Red frame at');
+  await dialog(page).getByRole('button', { name: 'Apply…' }).click();
+  await dialog(page).getByRole('button', { name: 'Replace original' }).click();
+  await openEditor(page);
+  expect(await pixel(page, 50, 75)).toEqual([230, 0, 0]); // the frame
+  expect(await pixel(page, 100, 75)).toEqual([255, 255, 255]); // inside is untouched
+  expect(await pixel(page, 40, 75)).toEqual([255, 255, 255]); // outside too
 });

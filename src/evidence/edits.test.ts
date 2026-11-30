@@ -7,6 +7,8 @@ import {
   pixelate,
   pixelBlockSize,
   rectFromPoints,
+  highlightWidth,
+  strokeRed,
 } from './edits';
 
 /** Image where every pixel has a distinct value: R = x, G = y, B = (x * y) % 256. */
@@ -137,5 +139,38 @@ describe('crop and applyEdits', () => {
 
   it('ignores an empty crop', () => {
     expect(applyEdits(gradient(10, 10), [], { x: 3, y: 3, w: 0, h: 5 }).width).toBe(10);
+  });
+});
+
+describe('strokeRed', () => {
+  it('draws an opaque red frame just inside the area and leaves the inside and outside', () => {
+    const p = gradient(40, 40);
+    const before = gradient(40, 40);
+    strokeRed(p, { x: 10, y: 10, w: 20, h: 20 }, 3);
+    const red = [230, 0, 0, 255];
+    expect(px(p, 10, 10)).toEqual(red); // corner
+    expect(px(p, 12, 20)).toEqual(red); // left edge, 3 px thick
+    expect(px(p, 29, 20)).toEqual(red); // right edge
+    expect(px(p, 20, 27)).toEqual(red); // bottom edge
+    expect(px(p, 13, 20)).toEqual(px(before, 13, 20)); // inside untouched
+    expect(px(p, 9, 20)).toEqual(px(before, 9, 20)); // outside untouched
+  });
+
+  it('fills a rectangle thinner than two lines instead of overflowing it', () => {
+    const p = gradient(20, 20);
+    strokeRed(p, { x: 5, y: 5, w: 4, h: 2 }, 3);
+    for (let y = 5; y < 7; y++)
+      for (let x = 5; x < 9; x++) expect(px(p, x, y)).toEqual([230, 0, 0, 255]);
+    expect(px(p, 9, 5)).not.toEqual([230, 0, 0, 255]);
+  });
+
+  it('scales the line with the image and is applied by applyEdits', () => {
+    expect(highlightWidth(400, 300)).toBe(3);
+    expect(highlightWidth(2560, 1440)).toBe(8);
+    const out = applyEdits(gradient(40, 40), [
+      { kind: 'highlight', rect: { x: 0, y: 0, w: 40, h: 40 } },
+    ]);
+    expect(px(out, 0, 20)).toEqual([230, 0, 0, 255]);
+    expect(px(out, 20, 20)).toEqual(px(gradient(40, 40), 20, 20));
   });
 });

@@ -1,5 +1,5 @@
 /**
- * Redaction and crop as pure operations on RGBA pixels, so they can be unit-tested and
+ * Redaction, highlight and crop as pure operations on RGBA pixels, so they can be unit-tested and
  * applied at full resolution regardless of how the image is displayed.
  */
 
@@ -14,8 +14,18 @@ export interface Rect {
 export type PixelSize = 'large' | 'medium' | 'small';
 export const PIXEL_SIZES: readonly PixelSize[] = ['large', 'medium', 'small'];
 
+/** An image edit: hide (black box, pixelation) or highlight (red frame) an area. */
 export type Redaction =
-  { kind: 'box'; rect: Rect } | { kind: 'pixelate'; rect: Rect; size?: PixelSize };
+  | { kind: 'box'; rect: Rect }
+  | { kind: 'pixelate'; rect: Rect; size?: PixelSize }
+  | { kind: 'highlight'; rect: Rect };
+
+/** Colour of the highlight frame. */
+export const HIGHLIGHT_RGB = [230, 0, 0] as const;
+
+/** Frame thickness for an image: at least 3 px, thicker on large screenshots. */
+export const highlightWidth = (width: number, height: number) =>
+  Math.max(3, Math.round(Math.max(width, height) / 320));
 
 export interface Pixels {
   data: Uint8ClampedArray;
@@ -110,6 +120,23 @@ export function pixelate(p: Pixels, rect: Rect, block = pixelBlockSize(rect)): v
   }
 }
 
+/** Draws a red frame `line` px thick just inside the rectangle (the inside is left as is). */
+export function strokeRed(p: Pixels, rect: Rect, line = highlightWidth(p.width, p.height)): void {
+  const r = clampRect(rect, p.width, p.height);
+  const t = Math.max(1, Math.min(line, Math.ceil(r.w / 2), Math.ceil(r.h / 2)));
+  for (let y = r.y; y < r.y + r.h; y++) {
+    const edgeRow = y < r.y + t || y >= r.y + r.h - t;
+    for (let x = r.x; x < r.x + r.w; x++) {
+      if (!edgeRow && x >= r.x + t && x < r.x + r.w - t) continue;
+      const i = (y * p.width + x) * 4;
+      p.data[i] = HIGHLIGHT_RGB[0];
+      p.data[i + 1] = HIGHLIGHT_RGB[1];
+      p.data[i + 2] = HIGHLIGHT_RGB[2];
+      p.data[i + 3] = 255;
+    }
+  }
+}
+
 /** Copy of a rectangle of the image. */
 export function crop(p: Pixels, rect: Rect): Pixels {
   const r = clampRect(rect, p.width, p.height);
@@ -130,6 +157,7 @@ export function applyEdits(source: Pixels, redactions: Redaction[], cropRect?: R
   };
   for (const r of redactions) {
     if (r.kind === 'box') fillBlack(p, r.rect);
+    else if (r.kind === 'highlight') strokeRed(p, r.rect);
     else pixelate(p, r.rect, pixelBlockSize(r.rect, r.size));
   }
   return cropRect && !isEmpty(clampRect(cropRect, p.width, p.height)) ? crop(p, cropRect) : p;
