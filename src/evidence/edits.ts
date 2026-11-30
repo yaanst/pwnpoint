@@ -10,7 +10,12 @@ export interface Rect {
   h: number;
 }
 
-export type Redaction = { kind: 'box'; rect: Rect } | { kind: 'pixelate'; rect: Rect };
+/** Pixelation square size, relative to the area: large is the safest. */
+export type PixelSize = 'large' | 'medium' | 'small';
+export const PIXEL_SIZES: readonly PixelSize[] = ['large', 'medium', 'small'];
+
+export type Redaction =
+  { kind: 'box'; rect: Rect } | { kind: 'pixelate'; rect: Rect; size?: PixelSize };
 
 export interface Pixels {
   data: Uint8ClampedArray;
@@ -54,12 +59,21 @@ export function fillBlack(p: Pixels, rect: Rect): void {
   }
 }
 
+/** Per size: the share of the area's shorter side one square covers, and its minimum in px. */
+const PIXEL_RULES: Record<PixelSize, { divisor: number; min: number }> = {
+  large: { divisor: 4, min: 16 },
+  medium: { divisor: 8, min: 8 },
+  small: { divisor: 16, min: 4 },
+};
+
 /**
- * Block size for pixelation: coarse on purpose (at least 16 px, and at least 1/4 of the
- * shorter side of the area), because fine pixelation of text can be reversed.
+ * Block size for pixelation. Large (the default) is coarse on purpose: at least 16 px and 1/4 of
+ * the shorter side of the area, because fine pixelation of text can be reversed. Medium and small
+ * give smaller squares (at least 8 and 4 px) when a coarse look hides too much context.
  */
-export function pixelBlockSize(rect: Rect): number {
-  return Math.max(16, Math.ceil(Math.min(rect.w, rect.h) / 4));
+export function pixelBlockSize(rect: Rect, size: PixelSize = 'large'): number {
+  const { divisor, min } = PIXEL_RULES[size];
+  return Math.max(min, Math.ceil(Math.min(rect.w, rect.h) / divisor));
 }
 
 /** Replaces each block of the rectangle by its average colour (fully opaque). */
@@ -116,7 +130,7 @@ export function applyEdits(source: Pixels, redactions: Redaction[], cropRect?: R
   };
   for (const r of redactions) {
     if (r.kind === 'box') fillBlack(p, r.rect);
-    else pixelate(p, r.rect);
+    else pixelate(p, r.rect, pixelBlockSize(r.rect, r.size));
   }
   return cropRect && !isEmpty(clampRect(cropRect, p.width, p.height)) ? crop(p, cropRect) : p;
 }

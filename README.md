@@ -119,8 +119,10 @@ piece of metadata, and only the image data chunks are kept in the stored PNG. Im
 
 To hide secrets, open **Redact / crop** on a screenshot: draw black boxes or pixelated areas
 (with the mouse or by entering coordinates) and crop. **Apply** shows the flattened result; the
-original is only replaced when you confirm, and the hidden pixels are gone for good. Prefer black
-boxes for passwords, tokens and keys: pixelated text can sometimes be reconstructed.
+original is only replaced when you confirm, and the hidden pixels are gone for good. Pixelation
+has a **Square size**: Large (default, the safest), Medium or Small, relative to the area. Prefer
+black boxes for passwords, tokens and keys: pixelated text can sometimes be reconstructed, more
+easily with smaller squares.
 
 ## Slides
 
