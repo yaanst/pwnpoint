@@ -87,7 +87,7 @@ test('exports one finding as .pptx, PNG and Markdown', async ({ page }) => {
   expect(pptx.d.suggestedFilename()).toBe('VLN.01-Kerberoastable-service-account.pptx');
   const files = unzipStored(pptx.bytes);
   const xml = slideXml(files, 1);
-  expect(xml).toContain('<a:t>Kerberoastable service account</a:t>');
+  expect(xml).toContain('<a:t>VLN.01 – Kerberoastable service account</a:t>');
   expect(xml).toContain('descr="Hash cracked"');
   expect(files.has('ppt/media/image1.png')).toBe(true);
   await expect(page.getByTestId('export-status')).toHaveText('PowerPoint file downloaded.');
@@ -130,8 +130,8 @@ test('exports a project deck with a cover and findings ordered by severity', asy
   const files = unzipStored(deck.bytes);
   expect(slideXml(files, 1)).toContain('<a:t>ACME 2026</a:t>');
   expect(slideXml(files, 1)).toContain('2 findings');
-  expect(slideXml(files, 2)).toContain('<a:t>SQL injection</a:t>'); // High first
-  expect(slideXml(files, 3)).toContain('<a:t>Weak TLS</a:t>');
+  expect(slideXml(files, 2)).toContain('– SQL injection</a:t>'); // High first
+  expect(slideXml(files, 3)).toContain('– Weak TLS</a:t>');
   expect(files.has('ppt/slides/slide4.xml')).toBe(false);
   await expect(page.getByTestId('project-export-status')).toHaveText('Deck downloaded: 3 slides.');
 

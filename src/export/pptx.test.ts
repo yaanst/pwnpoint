@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { newFinding } from '../findings/model';
-import { buildCoverSlide, buildFindingSlide, type Slide } from '../slides/layout';
-import { SAMPLE_FINDING } from '../slides/sample';
+import { buildFindingSlides } from '../report/deck';
+import {
+  buildCoverSlide,
+  SLIDE_H,
+  SLIDE_W,
+  type Slide,
+  textBox,
+  toParagraphs,
+} from '../slides/layout';
+import { SAMPLE_FINDING, SAMPLE_PROJECT } from '../slides/sample';
 import { fakeMeasure } from '../slides/testing';
-import { DEFAULT_THEME } from '../slides/theme';
+import { DEFAULT_THEME, type SlideTheme } from '../slides/theme';
 import { base64ToBytes } from '../util/base64';
 import { buildPptx, type PptxOptions } from './pptx';
 import { unzipStored } from './zip';
@@ -20,7 +28,42 @@ const opts: PptxOptions = {
 };
 const theme = { ...DEFAULT_THEME, logo: { bytes: TINY_PNG, width: 4, height: 1 } };
 const evidence = [{ id: 'ev1', width: 800, height: 600, caption: 'Login page' }];
-const findingSlide = () => buildFindingSlide(SAMPLE_FINDING, evidence, theme, fakeMeasure);
+const slideOf = (finding = SAMPLE_FINDING, ev = evidence, t: SlideTheme = theme): Slide => {
+  const [s] = buildFindingSlides(
+    { project: SAMPLE_PROJECT, finding, evidence: ev, recommendations: [] },
+    t,
+    fakeMeasure,
+  );
+  if (!s) throw new Error('no slide');
+  return s;
+};
+const findingSlide = () => slideOf();
+/** A slide with formatted text, a line and a rounded rectangle, to check the shapes written. */
+const formattingSlide = (): Slide => ({
+  width: SLIDE_W,
+  height: SLIDE_H,
+  background: '#ffffff',
+  warnings: [],
+  elements: [
+    textBox(
+      toParagraphs('An **unauthenticated** user sets `q`.\n- one bullet'),
+      {
+        role: 'body',
+        x: 1,
+        y: 1,
+        w: 8,
+        h: 2,
+        sizePt: 12,
+        color: '#000000',
+        family: 'Calibri',
+        monoFamily: 'Consolas',
+      },
+      fakeMeasure,
+    ),
+    { kind: 'line', x1: 1, y1: 4, x2: 9, y2: 4, color: '#0b5cad', widthPt: 1.5 },
+    { kind: 'rect', x: 1, y: 5, w: 2, h: 0.5, fill: '#a4161a', radius: 0.25 },
+  ],
+});
 const text = (files: Map<string, Uint8Array>, name: string) => {
   const data = files.get(name);
   if (!data) throw new Error(`missing ${name}`);
@@ -75,24 +118,24 @@ describe('buildPptx', () => {
   });
 
   it('keeps text as native, editable runs with bold, code font and bullets', () => {
-    const xml = text(unzipStored(buildPptx([findingSlide()], {}, opts)), 'ppt/slides/slide1.xml');
-    expect(xml).toContain('<a:t>SQL injection in the customer portal search</a:t>');
+    const xml = text(
+      unzipStored(buildPptx([formattingSlide()], {}, opts)),
+      'ppt/slides/slide1.xml',
+    );
     expect(xml).toMatch(
       /<a:rPr lang="en-US" sz="1200" b="1"[^>]*>.*?<\/a:rPr><a:t>unauthenticated<\/a:t>/,
     );
     expect(xml).toMatch(/<a:latin typeface="Consolas"\/>.*?<\/a:rPr><a:t>q<\/a:t>/);
     expect(xml).toContain('<a:buChar char="•"/>');
-    expect(xml).toContain('<p:cxnSp>'); // the accent rule is a native line
-    expect(xml).toContain('prst="roundRect"'); // the severity badge
+    expect(xml).toContain('<p:cxnSp>'); // lines are native connectors
+    expect(xml).toContain('prst="roundRect"'); // rounded rectangles keep their corners
   });
 
   it('escapes user text and drops characters XML forbids', () => {
     const f = { ...newFinding('f', 'p', 1, 0), title: 'a < b & "c" \u0001 \ud800' };
-    const files = unzipStored(
-      buildPptx([buildFindingSlide(f, [], DEFAULT_THEME, fakeMeasure)], {}, opts),
-    );
+    const files = unzipStored(buildPptx([slideOf(f, [], DEFAULT_THEME)], {}, opts));
     expect(text(files, 'ppt/slides/slide1.xml')).toContain(
-      '<a:t>a &lt; b &amp; &quot;c&quot;  </a:t>',
+      '<a:t>VLN.01 – a &lt; b &amp; &quot;c&quot;  </a:t>',
     );
     expect(text(files, 'docProps/core.xml')).toContain(
       '<dc:title>Acme &amp; Co &lt;test&gt;</dc:title>',

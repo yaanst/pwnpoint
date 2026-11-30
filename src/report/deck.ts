@@ -81,10 +81,15 @@ const LEVEL_SEVERITY = {
 } as const;
 
 const running = (ctx: Ctx, m: MissionDetails) =>
-  `${ctx.L.title} – ${[m.client, m.product]
-    .map((s) => s.trim())
+  [
+    ctx.L.title,
+    [m.client, m.product]
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' '),
+  ]
     .filter(Boolean)
-    .join(' ')}`;
+    .join(' – ');
 
 function contentSlide(
   ctx: Ctx,
@@ -970,4 +975,35 @@ export function buildReportDeck(
     if (i > 0 && i < slides.length - 1) slide.elements.push(...footer(ctx, i + 1));
   });
   return { slides, sections };
+}
+
+export interface FindingSlidesInput {
+  project: Project;
+  finding: Finding;
+  /** The finding's evidence, in order. */
+  evidence: EvidenceRef[];
+  /** The project's recommendations (those linked to the finding are shown). */
+  recommendations: Recommendation[];
+}
+
+/**
+ * One finding's slides on their own (finding preview, single-finding and project exports): the
+ * report deck's vulnerability slides, so a finding always looks the same, numbered from
+ * `firstPage`.
+ */
+export function buildFindingSlides(
+  input: FindingSlidesInput,
+  theme: SlideTheme,
+  measure: Measure,
+  firstPage = 1,
+): Slide[] {
+  const ctx = makeCtx(theme, measure);
+  const m = { ...EMPTY_MISSION, ...input.project.mission };
+  const { finding: f } = input;
+  const linked = input.recommendations.filter((r) => r.findingIds.includes(f.id));
+  return vulnerabilitySlides(ctx, f, input.evidence, linked, input.project).map((b, i) => {
+    const slide = contentSlide(ctx, m, 'vulnerabilities', b.title, b.elements, b.warnings);
+    slide.elements.push(...footer(ctx, firstPage + i));
+    return slide;
+  });
 }

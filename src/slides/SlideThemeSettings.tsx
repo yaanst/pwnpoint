@@ -6,9 +6,9 @@ import type { Vault } from '../storage/vault';
 import { contrastRatio } from '../util/contrast';
 import { createDebouncer } from '../ui/debounce';
 import { emit } from '../ui/events';
-import { buildFindingSlide } from './layout';
+import { buildFindingSlides } from '../report/deck';
 import { canvasMeasure } from './measure';
-import { SAMPLE_FINDING } from './sample';
+import { SAMPLE_FINDING, SAMPLE_PROJECT, SAMPLE_RECOMMENDATIONS } from './sample';
 import { SlideSvg } from './SlideSvg';
 import { DEFAULT_THEME, LABELS, safeFontName, type SlideTheme } from './theme';
 import { canvasReencode } from '../backup/files';
@@ -59,7 +59,19 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
 
   const urls = useSlideImages(vault, [], theme);
   const slide = useMemo(
-    () => (theme ? buildFindingSlide(SAMPLE_FINDING, [], theme, canvasMeasure) : null),
+    () =>
+      theme
+        ? (buildFindingSlides(
+            {
+              project: SAMPLE_PROJECT,
+              finding: SAMPLE_FINDING,
+              evidence: [],
+              recommendations: SAMPLE_RECOMMENDATIONS,
+            },
+            theme,
+            canvasMeasure,
+          )[0] ?? null)
+        : null,
     [theme],
   );
   if (!theme || !slide) return <p aria-busy="true">Loading…</p>;

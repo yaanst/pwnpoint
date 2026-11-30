@@ -98,8 +98,6 @@ export interface SlideLabels {
   /** Recommendations table columns. */
   reference: string;
   category: string;
-  /** Title suffix of a slide that continues the previous one. */
-  continued: string;
   evidence: string;
   severityLabel: string;
   overrideReason: string;
@@ -151,7 +149,6 @@ export const LABELS: Record<SlideLanguage, SlideLabels> = {
     recommendations: 'Recommendations',
     reference: 'Reference',
     category: 'Category',
-    continued: '(continued)',
     evidence: 'Evidence',
     severityLabel: 'Severity',
     overrideReason: 'Severity adjusted',
@@ -205,7 +202,6 @@ export const LABELS: Record<SlideLanguage, SlideLabels> = {
     recommendations: 'Recommandations',
     reference: 'Référence',
     category: 'Catégorie',
-    continued: '(suite)',
     evidence: 'Preuves',
     severityLabel: 'Sévérité',
     overrideReason: 'Sévérité ajustée',

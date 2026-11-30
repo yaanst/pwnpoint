@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { type Evidence, listEvidence } from '../evidence/repository';
 import { FindingExport } from '../export/FindingExport';
-import type { Finding } from '../findings/model';
+import type { Finding, Project } from '../findings/model';
 import type { Vault } from '../storage/vault';
 import { on } from '../ui/events';
 import { listProjects } from '../findings/repository';
-import { type RecommendationRow, recommendationRows } from '../recommendations/model';
+import type { Recommendation } from '../recommendations/model';
 import { listRecommendations } from '../recommendations/repository';
-import { buildFindingSlides } from './layout';
+import { buildFindingSlides } from '../report/deck';
+import { MAX_FINDING_IMAGES } from '../report/sections';
 import { canvasMeasure } from './measure';
 import { SlideSvg } from './SlideSvg';
 import type { SlideTheme } from './theme';
@@ -18,21 +19,18 @@ import { useSlideImages } from './useSlideImages';
 export function SlidePreview({ vault, finding }: { vault: Vault; finding: Finding }) {
   const [theme, setTheme] = useState<SlideTheme | null>(null);
   const [evidence, setEvidence] = useState<Evidence[]>([]);
-  const [recs, setRecs] = useState<RecommendationRow[]>([]);
+  const [recs, setRecs] = useState<Recommendation[]>([]);
+  const [project, setProject] = useState<Project | null>(null);
 
   useEffect(() => {
     const loadEvidence = () => void listEvidence(vault, finding.id).then(setEvidence);
     const reloadTheme = () => void loadTheme(vault).then(setTheme);
     const loadRecs = () =>
       void Promise.all([listProjects(vault), listRecommendations(vault, finding.projectId)]).then(
-        ([projects, list]) =>
-          setRecs(
-            recommendationRows(
-              finding.id,
-              list,
-              projects.find((p) => p.id === finding.projectId),
-            ),
-          ),
+        ([projects, list]) => {
+          setProject(projects.find((p) => p.id === finding.projectId) ?? null);
+          setRecs(list);
+        },
       );
     loadEvidence();
     reloadTheme();
@@ -45,10 +43,17 @@ export function SlidePreview({ vault, finding }: { vault: Vault; finding: Findin
     return () => offs.forEach((off) => off());
   }, [vault, finding.id, finding.projectId]);
 
-  const urls = useSlideImages(vault, evidence.slice(0, 2), theme);
+  const urls = useSlideImages(vault, evidence.slice(0, MAX_FINDING_IMAGES), theme);
   const slides = useMemo(
-    () => (theme ? buildFindingSlides(finding, evidence, theme, canvasMeasure, recs) : null),
-    [finding, evidence, theme, recs],
+    () =>
+      theme && project
+        ? buildFindingSlides(
+            { project, finding, evidence, recommendations: recs },
+            theme,
+            canvasMeasure,
+          )
+        : null,
+    [finding, evidence, theme, recs, project],
   );
   const slide = slides?.[0];
 

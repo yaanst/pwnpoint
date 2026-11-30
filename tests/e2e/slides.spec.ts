@@ -51,7 +51,8 @@ test('shows a live 16:9 slide preview with title, severity, CVSS and evidence', 
   }
   await expect(preview(page)).toContainText('Kerberoastable service account');
   await expect(preview(page)).toContainText('Critical');
-  await expect(preview(page)).toContainText('CVSS 3.1 9.8');
+  await expect(preview(page)).toContainText('Base score');
+  await expect(preview(page)).toContainText('9.8');
   await expect(preview(page)).toContainText('Impact');
   await expect(preview(page).locator('tspan', { hasText: 'gMSA' })).toHaveAttribute(
     'font-weight',
@@ -76,7 +77,7 @@ test('warns when text overflows instead of shrinking it', async ({ page }) => {
     (_, i) => `Detail line ${i + 1} explaining the issue.`,
   ).join('\n');
   await page.getByLabel('Description', { exact: true }).fill(long);
-  await expect(warnings(page)).toContainText(/“Description” overflows by \d+ lines/);
+  await expect(warnings(page)).toContainText('The description does not fit next to the evidence.');
   await expect(preview(page).locator('rect.overflow-mark')).toHaveCount(1);
 });
 

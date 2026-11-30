@@ -131,8 +131,12 @@ easily with smaller squares.
 
 ## Slides
 
-Each finding shows a live 16:9 slide preview next to the editor (on wide screens). Text is
-never shrunk to fit: when a section overflows, the preview marks it and says by how many lines.
+Each finding shows a live 16:9 slide preview next to the editor (on wide screens). A finding
+always looks the same, in its preview, its own export, the project deck and the full report: the
+report layout, with the CVSS table, affected assets, description and impact on the left, up to
+4 screenshots on the right (a 2 × 2 grid, with a warning from 3 on since they get small), and the
+linked recommendations at the bottom. Text is never shrunk to fit: the preview marks what
+overflows and says what to shorten.
 **Settings → Slide theme** sets the language of the slide labels (English or French), system
 fonts, colours (with a contrast check), severity badge colours, the footer, the smallest font
 size and an optional logo. Themes can be exported and imported as JSON files.
@@ -142,12 +146,12 @@ size and an optional logo. Themes can be exported and imported as JSON files.
 - **One finding** (under its slide preview): download a `.pptx`, download or copy the slide as
   a PNG (1920 × 1080), or copy it as Markdown.
 - **A whole project** (**Export project** under the findings list): a `.pptx` deck with a cover
-  slide and one slide per finding, ordered by severity, or the findings as one Markdown file.
+  slide and the findings' slides, ordered by severity, or the findings as one Markdown file.
   By default only validated findings are exported.
 
 PowerPoint files are written by PwnPoint itself (no third-party library): every title, text
 box, badge and line is a native, editable shape, and images carry their caption as alternative
-text. The slide image shows the first two screenshots; Markdown lists every caption. Exports
+text. Slides show the first four screenshots; Markdown lists every caption. Exports
 warn when text does not fit on a slide.
 
 ## Attack scenarios
