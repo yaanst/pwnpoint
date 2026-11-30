@@ -55,6 +55,8 @@ export interface Finding {
   steps: string[];
   /** URLs or citations, stored as text and never fetched. */
   references: string[];
+  /** One caption for the evidence images as a whole, shown under them on the slides. */
+  evidenceCaption?: string;
   status: FindingStatus;
   cvss: BaseMetrics;
   /** Environmental metrics for this client's context. When any is set, its score is used. */

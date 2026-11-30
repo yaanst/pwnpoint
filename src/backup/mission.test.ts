@@ -21,7 +21,11 @@ const enc = new TextEncoder();
 const dec = new TextDecoder();
 
 function sample(): MissionContent {
-  const finding = { ...newFinding('f1', 'p1', 1, 1000), title: 'SQL injection' };
+  const finding = {
+    ...newFinding('f1', 'p1', 1, 1000),
+    title: 'SQL injection',
+    evidenceCaption: 'Burp history',
+  };
   const scenario = {
     ...newScenario('s1', 'p1', 1, 1000),
     title: 'Domain takeover',
@@ -100,13 +104,14 @@ describe('mission file', () => {
     expect([...files.keys()]).toEqual(['pwnpoint.json', 'data.json', 'images/e1.png']);
     expect(JSON.parse(dec.decode(files.get('pwnpoint.json')))).toEqual({
       format: 'pwnpoint-mission',
-      version: 6,
+      version: 7,
       encrypted: false,
     });
     const content = ok(openMissionFile(file));
     expect(content.appVersion).toBe('0.2.0');
     expect(content.exportedAt).toBe(5);
     expect(content.projects[0]?.findings[0]?.title).toBe('SQL injection');
+    expect(content.projects[0]?.findings[0]?.evidenceCaption).toBe('Burp history');
     expect(content.projects[0]?.evidence[0]?.bytes).toEqual(TINY_PNG);
     expect(content.projects[0]?.scenarios[0]?.steps).toHaveLength(2);
   });
@@ -151,7 +156,7 @@ describe('mission file', () => {
       errors(openMissionFile(zip([{ name: 'pwnpoint.json', data: enc.encode('{}') }]))),
     ).toMatch(/not a PwnPoint mission file/);
     const newer = zip([
-      { name: 'pwnpoint.json', data: enc.encode('{"format":"pwnpoint-mission","version":7}') },
+      { name: 'pwnpoint.json', data: enc.encode('{"format":"pwnpoint-mission","version":8}') },
     ]);
     expect(errors(openMissionFile(newer))).toMatch(/newer version/);
   });

@@ -483,10 +483,31 @@ export function vulnerabilitySlides(
   }
   const ex = MARGIN + left + 0.3;
   const ew = MARGIN + CONTENT_W - ex;
-  const eh = bodyBottom - CONTENT_TOP;
+  const small = ctx.pt(9);
+  const captionBox = (text: string, role: string, x: number, y: number, w: number, bold = false) =>
+    textBox(
+      [para(text, bold)],
+      {
+        role,
+        x,
+        y,
+        w,
+        h: ptToIn(small) * LINE_HEIGHT * 2,
+        sizePt: small,
+        color: ctx.theme.colors.muted,
+        align: 'center',
+        ...ctx.body,
+      },
+      ctx.measure,
+    );
+  // The caption for all the evidence sits under the images (up to 2 lines).
+  const groupCaption = shown.length ? (f.evidenceCaption?.trim() ?? '') : '';
+  const groupH = groupCaption ? ptToIn(small) * LINE_HEIGHT * 2 + 0.08 : 0;
+  const eh = bodyBottom - CONTENT_TOP - groupH;
   const cols = shown.length > 1 ? 2 : 1;
   const rowsN = shown.length > 2 ? 2 : 1;
   const gap = 0.15;
+  const tooLong: number[] = [];
   shown.forEach((e, i) => {
     const box = {
       x: ex + (i % cols) * ((ew + gap) / cols),
@@ -494,13 +515,42 @@ export function vulnerabilitySlides(
       w: (ew - (cols - 1) * gap) / cols,
       h: (eh - (rowsN - 1) * gap) / rowsN,
     };
+    // Each image's caption right under it; image and caption centred together in the box.
+    const caption = e.caption.trim();
+    const capH = caption ? ptToIn(small) * LINE_HEIGHT * 2 + 0.04 : 0;
+    const fitted = fitImage(e.width, e.height, { ...box, h: box.h - capH });
+    const top = box.y + (box.h - fitted.h - capH) / 2;
     elements.push({
       kind: 'image',
       source: e.id,
-      alt: e.caption || `${findingRef(f)} evidence ${i + 1}`,
-      ...fitImage(e.width, e.height, box),
+      alt: caption || `${findingRef(f)} evidence ${i + 1}`,
+      ...fitted,
+      y: top,
     });
+    if (caption) {
+      const t = captionBox(caption, 'caption', box.x, top + fitted.h + 0.04, box.w);
+      t.h = Math.max(1, t.lines.length) * ptToIn(small) * LINE_HEIGHT; // the lines it uses
+      elements.push(t);
+      if (t.hiddenLines) tooLong.push(i + 1);
+    }
   });
+  if (tooLong.length) {
+    warnings.push(`The caption of image ${tooLong.join(', ')} is too long. Shorten it.`);
+  }
+  if (groupCaption) {
+    // Right under the lowest image or caption, so it reads as part of the evidence.
+    const below = Math.max(
+      ...elements.flatMap((e) => {
+        if (e.kind === 'image') return [e.y + e.h];
+        if (e.kind === 'text' && e.role === 'caption') return [e.y + e.h];
+        return [];
+      }),
+    );
+    const y = Math.min(below + 0.08, bodyBottom - groupH + 0.08);
+    const t = captionBox(groupCaption, 'evidence-caption', ex, y, ew, true);
+    elements.push(t);
+    if (t.hiddenLines) warnings.push('The caption for all the evidence is too long. Shorten it.');
+  }
   elements.push(...recoElements);
 
   const bodies: SlideBody[] = [{ title, elements, warnings }];

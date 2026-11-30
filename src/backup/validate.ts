@@ -33,10 +33,11 @@ export const MISSION_FORMAT = 'pwnpoint-mission';
 /**
  * Version written. 2 added finding categories, 3 the 5-level scenario rating, 4
  * recommendations, 5 mission details, 6 dropped the finding's free-text recommendation (older
- * files may still carry it: it is ignored). Older versions are still read.
+ * files may still carry it: it is ignored), 7 added the evidence group caption. Older versions
+ * are still read.
  */
-export const MISSION_VERSION = 6;
-export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6];
+export const MISSION_VERSION = 7;
+export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7];
 
 export const LIMITS = {
   projects: 1_000,
@@ -277,6 +278,10 @@ function finding(c: Checker, v: unknown, i: number): Finding {
     updatedAt: c.time(o.updatedAt, where),
   };
   if (o.category !== undefined) f.category = categoryCode(c, o.category, where);
+  if (o.evidenceCaption !== undefined) {
+    const caption = c.str(o.evidenceCaption, `${where} evidence caption`);
+    if (caption) f.evidenceCaption = caption;
+  }
   if (o.cvssEnv !== undefined) {
     const e = c.obj(o.cvssEnv, `${where} environmental metrics`);
     const env: Record<string, string> = {};

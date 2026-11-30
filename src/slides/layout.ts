@@ -482,7 +482,32 @@ export function buildFindingSlides(
   if (images.length) {
     const colX = MARGIN + textW + 0.3;
     const colW = right - colX;
-    const slotH = (bodyBottom - bodyTop - (images.length - 1) * 0.2) / images.length;
+    // The caption for all the evidence takes the bottom of the column (up to 2 lines).
+    const groupCaption = finding.evidenceCaption?.trim() ?? '';
+    let imagesBottom = bodyBottom;
+    if (groupCaption) {
+      const h = ptToIn(sizes.small) * LINE_HEIGHT * 2;
+      const box = textBox(
+        [{ runs: [{ text: groupCaption, bold: true }] }],
+        {
+          role: 'evidence-caption',
+          x: colX,
+          y: bodyBottom - h,
+          w: colW,
+          h,
+          sizePt: sizes.small,
+          color: c.muted,
+          align: 'center',
+          ...fonts,
+        },
+        measure,
+      );
+      elements.push(box);
+      if (box.hiddenLines)
+        warnings.push('The caption for all the evidence is too long. Shorten it.');
+      imagesBottom = bodyBottom - h - 0.1;
+    }
+    const slotH = (imagesBottom - bodyTop - (images.length - 1) * 0.2) / images.length;
     images.forEach((img, i) => {
       const top = bodyTop + i * (slotH + 0.2);
       const caption = img.caption.trim();

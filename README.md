@@ -117,6 +117,10 @@ image is re-encoded through a canvas, which removes EXIF/GPS data, comments and 
 piece of metadata, and only the image data chunks are kept in the stored PNG. Images wider than
 2560 px are downscaled. SVG files are refused. Images are stored encrypted like everything else.
 
+Each screenshot has its own caption, and **Caption for all the evidence** adds one caption for
+the set. Both are shown under the images on the finding slide and the report deck's
+vulnerability slides, and in Markdown.
+
 To hide secrets or point at what matters, open **Redact / crop** on a screenshot: draw black
 boxes, pixelated areas or **red frames** that highlight key information (with the mouse or by
 entering coordinates) and crop. **Apply** shows the flattened result; the

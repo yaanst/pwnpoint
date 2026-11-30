@@ -130,7 +130,7 @@ when behaviour changes.
   `labels.ts` (EN/FR), `ReportExport.tsx` (previews + .pptx). Look: `SlideTheme.report`
   (`ReportStyle`: colours, cover image and cover logo stored as their own `themes` records), edited
   in `slides/ReportStyleFields.tsx`. Branded themes are local files: never commit one.
-- `src/backup/`: mission files (`.pwnp`, format version 6; versions 1–5 still read, a finding's old
+- `src/backup/`: mission files (`.pwnp`, format version 7; versions 1–6 still read, a finding's old
   free-text `recommendation` is ignored). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
   PBKDF2 key, `encryptWithPassphrase` in `crypto.ts`), `validate.ts` (strict field-by-field rebuild,
   limits, cross-references; never trust the file), `repository.ts` (collect, restore with replace /

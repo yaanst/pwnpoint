@@ -76,6 +76,38 @@ function deckWith(extra: Partial<Parameters<typeof buildReportDeck>[0]> = {}) {
   );
 }
 
+describe('evidence captions in the report', () => {
+  it('shows each image caption under it and the caption for all the evidence', () => {
+    const deck = deckWith({
+      findings: [{ ...f1, evidenceCaption: 'Photos taken on site' }],
+      evidence: new Map([
+        [
+          'f1',
+          [
+            { id: 'e1', width: 800, height: 600, caption: 'Door' },
+            { id: 'e2', width: 800, height: 600, caption: '' },
+          ],
+        ],
+      ]),
+    });
+    const slide = deck.slides.find((s) => titleOf(s).startsWith('VLN.PHY.01'));
+    if (!slide) throw new Error('no vulnerability slide');
+    const byRole = (role: string) =>
+      slide.elements.filter((e): e is TextElement => e.kind === 'text' && e.role === role);
+    const [caption] = byRole('caption');
+    const [group] = byRole('evidence-caption');
+    expect(byRole('caption').map((e) => e.paragraphs[0]?.runs[0]?.text)).toEqual(['Door']);
+    expect(group?.paragraphs[0]?.runs[0]?.text).toBe('Photos taken on site');
+    const [img1] = slide.elements.filter((e) => e.kind === 'image');
+    if (!img1 || !caption || !group) throw new Error('missing element');
+    expect(caption.y).toBeGreaterThanOrEqual(img1.y + img1.h);
+    for (const e of slide.elements) {
+      if (e.kind === 'image') expect(e.y + e.h).toBeLessThanOrEqual(group.y);
+    }
+    expect(caption.y + caption.h).toBeLessThanOrEqual(group.y + 1e-6);
+  });
+});
+
 describe('report sections', () => {
   const deck = deckWith();
   const titles = deck.slides.map(titleOf);
