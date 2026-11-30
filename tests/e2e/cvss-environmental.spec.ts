@@ -53,8 +53,8 @@ test('a finding uses its environmental score in the list and on the slide', asyn
   await page.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByTestId('cvss-score')).toHaveText('8.0');
   const slide = page.getByRole('img', { name: /^Slide preview of/ });
-  await expect(slide).toContainText('CVSS 3.1 environmental');
-  await expect(slide).toContainText('CR:L/IR:L/AR:L');
+  await expect(slide).toContainText('Env. score');
+  await expect(slide).toContainText('8.0');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
   await page.getByRole('link', { name: '← Findings' }).click();

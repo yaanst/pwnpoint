@@ -98,8 +98,7 @@ when behaviour changes.
   replace; the original is kept until the user confirms).
 - `src/slides/`: one slide model drives every output. `layout.ts` (pure: finding + theme +
   `Measure` → positioned elements, wrapped lines, overflow warnings; never shrinks text below
-  `theme.minFontPt`; `buildFindingSlides` adds the linked-recommendations table and continuation
-  slides), `table.ts` (pure: `drawTable` with row/column spans, `fitRows`, the recommendations
+  `theme.minFontPt`; cover slide for the project deck), `table.ts` (pure: `drawTable` with row/column spans, `fitRows`, the recommendations
   table shared with the report deck), `wrap.ts`, `measure.ts` (canvas), `SlideSvg.tsx` (preview), `theme.ts`
   (EN/FR labels), `themeStore.ts` (vault storage + strict JSON import). Tests use `testing.ts`.
 - `src/export/`: outputs from the slide model. `pptx.ts` (in-house OOXML writer, native shapes;
@@ -127,7 +126,8 @@ when behaviour changes.
   on): `deck.ts` (pure: cover, agenda per section with computed pages, sections, appendices, closing
   slide), `sections.ts` (scenario matrix and details with `scenarioFlow` from `scenarios/layout.ts`,
   one slide per validated finding with recommendations continued when long, action plan quadrants), `draw.ts` (header, footer, `table()` with row/column spans and text-driven row heights),
-  `labels.ts` (EN/FR), `ReportExport.tsx` (previews + .pptx). Look: `SlideTheme.report`
+  `labels.ts` (EN/FR), `ReportExport.tsx` (previews + .pptx). `deck.ts` `buildFindingSlides` is
+  the only finding slide: the finding preview, single-finding and project exports use it too. Look: `SlideTheme.report`
   (`ReportStyle`: colours, cover image and cover logo stored as their own `themes` records), edited
   in `slides/ReportStyleFields.tsx`. Branded themes are local files: never commit one.
 - `src/backup/`: mission files (`.pwnp`, format version 7; versions 1–6 still read, a finding's old

@@ -9,7 +9,9 @@ import {
   recommendationRows,
 } from '../recommendations/model';
 import { listRecommendations } from '../recommendations/repository';
-import { buildCoverSlide, buildFindingSlides, type Slide } from '../slides/layout';
+import { buildFindingSlides } from '../report/deck';
+import { MAX_FINDING_IMAGES } from '../report/sections';
+import { buildCoverSlide, type Slide } from '../slides/layout';
 import type { SlideTheme } from '../slides/theme';
 import type { Measure } from '../slides/wrap';
 import type { Vault } from '../storage/vault';
@@ -30,7 +32,7 @@ async function addFinding(
   finding: Finding,
   theme: SlideTheme,
   measure: Measure,
-  project: Project | undefined,
+  project: Project,
   recs: Recommendation[],
 ) {
   const rows = recommendationRows(finding.id, recs, project);
@@ -40,11 +42,12 @@ async function addFinding(
     finding.id,
     evidence.map((e) => e.caption),
   );
-  for (const e of evidence.slice(0, 2)) {
+  for (const e of evidence.slice(0, MAX_FINDING_IMAGES)) {
     const bytes = await getEvidenceBytes(vault, e.id);
     if (bytes) bundle.images[e.id] = bytes;
   }
-  bundle.slides.push(...buildFindingSlides(finding, evidence, theme, measure, rows));
+  const input = { project, finding, evidence, recommendations: recs };
+  bundle.slides.push(...buildFindingSlides(input, theme, measure, bundle.slides.length + 1));
 }
 
 const emptyBundle = (theme: SlideTheme): SlideBundle => ({
@@ -63,6 +66,7 @@ export async function findingBundle(
 ): Promise<SlideBundle> {
   const bundle = emptyBundle(theme);
   const project = (await listProjects(vault)).find((p) => p.id === finding.projectId);
+  if (!project) throw new Error('The finding’s project no longer exists.');
   const recs = await listRecommendations(vault, finding.projectId);
   await addFinding(bundle, vault, finding, theme, measure, project, recs);
   return bundle;

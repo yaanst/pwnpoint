@@ -338,7 +338,9 @@ export function scenarioDetail(ctx: Ctx, s: Scenario, findings: Map<string, Find
 
 // --- Vulnerabilities ----------------------------------------------------------------------
 
-const MAX_EVIDENCE = 4;
+/** Screenshots shown on a finding's slide. */
+export const MAX_FINDING_IMAGES = 4;
+const MAX_EVIDENCE = MAX_FINDING_IMAGES;
 
 /** Markdown-lite text → table-cell paragraphs. */
 export const paragraphs = cellParagraphs;
@@ -458,25 +460,71 @@ export function vulnerabilitySlides(
   }
   const bodyBottom = tableTop - 0.2;
 
-  // Description on the left, evidence on the right.
+  // Affected assets, description and impact on the left, evidence on the right. With only a
+  // description, it goes without a heading (the report template's look).
   const left = 6.0;
-  const desc = textBox(
-    paragraphs(f.description),
-    {
-      role: 'description',
-      x: MARGIN,
-      y: cvssTable.bottom + 0.2,
-      w: left,
-      h: bodyBottom - cvssTable.bottom - 0.2,
-      sizePt: ctx.pt(11),
-      color: ctx.theme.colors.text,
-      ...ctx.body,
-    },
-    ctx.measure,
-  );
-  if (desc.hiddenLines)
-    warnings.push('The description does not fit next to the evidence. Shorten it.');
-  const elements: SlideElement[] = [...cvssTable.elements, desc];
+  const S = LABELS[ctx.theme.language];
+  const parts: [string, string][] = [
+    [S.assets, f.assets.map((x) => `- ${x}`).join('\n')],
+    [S.description, f.description],
+    [S.impact, f.impact],
+  ];
+  const filled = parts.filter(([, text]) => text.trim());
+  const withHeadings =
+    filled.length > 1 || (filled[0] !== undefined && filled[0][0] !== S.description);
+  const body = ctx.pt(11);
+  const lineH = ptToIn(body) * LINE_HEIGHT;
+  const elements: SlideElement[] = [...cvssTable.elements];
+  let y = cvssTable.bottom + 0.2;
+  for (const [label, text] of withHeadings ? filled : [[S.description, f.description] as const]) {
+    if (withHeadings) {
+      if (y + lineH > bodyBottom) {
+        warnings.push(`“${label}” does not fit next to the evidence. Shorten the text.`);
+        continue;
+      }
+      elements.push(
+        textBox(
+          [para(label, true)],
+          {
+            role: 'heading',
+            x: MARGIN,
+            y,
+            w: left,
+            h: lineH,
+            sizePt: body,
+            color: ctx.style.primary,
+            ...ctx.body,
+          },
+          ctx.measure,
+        ),
+      );
+      y += lineH;
+    }
+    const box = textBox(
+      paragraphs(text),
+      {
+        role: label === S.description ? 'description' : 'section',
+        x: MARGIN,
+        y,
+        w: left,
+        h: Math.max(0, bodyBottom - y),
+        sizePt: body,
+        color: ctx.theme.colors.text,
+        ...ctx.body,
+      },
+      ctx.measure,
+    );
+    box.h = box.lines.length * lineH;
+    elements.push(box);
+    if (box.hiddenLines) {
+      warnings.push(
+        label === S.description
+          ? 'The description does not fit next to the evidence. Shorten it.'
+          : `“${label}” does not fit next to the evidence. Shorten it.`,
+      );
+    }
+    y += box.h + 0.12;
+  }
   const shown = evidence.slice(0, MAX_EVIDENCE);
   if (evidence.length > MAX_EVIDENCE) {
     warnings.push(`${evidence.length - MAX_EVIDENCE} more image(s) are not shown: 4 at most.`);
@@ -534,6 +582,11 @@ export function vulnerabilitySlides(
       if (t.hiddenLines) tooLong.push(i + 1);
     }
   });
+  if (shown.length > 2) {
+    warnings.push(
+      `${shown.length} images share the evidence area: they are small, and text in them may be hard to read. Crop them or use fewer.`,
+    );
+  }
   if (tooLong.length) {
     warnings.push(`The caption of image ${tooLong.join(', ')} is too long. Shorten it.`);
   }

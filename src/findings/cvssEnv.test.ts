@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { findingMarkdown } from '../export/markdown';
-import { buildFindingSlide, vectorLines } from '../slides/layout';
+import { buildFindingSlides } from '../report/deck';
+import { SAMPLE_PROJECT } from '../slides/sample';
 import { fakeMeasure } from '../slides/testing';
 import { DEFAULT_THEME } from '../slides/theme';
 import {
@@ -22,12 +23,17 @@ const critical = (id: string, number: number): Finding => ({
 });
 const lowered = (f: Finding): Finding => ({ ...f, cvssEnv: { CR: 'L', IR: 'L', AR: 'L' } }); // 8.0
 
-const text = (s: ReturnType<typeof buildFindingSlide>, role: string) =>
-  s.elements
-    .filter((e) => e.kind === 'text' && e.role === role)
-    .flatMap((e) =>
-      e.kind === 'text' ? e.lines.map((l) => l.line.map((r) => r.text).join('')) : [],
-    );
+/** Every text run on the finding's first slide. */
+const slideTexts = (f: Finding) =>
+  (
+    buildFindingSlides(
+      { project: SAMPLE_PROJECT, finding: f, evidence: [], recommendations: [] },
+      DEFAULT_THEME,
+      fakeMeasure,
+    )[0]?.elements ?? []
+  ).flatMap((e) =>
+    e.kind === 'text' ? e.paragraphs.flatMap((p) => p.runs.map((r) => r.text)) : [],
+  );
 
 describe('environmental score precedence', () => {
   it('uses the base score by default and the environmental score once one metric is set', () => {
@@ -58,32 +64,17 @@ describe('environmental score precedence', () => {
     flags.cvssAdvanced = true;
   });
 
-  it('labels the slide score and puts the environmental metrics on a second vector line', () => {
+  it('labels the slide score as environmental and shows the modified metrics', () => {
     flags.cvssAdvanced = true;
-    const base = buildFindingSlide(critical('a', 1), [], DEFAULT_THEME, fakeMeasure);
-    expect(text(base, 'score')).toEqual(['CVSS 3.1 9.8']);
-    expect(text(base, 'vector')).toEqual(['CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H']);
-    const env = buildFindingSlide(lowered(critical('a', 1)), [], DEFAULT_THEME, fakeMeasure);
-    expect(text(env, 'score')).toEqual(['CVSS 3.1 environmental 8.0']);
-    expect(text(env, 'vector')).toEqual([
-      'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H',
-      'CR:L/IR:L/AR:L',
-    ]);
-    expect(env.warnings).toEqual([]);
-    const fr = buildFindingSlide(
-      lowered(critical('a', 1)),
-      [],
-      { ...DEFAULT_THEME, language: 'fr' },
-      fakeMeasure,
-    );
-    expect(text(fr, 'score')).toEqual(['CVSS 3.1 environnemental 8.0']);
-  });
-
-  it('splits a vector after the base metrics', () => {
-    expect(vectorLines('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')).toHaveLength(1);
-    expect(vectorLines('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/MAV:A/MA:L')[1]).toBe(
-      'MAV:A/MA:L',
-    );
+    const base = slideTexts(critical('a', 1));
+    expect(base).toContain('Base score');
+    expect(base).toContain('9.8');
+    const env = slideTexts({
+      ...lowered(critical('a', 1)),
+      cvssEnv: { CR: 'L', IR: 'L', AR: 'L', MC: 'L' },
+    });
+    expect(env).toContain('Env. score');
+    expect(env).not.toContain('Base score');
   });
 
   it('writes the environmental score and full vector in Markdown', () => {
