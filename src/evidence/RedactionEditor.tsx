@@ -4,7 +4,10 @@ import {
   applyEdits,
   clampRect,
   isEmpty,
+  PIXEL_SIZES,
+  type PixelSize,
   type Pixels,
+  pixelBlockSize,
   type Rect,
   type Redaction,
   rectFromPoints,
@@ -14,6 +17,11 @@ import { type Evidence, getEvidenceBytes, replaceEvidenceImage } from './reposit
 
 type Tool = 'box' | 'pixelate' | 'crop';
 const TOOL_LABEL: Record<Tool, string> = { box: 'Black box', pixelate: 'Pixelate', crop: 'Crop' };
+const SIZE_LABEL: Record<PixelSize, string> = {
+  large: 'Large (safest)',
+  medium: 'Medium',
+  small: 'Small',
+};
 
 interface Props {
   vault: Vault;
@@ -32,6 +40,7 @@ export function RedactionEditor({ vault, evidence, onSaved, onClose }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [source, setSource] = useState<Pixels | null>(null);
   const [tool, setTool] = useState<Tool>('box');
+  const [pixelSize, setPixelSize] = useState<PixelSize>('large');
   const [redactions, setRedactions] = useState<Redaction[]>([]);
   const [cropRect, setCropRect] = useState<Rect | null>(null);
   const [drag, setDrag] = useState<{
@@ -100,7 +109,8 @@ export function RedactionEditor({ vault, evidence, onSaved, onClose }: Props) {
     const r = clampRect(rect, source.width, source.height);
     if (isEmpty(r)) return;
     if (tool === 'crop') setCropRect(r);
-    else setRedactions((list) => [...list, { kind: tool, rect: r }]);
+    else if (tool === 'box') setRedactions((list) => [...list, { kind: 'box', rect: r }]);
+    else setRedactions((list) => [...list, { kind: 'pixelate', rect: r, size: pixelSize }]);
   };
 
   const replace = async () => {
@@ -146,13 +156,30 @@ export function RedactionEditor({ vault, evidence, onSaved, onClose }: Props) {
               </label>
             ))}
           </fieldset>
+          {tool === 'pixelate' && (
+            <fieldset class="row tools">
+              <legend>Square size</legend>
+              {PIXEL_SIZES.map((s) => (
+                <label key={s} class="checkbox">
+                  <input
+                    type="radio"
+                    name="pixel-size"
+                    value={s}
+                    checked={pixelSize === s}
+                    onChange={() => setPixelSize(s)}
+                  />
+                  {SIZE_LABEL[s]}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <p class="hint">
             Drag on the image to draw a {TOOL_LABEL[tool].toLowerCase()} area, or enter it in pixels
             below.{' '}
             {tool === 'pixelate' && (
               <strong class="warning-text">
-                Pixelated text can sometimes be reconstructed: use black boxes for passwords, tokens
-                and keys.
+                Pixelated text can sometimes be reconstructed, more easily with smaller squares: use
+                black boxes for passwords, tokens and keys.
               </strong>
             )}
           </p>
@@ -202,8 +229,10 @@ export function RedactionEditor({ vault, evidence, onSaved, onClose }: Props) {
           <ul class="regions" aria-label="Edits">
             {redactions.map((r, i) => (
               <li key={i}>
-                {r.kind === 'box' ? 'Black box' : 'Pixelate'} at {r.rect.x},{r.rect.y} ({r.rect.w} ×{' '}
-                {r.rect.h} px){' '}
+                {r.kind === 'box'
+                  ? 'Black box'
+                  : `Pixelate, ${pixelBlockSize(r.rect, r.size)} px squares,`}{' '}
+                at {r.rect.x},{r.rect.y} ({r.rect.w} × {r.rect.h} px){' '}
                 <button
                   type="button"
                   class="small"

@@ -62,9 +62,30 @@ describe('fillBlack', () => {
 });
 
 describe('pixelate', () => {
-  it('uses coarse blocks (at least 16 px)', () => {
+  it('uses coarse blocks by default (at least 16 px)', () => {
     expect(pixelBlockSize({ x: 0, y: 0, w: 40, h: 20 })).toBe(16);
     expect(pixelBlockSize({ x: 0, y: 0, w: 400, h: 200 })).toBe(50);
+  });
+
+  it('gives smaller squares for the medium and small sizes, never below 8 and 4 px', () => {
+    const big = { x: 0, y: 0, w: 400, h: 200 };
+    expect(pixelBlockSize(big, 'medium')).toBe(25);
+    expect(pixelBlockSize(big, 'small')).toBe(13);
+    const tiny = { x: 0, y: 0, w: 40, h: 20 };
+    expect(pixelBlockSize(tiny, 'medium')).toBe(8);
+    expect(pixelBlockSize(tiny, 'small')).toBe(4);
+  });
+
+  it('applies the chosen size in applyEdits', () => {
+    const src = gradient(64, 64);
+    const rect = { x: 0, y: 0, w: 64, h: 64 };
+    const count = (p: Pixels) => {
+      const colours = new Set<string>();
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) colours.add(px(p, x, y).join());
+      return colours.size;
+    };
+    expect(count(applyEdits(src, [{ kind: 'pixelate', rect }]))).toBe(16); // 16 px squares
+    expect(count(applyEdits(src, [{ kind: 'pixelate', rect, size: 'small' }]))).toBe(256); // 4 px
   });
 
   it('leaves no original pixel value inside the area: each block is one flat colour', () => {

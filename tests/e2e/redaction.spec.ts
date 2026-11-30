@@ -144,3 +144,17 @@ test('warns that pixelation of text can be reversed and flattens the area', asyn
   expect(p).not.toEqual([0, 0, 255]);
   expect(await pixel(page, 18, 18)).toEqual(await pixel(page, 3, 3));
 });
+
+test('pixelates with smaller squares when asked', async ({ page }) => {
+  await setup(page);
+  await openEditor(page);
+  await dialog(page).getByLabel('Pixelate').check();
+  const size = dialog(page).getByRole('group', { name: 'Square size' });
+  await expect(size.getByLabel('Large (safest)')).toBeChecked();
+  await dragOnImage(page, [0, 0], [240, 140]);
+  await size.getByLabel('Small').check();
+  await dragOnImage(page, [0, 0], [240, 140]);
+  const edits = dialog(page).getByRole('list', { name: 'Edits' });
+  await expect(edits).toContainText('Pixelate, 35 px squares');
+  await expect(edits).toContainText('Pixelate, 9 px squares');
+});
