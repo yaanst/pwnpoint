@@ -1,10 +1,9 @@
 import type { Page } from '@playwright/test';
-import { expect, openWithNewVault, test, TEST_PASSPHRASE } from './fixtures';
+import { expect, openWithNewVault, test, TEST_PASSPHRASE, createAudit } from './fixtures';
 
 async function openNewFinding(page: Page) {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await page.getByRole('button', { name: '+ New finding' }).click();
   await expect(page.getByRole('heading', { name: /VLN\.01/ })).toBeVisible();
 }

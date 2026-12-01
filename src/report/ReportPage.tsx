@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Project } from '../findings/model';
-import { whenSaved } from '../findings/pendingSaves';
-import { listProjects } from '../findings/repository';
 import { type SaveStatus, useAutosave } from '../findings/useAutosave';
 import type { Scenario } from '../scenarios/model';
 import { scenarioSeverity } from '../scenarios/rating';
 import { listScenarios } from '../scenarios/repository';
 import { scenarioRef } from '../scenarios/model';
 import type { Vault } from '../storage/vault';
-import { rememberedProject, rememberProject } from '../ui/currentProject';
+import { upsertAudit, useAudits } from '../ui/audits';
 import { EmptyState } from '../ui/EmptyState';
 import { LinesField, RichTextField } from '../ui/fields';
 import { scenarioHref } from '../ui/router';
@@ -41,28 +39,17 @@ const LEVEL_CLASS: Record<SecurityLevel, string> = {
 
 /** The report of the current project: mission details and executive summary. */
 export function ReportPage({ vault }: { vault: Vault }) {
-  const [projects, setProjects] = useState<Project[] | null>(null);
-  const [projectId, setProjectId] = useState<string | null>(rememberedProject());
+  const { projects, project } = useAudits(vault);
+  const projectId = project?.id ?? null;
   const [scenarios, setScenarios] = useState<Scenario[] | null>(null);
 
   useEffect(() => {
-    void whenSaved().then(() =>
-      listProjects(vault).then((list) => {
-        setProjects(list);
-        if (!list.some((p) => p.id === projectId)) setProjectId(list[0]?.id ?? null);
-      }),
-    );
-  }, [vault]);
-
-  useEffect(() => {
     if (!projectId) return;
-    rememberProject(projectId);
     setScenarios(null);
     void listScenarios(vault, projectId).then(setScenarios);
   }, [vault, projectId]);
 
   if (!projects) return <p aria-busy="true">Loading…</p>;
-  const project = projects.find((p) => p.id === projectId) ?? null;
 
   return (
     <section class="panel" aria-labelledby="report-title">
@@ -71,34 +58,20 @@ export function ReportPage({ vault }: { vault: Vault }) {
         Details of the assessment and the executive summary, for the report's first slides.
       </p>
       {!project ? (
-        <EmptyState title="No project yet">
+        <EmptyState title="No audit yet">
           <p>
-            Create a project on the <a href="#/findings">Findings</a> page first.
+            Create an audit on the <a href="#/findings">Findings</a> page first.
           </p>
         </EmptyState>
       ) : (
         <>
-          <div class="row toolbar">
-            <label for="report-project">Project</label>
-            <select
-              id="report-project"
-              value={project.id}
-              onChange={(e) => setProjectId(e.currentTarget.value)}
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
           {scenarios ? (
             <MissionEditor
               key={project.id}
               vault={vault}
               project={project}
               scenarios={scenarios}
-              onSaved={(p) => setProjects(projects.map((x) => (x.id === p.id ? p : x)))}
+              onSaved={upsertAudit}
             />
           ) : (
             <p aria-busy="true">Loading…</p>

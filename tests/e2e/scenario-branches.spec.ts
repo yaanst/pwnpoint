@@ -1,13 +1,12 @@
 import { flags } from '../../src/flags';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 // The feature ships behind the scenarioBranches flag; these tests run once it is switched on.
 test.skip(!flags.scenarioBranches, 'scenarioBranches is off');
 
 test('a scenario can branch into alternative paths, drawn left to right', async ({ page }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await page.getByRole('link', { name: 'Scenarios' }).click();
   await page.getByRole('button', { name: '+ New scenario' }).click();
   await page.getByLabel('Title', { exact: true }).fill('Two ways in');

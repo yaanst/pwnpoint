@@ -33,7 +33,7 @@ export function ProjectExport({
   const [busy, setBusy] = useState<Action | null>(null);
   const [status, setStatus] = useState('');
   const selected = validatedOnly ? findings.filter((f) => f.status === 'validated') : findings;
-  const fileBase = safeFileName(project.name, 'pwnpoint-project');
+  const fileBase = safeFileName(project.name, 'pwnpoint-audit');
 
   const run = async (action: Action) => {
     setBusy(action);
@@ -115,7 +115,7 @@ export function ProjectExport({
 
   return (
     <details class="project-export">
-      <summary>Export project</summary>
+      <summary>Export audit</summary>
       <div class="stack">
         <label class="checkbox">
           <input

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 /**
  * Accessibility audit with axe-core (WCAG 2.1 A and AA rules) on every page, in light and dark
@@ -72,11 +72,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto((await import('./fixtures')).APP_URL);
     await audit(page, 'setup');
     await openWithNewVault(page);
-    await audit(page, 'findings (no project)');
+    await audit(page, 'findings (no audit)');
 
-    await page.getByLabel('New project').fill('ACME 2026');
-    await page.getByRole('button', { name: 'Create' }).click();
-    await audit(page, 'findings (empty project)');
+    await createAudit(page, 'ACME 2026');
+    await audit(page, 'findings (empty audit)');
 
     await page.getByRole('button', { name: '+ New finding' }).click();
     await page.getByLabel('Title', { exact: true }).fill('SQL injection');
@@ -96,8 +95,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Categories…' }).click();
     await audit(page, 'categories dialog');
     await page.getByRole('button', { name: 'Close' }).click();
-    await page.getByRole('button', { name: 'Save mission file…' }).click();
-    await audit(page, 'save mission dialog');
+    await page.getByRole('button', { name: /^Audit:/ }).click();
+    await audit(page, 'audit menu');
+    await page.getByRole('button', { name: 'Save audit file…' }).click();
+    await audit(page, 'save audit dialog');
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     await page.getByRole('link', { name: 'Scenarios' }).click();

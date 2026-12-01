@@ -8,7 +8,7 @@ export const newStepId = newId;
 /** Hands out the project's next scenario number. Numbers are never reused. */
 async function takeNumber(vault: Vault, projectId: string): Promise<number> {
   const project = await vault.get<Project>('projects', projectId);
-  if (!project) throw new Error('This project no longer exists.');
+  if (!project) throw new Error('This audit no longer exists.');
   const number = project.nextScenarioNumber ?? 1;
   await vault.put('projects', { id: projectId }, { ...project, nextScenarioNumber: number + 1 });
   return number;

@@ -28,9 +28,9 @@ export function SaveMissionDialog({ vault, project, onClose }: Props) {
 
   useEffect(() => ref.current?.showModal(), []);
 
-  const title = project ? 'Save mission file' : 'Back up everything';
+  const title = project ? 'Save audit file' : 'Back up everything';
   const fileName =
-    (project ? safeFileName(project.name, 'mission') : `pwnpoint-backup-${today()}`) +
+    (project ? safeFileName(project.name, 'audit') : `pwnpoint-backup-${today()}`) +
     MISSION_EXTENSION;
 
   const save = async (event: Event) => {
@@ -53,7 +53,7 @@ export function SaveMissionDialog({ vault, project, onClose }: Props) {
       const what = project
         ? `${plural(c.findings, 'finding')}, ${plural(c.images, 'image')}, ${plural(c.scenarios, 'scenario')}` +
           (c.recommendations ? `, ${plural(c.recommendations, 'recommendation')}` : '')
-        : `${plural(c.projects, 'project')}, ${plural(c.findings, 'finding')}`;
+        : `${plural(c.projects, 'audit')}, ${plural(c.findings, 'finding')}`;
       const verb = target.kind === 'download' ? 'downloaded' : 'saved';
       onClose(
         `${encrypt ? 'Encrypted file' : 'File'} ${verb}: ${target.name} (${what}).` +
@@ -86,7 +86,7 @@ export function SaveMissionDialog({ vault, project, onClose }: Props) {
             </>
           ) : (
             <>
-              Saves every project and the slide theme to one <code>{MISSION_EXTENSION}</code> file.
+              Saves every audit and the slide theme to one <code>{MISSION_EXTENSION}</code> file.
               Use it to move PwnPoint to another browser or to keep a copy.
             </>
           )}

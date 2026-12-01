@@ -17,6 +17,8 @@ import { SecuritySettings } from './settings/SecuritySettings';
 import { SlideThemeSettings } from './slides/SlideThemeSettings';
 import type { Vault } from './storage/vault';
 import { VaultGate } from './storage/VaultGate';
+import { setAuditMessage, useAudits } from './ui/audits';
+import { AuditSwitcher } from './ui/AuditSwitcher';
 import { matchRoute, type Page, useHashRoute } from './ui/router';
 
 export function App() {
@@ -39,7 +41,7 @@ export function App() {
       case 'recommendations':
         return <RecommendationsPage vault={vault} />;
       case 'recommendation':
-        return <RecommendationEditorPage vault={vault} id={page.id} />;
+        return <RecommendationEditorPage vault={vault} id={page.id} from={page.from} />;
       case 'report':
         return <ReportPage vault={vault} />;
       case 'cvss':
@@ -65,34 +67,64 @@ export function App() {
   };
 
   return (
-    <>
-      <header class="shell topbar">
-        <h1>PwnPoint</h1>
-        <nav aria-label="Main">
-          <a href="#/findings" aria-current={current(['findings', 'finding'])}>
-            Findings
-          </a>
-          <a href="#/scenarios" aria-current={current(['scenarios', 'scenario'])}>
-            Scenarios
-          </a>
-          <a href="#/recommendations" aria-current={current(['recommendations', 'recommendation'])}>
-            Recommendations
-          </a>
-          <a href="#/report" aria-current={current(['report'])}>
-            Report
-          </a>
-          <a href="#/cvss" aria-current={current(['cvss'])}>
-            CVSS calculator
-          </a>
-          <a href="#/settings" aria-current={current(['settings'])}>
-            Settings
-          </a>
-        </nav>
-      </header>
-      <main class="shell">
-        <VaultGate>{render}</VaultGate>
-      </main>
-      <footer class="shell footer">PwnPoint v{__APP_VERSION__}</footer>
-    </>
+    <VaultGate
+      frame={(vault, content) => (
+        <>
+          <header class="shell topbar">
+            <div class="brand">
+              <h1>PwnPoint</h1>
+              {vault && <AuditSwitcher vault={vault} page={page.name} />}
+            </div>
+            <nav aria-label="Main">
+              <a href="#/findings" aria-current={current(['findings', 'finding'])}>
+                Findings
+              </a>
+              <a href="#/scenarios" aria-current={current(['scenarios', 'scenario'])}>
+                Scenarios
+              </a>
+              <a
+                href="#/recommendations"
+                aria-current={current(['recommendations', 'recommendation'])}
+              >
+                Recommendations
+              </a>
+              <a href="#/report" aria-current={current(['report'])}>
+                Report
+              </a>
+              <a href="#/cvss" aria-current={current(['cvss'])}>
+                CVSS calculator
+              </a>
+              <a href="#/settings" aria-current={current(['settings'])}>
+                Settings
+              </a>
+            </nav>
+          </header>
+          <main class="shell">
+            {vault && <AuditMessage vault={vault} />}
+            {content}
+          </main>
+          <footer class="shell footer">PwnPoint v{__APP_VERSION__}</footer>
+        </>
+      )}
+    >
+      {render}
+    </VaultGate>
+  );
+}
+
+/** Result of the last audit action (file saved or opened), dismissible. */
+function AuditMessage({ vault }: { vault: Vault }) {
+  const { message } = useAudits(vault);
+  return (
+    <div class="audit-message" role="status">
+      {message && (
+        <p class="row spread">
+          <span>{message}</span>
+          <button type="button" class="small" onClick={() => setAuditMessage('')}>
+            Dismiss
+          </button>
+        </p>
+      )}
+    </div>
   );
 }

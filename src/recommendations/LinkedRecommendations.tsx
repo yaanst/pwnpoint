@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Finding } from '../findings/model';
-import { trackSave } from '../findings/pendingSaves';
+import { trackSave, whenSaved } from '../findings/pendingSaves';
 import type { Vault } from '../storage/vault';
 import { emit } from '../ui/events';
 import { recommendationHref } from '../ui/router';
@@ -14,7 +14,10 @@ export function LinkedRecommendations({ vault, finding }: { vault: Vault; findin
   const [message, setMessage] = useState('');
 
   useEffect(() => {
-    void listRecommendations(vault, finding.projectId).then((l) => setRecs(sortForPlan(l)));
+    // After pending saves: coming back from a recommendation's editor shows its latest title.
+    void whenSaved()
+      .then(() => listRecommendations(vault, finding.projectId))
+      .then((l) => setRecs(sortForPlan(l)));
   }, [vault, finding.projectId]);
 
   if (!recs) return null;
@@ -33,14 +36,14 @@ export function LinkedRecommendations({ vault, finding }: { vault: Vault; findin
     <fieldset class="field">
       <legend>Linked recommendations</legend>
       <p class="hint">
-        Remediation actions from the project's recommendations. One recommendation can address
-        several findings.
+        Remediation actions from the audit's recommendations. One recommendation can address several
+        findings.
       </p>
       {linked.length > 0 && (
         <ul class="plain-list" data-testid="linked-recommendations">
           {linked.map((r) => (
             <li key={r.id}>
-              <a href={recommendationHref(r.id)}>
+              <a href={recommendationHref(r.id, finding.id)}>
                 <span class="ref">{recommendationRef(r)}</span>{' '}
                 {r.title || 'Untitled recommendation'}
               </a>{' '}
@@ -93,7 +96,7 @@ export function LinkedRecommendations({ vault, finding }: { vault: Vault; findin
           onClick={() =>
             void createRecommendation(vault, finding.projectId, { findingIds: [finding.id] }).then(
               (r) => {
-                location.hash = recommendationHref(r.id);
+                location.hash = recommendationHref(r.id, finding.id);
               },
             )
           }

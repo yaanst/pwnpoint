@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { allCategories } from '../findings/categories';
 import { CategoriesDialog } from '../findings/CategoriesDialog';
-import { type Finding, findingRef, type Project } from '../findings/model';
+import { type Finding, findingRef } from '../findings/model';
 import { whenSaved } from '../findings/pendingSaves';
-import { listFindings, listProjects } from '../findings/repository';
+import { listFindings } from '../findings/repository';
 import type { Vault } from '../storage/vault';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { rememberedProject, rememberProject } from '../ui/currentProject';
+import { upsertAudit, useAudits } from '../ui/audits';
 import { EmptyState } from '../ui/EmptyState';
 import { recommendationHref } from '../ui/router';
 import {
@@ -21,8 +21,8 @@ import { createRecommendation, deleteRecommendation, listRecommendations } from 
 
 /** Recommendations of the current project, in action-plan order. */
 export function RecommendationsPage({ vault }: { vault: Vault }) {
-  const [projects, setProjects] = useState<Project[] | null>(null);
-  const [projectId, setProjectId] = useState<string | null>(rememberedProject());
+  const { projects, project } = useAudits(vault);
+  const projectId = project?.id ?? null;
   const [recs, setRecs] = useState<Recommendation[]>([]);
   const [findings, setFindings] = useState<Map<string, Finding>>(new Map());
   const [newCategory, setNewCategory] = useState('');
@@ -30,16 +30,14 @@ export function RecommendationsPage({ vault }: { vault: Vault }) {
   const [toDelete, setToDelete] = useState<Recommendation | null>(null);
   const [message, setMessage] = useState('');
 
+  const shownAudit = useRef(projectId);
   useEffect(() => {
-    void listProjects(vault).then((list) => {
-      setProjects(list);
-      if (!list.some((p) => p.id === projectId)) setProjectId(list[0]?.id ?? null);
-    });
-  }, [vault]);
-
-  useEffect(() => {
+    if (shownAudit.current !== projectId) {
+      shownAudit.current = projectId;
+      setNewCategory('');
+      setMessage('');
+    }
     if (!projectId) return;
-    rememberProject(projectId);
     void whenSaved().then(async () => {
       setRecs(sortForPlan(await listRecommendations(vault, projectId)));
       setFindings(new Map((await listFindings(vault, projectId)).map((f) => [f.id, f])));
@@ -47,7 +45,6 @@ export function RecommendationsPage({ vault }: { vault: Vault }) {
   }, [vault, projectId]);
 
   if (!projects) return <p aria-busy="true">Loading…</p>;
-  const project = projects.find((p) => p.id === projectId) ?? null;
   const categories = allCategories(project?.recommendationCategories, 'recommendation');
 
   const add = async () => {
@@ -73,30 +70,14 @@ export function RecommendationsPage({ vault }: { vault: Vault }) {
         Remediation actions, each linked to the findings it addresses and rated for the action plan.
       </p>
       {!project ? (
-        <EmptyState title="No project yet">
+        <EmptyState title="No audit yet">
           <p>
-            Create a project on the <a href="#/findings">Findings</a> page first.
+            Create an audit on the <a href="#/findings">Findings</a> page first.
           </p>
         </EmptyState>
       ) : (
         <>
           <div class="row toolbar">
-            <label for="recommendation-project">Project</label>
-            <select
-              id="recommendation-project"
-              value={project.id}
-              onChange={(e) => {
-                setProjectId(e.currentTarget.value);
-                setNewCategory('');
-                setMessage('');
-              }}
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
             <label for="new-recommendation-category">Category for new recommendations</label>
             <select
               id="new-recommendation-category"
@@ -121,7 +102,7 @@ export function RecommendationsPage({ vault }: { vault: Vault }) {
             {message}
           </p>
           {recs.length === 0 ? (
-            <EmptyState title="No recommendations in this project yet">
+            <EmptyState title="No recommendations in this audit yet">
               <p>
                 Add one with <strong>+ New recommendation</strong>, or from a finding's editor. Rate
                 its complexity, workload, cost and priority to place it in the action plan.
@@ -188,7 +169,7 @@ export function RecommendationsPage({ vault }: { vault: Vault }) {
               items={recs}
               kind="recommendation"
               onChange={(next) => {
-                setProjects(projects.map((p) => (p.id === next.id ? next : p)));
+                upsertAudit(next);
                 const codes = allCategories(next.recommendationCategories, 'recommendation');
                 if (newCategory && !codes.some((c) => c.code === newCategory)) setNewCategory('');
               }}

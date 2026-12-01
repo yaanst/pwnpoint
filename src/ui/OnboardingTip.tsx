@@ -9,7 +9,9 @@ export function OnboardingTip() {
     <aside class="tip" aria-labelledby="tip-title">
       <h2 id="tip-title">How PwnPoint works</h2>
       <ol>
-        <li>Create one project per mission.</li>
+        <li>
+          Create an audit from the menu next to PwnPoint, at the top. Switch audits from there too.
+        </li>
         <li>
           Add findings: score them with CVSS 3.1, paste screenshots with Ctrl/Cmd+V (metadata is
           removed) and redact what the client should not see.
@@ -17,7 +19,7 @@ export function OnboardingTip() {
         <li>Chain findings into attack scenarios to show how an attacker gets in.</li>
         <li>Export slides as PowerPoint, PNG or Markdown.</li>
         <li>
-          Save a mission file (<code>.pwnp</code>) regularly: browser storage is not a backup.
+          Save an audit file (<code>.pwnp</code>) regularly: browser storage is not a backup.
         </li>
       </ol>
       <p class="muted">Everything stays on this computer. Nothing is sent anywhere.</p>

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 const refs = (page: Page) => page.locator('tbody tr td.ref');
 
@@ -13,8 +13,7 @@ async function newFinding(page: Page, category: string, title: string) {
 
 test.beforeEach(async ({ page }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
 });
 
 test('numbers each category on its own and filters by category', async ({ page }) => {

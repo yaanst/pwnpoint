@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 async function newFinding(page: Page) {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await page.getByRole('button', { name: '+ New finding' }).click();
   await expect(page.getByRole('heading', { name: /VLN\.01/ })).toBeVisible();
 }
@@ -122,8 +121,7 @@ test('applies the slide theme: French labels, footer, logo, and contrast warning
 
   // The finding editor uses the saved theme.
   await page.getByRole('link', { name: 'Findings' }).click();
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await page.getByRole('button', { name: '+ New finding' }).click();
   await expect(preview(page)).toContainText('Vulnérabilité sans titre');
   await expect(preview(page)).toContainText('ACME – Diffusion restreinte');

@@ -1,5 +1,5 @@
 import { flags } from '../../src/flags';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 // The feature ships behind the cvssAdvanced flag; these tests run once it is switched on.
 test.skip(!flags.cvssAdvanced, 'cvssAdvanced is off');
@@ -45,8 +45,7 @@ test('the calculator switches to the environmental score once a metric is set', 
 
 test('a finding uses its environmental score in the list and on the slide', async ({ page }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME 2026');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME 2026');
   await page.getByRole('button', { name: '+ New finding' }).click();
   await page.getByLabel('Title', { exact: true }).fill('SQL injection');
   await page.getByLabel('Set from a vector string').fill(ENV_VECTOR);

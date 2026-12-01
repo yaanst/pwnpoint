@@ -1,10 +1,8 @@
 import { EmptyState } from '../ui/EmptyState';
 import { useEffect, useState } from 'preact/hooks';
-import type { Project } from '../findings/model';
-import { listProjects } from '../findings/repository';
 import type { Vault } from '../storage/vault';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { rememberedProject, rememberProject } from '../ui/currentProject';
+import { useAudits } from '../ui/audits';
 import { scenarioHref } from '../ui/router';
 import { type Scenario, scenarioRef } from './model';
 import { createScenario, deleteScenario, listScenarios } from './repository';
@@ -12,21 +10,13 @@ import { whenSaved } from '../findings/pendingSaves';
 
 /** Attack scenarios of the current project. */
 export function ScenariosPage({ vault }: { vault: Vault }) {
-  const [projects, setProjects] = useState<Project[] | null>(null);
-  const [projectId, setProjectId] = useState<string | null>(rememberedProject());
+  const { projects, project } = useAudits(vault);
+  const projectId = project?.id ?? null;
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [toDelete, setToDelete] = useState<Scenario | null>(null);
 
   useEffect(() => {
-    void listProjects(vault).then((list) => {
-      setProjects(list);
-      if (!list.some((p) => p.id === projectId)) setProjectId(list[0]?.id ?? null);
-    });
-  }, [vault]);
-
-  useEffect(() => {
     if (!projectId) return;
-    rememberProject(projectId);
     void whenSaved().then(() => listScenarios(vault, projectId).then(setScenarios));
   }, [vault, projectId]);
 
@@ -51,33 +41,21 @@ export function ScenariosPage({ vault }: { vault: Vault }) {
         slide.
       </p>
       {projects.length === 0 || !projectId ? (
-        <EmptyState title="No project yet">
+        <EmptyState title="No audit yet">
           <p>
-            Create a project on the <a href="#/findings">Findings</a> page first, then come back to
+            Create an audit on the <a href="#/findings">Findings</a> page first, then come back to
             chain its findings.
           </p>
         </EmptyState>
       ) : (
         <>
           <div class="row toolbar">
-            <label for="scenario-project">Project</label>
-            <select
-              id="scenario-project"
-              value={projectId}
-              onChange={(e) => setProjectId(e.currentTarget.value)}
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
             <button type="button" class="primary" onClick={() => void add()}>
               + New scenario
             </button>
           </div>
           {scenarios.length === 0 ? (
-            <EmptyState title="No scenarios in this project yet">
+            <EmptyState title="No scenarios in this audit yet">
               <p>
                 Start one with <strong>+ New scenario</strong>, then add its steps: findings of this
                 project or free techniques (with an optional MITRE ATT&amp;CK id). Mark the steps

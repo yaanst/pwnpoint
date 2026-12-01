@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { selectAudit } from '../ui/audits';
 import type { Finding } from '../findings/model';
 import { listFindings } from '../findings/repository';
 import { type SaveStatus, useAutosave } from '../findings/useAutosave';
@@ -25,6 +26,7 @@ export function ScenarioEditorPage({ vault, id }: { vault: Vault; id: string }) 
   useEffect(() => {
     void getScenario(vault, id).then(async (s) => {
       setScenario(s ?? null);
+      if (s) selectAudit(s.projectId);
       if (s) setFindings(await listFindings(vault, s.projectId));
     });
   }, [vault, id]);

@@ -3,22 +3,29 @@
 Turn a pentest finding (CVSS 3.1 score + screenshot evidence) into a client-ready slide, and
 chain findings into full compromise scenarios shown as a flow on one slide.
 
-> **Status:** v0.4. Projects and findings (editor, list, filters, optional categories such as
+> **Status:** v0.5. Audits and findings (editor, list, filters, optional categories such as
 > `VLN.NET.01`), CVSS 3.1 base and environmental scoring, evidence screenshots with redaction, a
 > live slide preview with a custom theme, export to PowerPoint, PNG and Markdown, attack
 > scenarios (straight or branching) rated on exploitability and impact, recommendations with an
 > action plan, a full report deck (cover, executive summary, scenarios, vulnerabilities, action
-> plan, appendices), encrypted mission files and backups, light and dark mode.
+> plan, appendices), encrypted audit files and backups, light and dark mode.
+
+## Audits
+
+Everything belongs to an **audit** (one per engagement). The current audit shows next to
+**PwnPoint** at the top of every page; its menu switches audits, saves the audit file, renames
+it, creates a new audit or opens an audit file. Switching audit while editing a finding,
+scenario or recommendation goes to that page's list in the other audit.
 
 ## Finding numbers and categories
 
-Findings are numbered `VLN.01`, `VLN.02`… per project. A finding can also have a **category**,
+Findings are numbered `VLN.01`, `VLN.02`… per audit. A finding can also have a **category**,
 which adds its code to the reference: `VLN.NET.01`, `VLN.PHY.01`. Each category is numbered on
-its own, and findings without a category keep `VLN.NN`. Categories can be mixed in one project.
+its own, and findings without a category keep `VLN.NN`. Categories can be mixed in one audit.
 
 - Built-in codes: `PHY` physical, `NET` network (LAN, WAN, Wi-Fi), `WEB` web applications and
   websites, `APP` applications, `AD` Active Directory, `SYS` systems and services, `WIN` Windows,
-  `LIN` Linux. **Categories…** (Findings page) adds a project's own codes (2 to 6 capital letters
+  `LIN` Linux. **Categories…** (Findings page) adds an audit's own codes (2 to 6 capital letters
   or digits) and removes unused ones.
 - Pick the category before **+ New finding**, or change it in the editor. Changing it gives the
   finding the next number in the new category; switching back before leaving the editor gives
@@ -33,11 +40,11 @@ its own, and findings without a category keep `VLN.NN`. Categories can be mixed 
 - **References:** `REC.01`, or `REC.ACC.01` with a category. Recommendations have their own
   categories, each numbered on its own: `ACC` access control, `ARC` architecture, `HAR`
   hardening, `MON` monitoring and detection, `ORG` organizational, `PAT` patch management, `PHY`
-  physical. **Categories…** adds a project's own codes. Numbers are never reused.
+  physical. **Categories…** adds an audit's own codes. Numbers are never reused.
 - **Links to findings:** one recommendation can address several findings, and a finding can
   have several recommendations. Link them from the recommendation's checklist or from the
-  finding editor (**Linked recommendations**, **+ New recommendation for this finding**).
-  Deleting a finding removes it from its recommendations.
+  finding editor (**Linked recommendations**, **+ New recommendation for this finding**). A
+  recommendation opened from a finding has **Done, back to VLN.NN** to return to it. Deleting a finding removes it from its recommendations.
 - **Action plan:** rate complexity, workload, cost and priority from 1 to 3. Effort is
   complexity + workload + cost:
 
@@ -53,7 +60,7 @@ no longer shown or saved.
 
 ## Report details and executive summary
 
-The **Report** page holds what the report's first slides need, per project:
+The **Report** page holds what the report's first slides need, per audit:
 
 - **Assessment details:** client, product or system, first and last day, report version, lead
   auditor, auditors, assessment type, scope, infrastructure type and comments.
@@ -132,7 +139,7 @@ easily with smaller squares.
 ## Slides
 
 Each finding shows a live 16:9 slide preview next to the editor (on wide screens). A finding
-always looks the same, in its preview, its own export, the project deck and the full report: the
+always looks the same, in its preview, its own export, the audit deck and the full report: the
 report layout, with the CVSS table, affected assets, description, impact and numbered steps to
 reproduce on the left, up to
 4 screenshots on the right (a 2 × 2 grid, with a warning from 3 on since they get small), and the
@@ -146,7 +153,7 @@ size and an optional logo. Themes can be exported and imported as JSON files.
 
 - **One finding** (under its slide preview): download a `.pptx`, download or copy the slide as
   a PNG (1920 × 1080), or copy it as Markdown.
-- **A whole project** (**Export project** under the findings list): a `.pptx` deck with a cover
+- **A whole audit** (**Export audit** under the findings list): a `.pptx` deck with a cover
   slide and the findings' slides, ordered by severity, or the findings as one Markdown file.
   By default only validated findings are exported.
 
@@ -158,7 +165,7 @@ warn when text does not fit on a slide.
 ## Attack scenarios
 
 **Scenarios** chain findings into the path an attacker follows, shown as a flow on one slide.
-A scenario (`SCN.01`, numbered per project) has a title, a starting position, a goal, a
+A scenario (`SCN.01`, numbered per audit) has a title, a starting position, a goal, a
 context, a rating and ordered steps. A step is a finding (pick it by typing
 its reference or title) or a free technique with an optional MITRE ATT&CK id. Each step says
 what the attacker gains, can carry a note, and can be marked as a **chain breaker**: fixing it
@@ -173,7 +180,7 @@ The flow is laid out as a snake (left to right, then right to left). When it doe
 step text is reduced down to the theme's minimum font size, then the flow is split at a step
 boundary onto a second slide with "continued" markers. A scenario never takes more than two
 slides: beyond that, slide exports are blocked until it is shortened. Scenarios export to
-`.pptx` (native shapes and arrows), PNG and Markdown, and are added to the project deck.
+`.pptx` (native shapes and arrows), PNG and Markdown, and are added to the audit deck.
 
 ### Scenario rating
 
@@ -214,17 +221,18 @@ reaches the goal. Links only go forward, so there are no loops. A branching scen
 left to right on one slide; PwnPoint warns when a step marked as a chain breaker can be
 bypassed by another route.
 
-## Mission files and backups
+## Audit files and backups
 
 Browser storage is not a backup. Save your work to `.pwnp` files:
 
-- **Save mission file…** (Findings page) saves the current project: findings, screenshots and
-  scenarios. **Back up everything…** (Settings) saves every project and the slide theme.
+- **Save audit file…** (audit menu at the top) saves the current audit: findings, screenshots,
+  scenarios and recommendations. **Back up everything…** (Settings) saves every audit and the
+  slide theme.
 - Files are **encrypted by default** with a passphrase you choose (AES-GCM 256, key derived
   with PBKDF2-SHA256, 600,000 iterations). Unticking the box saves a plain file, with a warning.
 - Chrome and Edge open the native save dialog; Firefox downloads the file.
-- **Open mission file…** (Findings) or **Restore from a file…** (Settings) imports a file. You
-  see what it contains first. If a project already exists, keep both (the file is imported as a
+- **Open audit file…** (audit menu) or **Restore from a file…** (Settings) imports a file. You
+  see what it contains first. If an audit already exists, keep both (the file is imported as a
   copy) or replace it with the file's version.
 - Files saved by this version (format 5, with report details) need PwnPoint 0.4 or later; files
   saved by 0.2 still open.
@@ -239,7 +247,7 @@ PwnPoint is built for confidential client data:
 - It is a **single HTML file** that runs entirely in your browser, opened from disk.
 - It makes **no network requests**. A strict Content Security Policy blocks them, and CI
   checks it.
-- Your data stays on your device: in browser storage and in mission files you save yourself.
+- Your data stays on your device: in browser storage and in audit files you save yourself.
 - **Encrypted at rest by default.** On first run PwnPoint asks for a passphrase and encrypts
   everything it stores with AES-GCM 256 (key derived with PBKDF2-SHA256, 600,000 iterations).
   You enter the passphrase each time you open PwnPoint. There is no recovery if you forget it.

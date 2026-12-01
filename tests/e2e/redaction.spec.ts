@@ -1,11 +1,10 @@
 import type { Page } from '@playwright/test';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 /** Pastes a 400×300 image: blue background with a white "secret" block at (20,20)–(220,120). */
 async function setup(page: Page) {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await page.getByRole('button', { name: '+ New finding' }).click();
   await expect(page.getByRole('heading', { name: /VLN\.01/ })).toBeVisible();
   await page.evaluate(async () => {

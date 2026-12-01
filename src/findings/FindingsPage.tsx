@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { OpenMissionButton } from '../backup/OpenMission';
-import { SaveMissionDialog } from '../backup/SaveMissionDialog';
 import type { Severity } from '../cvss/cvss31';
 import { ProjectExport } from '../export/ProjectExport';
 import type { Vault } from '../storage/vault';
-import { rememberedProject, rememberProject } from '../ui/currentProject';
+import { refreshAudits, selectAudit, setAuditMessage, upsertAudit, useAudits } from '../ui/audits';
 import { EmptyState } from '../ui/EmptyState';
 import { OnboardingTip } from '../ui/OnboardingTip';
 import { findingHref } from '../ui/router';
@@ -21,7 +20,6 @@ import {
   findingRef,
   type FindingStatus,
   NO_CATEGORY,
-  type Project,
   SEVERITIES,
   sortForReport,
   STATUSES,
@@ -32,18 +30,15 @@ import {
   deleteFinding,
   duplicateFinding,
   listFindings,
-  listProjects,
-  renameProject,
 } from './repository';
 
 export function FindingsPage({ vault }: { vault: Vault }) {
-  const [projects, setProjects] = useState<Project[] | null>(null);
-  const [projectId, setProjectId] = useState<string | null>(rememberedProject());
+  const { projects, project } = useAudits(vault);
+  const projectId = project?.id ?? null;
   const [findings, setFindings] = useState<Finding[]>([]);
   const [filter, setFilter] = useState<FindingFilter>({});
   const [toDelete, setToDelete] = useState<Finding | null>(null);
   const [message, setMessage] = useState('');
-  const [saving, setSaving] = useState(false);
   const [newCategory, setNewCategory] = useState('');
   const [editCategories, setEditCategories] = useState(false);
 
@@ -52,20 +47,19 @@ export function FindingsPage({ vault }: { vault: Vault }) {
     setFindings(id ? sortForReport(await listFindings(vault, id)) : []);
   };
 
+  // Another audit chosen in the header: start from a clean toolbar.
+  const shownAudit = useRef(projectId);
   useEffect(() => {
-    void listProjects(vault).then((list) => {
-      setProjects(list);
-      if (!list.some((p) => p.id === projectId)) setProjectId(list[0]?.id ?? null);
-    });
-  }, [vault]);
-
-  useEffect(() => {
-    if (projectId) rememberProject(projectId);
+    if (shownAudit.current !== projectId) {
+      shownAudit.current = projectId;
+      setMessage('');
+      setNewCategory('');
+      setFilter({});
+    }
     void reload(projectId);
   }, [vault, projectId]);
 
   if (!projects) return <p aria-busy="true">Loading…</p>;
-  const project = projects.find((p) => p.id === projectId) ?? null;
   const shown = filterFindings(findings, filter);
   const filtered = !!(filter.severity || filter.status || filter.category || filter.text?.trim());
   const categories = allCategories(project?.categories);
@@ -94,64 +88,30 @@ export function FindingsPage({ vault }: { vault: Vault }) {
       <OnboardingTip />
       <section class="panel" aria-labelledby="findings-title">
         <h2 id="findings-title">Findings</h2>
-        <div class="row">
-          {projects.length > 0 && (
-            <>
-              <label for="project-select">Project</label>
-              <select
-                id="project-select"
-                value={projectId ?? ''}
-                onChange={(e) => {
-                  setProjectId(e.currentTarget.value);
-                  setMessage('');
-                  setNewCategory('');
-                  setFilter({});
-                }}
-              >
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              {project && (
-                <RenameProject
-                  key={project.id}
-                  project={project}
-                  onRename={async (name) => {
-                    const renamed = await renameProject(vault, project, name);
-                    setProjects(projects.map((p) => (p.id === renamed.id ? renamed : p)));
-                  }}
-                />
-              )}
-            </>
-          )}
-          <NewProject
-            onCreate={async (name) => {
-              const p = await createProject(vault, name);
-              setProjects([...projects, p]);
-              setProjectId(p.id);
-            }}
-          />
-          <OpenMissionButton
-            vault={vault}
-            label="Open mission file…"
-            onImported={(result, text) => {
-              void listProjects(vault).then((list) => {
-                setProjects(list);
-                setProjectId(result.projects[0]?.id ?? projectId);
-                setMessage(text);
-              });
-            }}
-          />
-        </div>
-
         {!projectId ? (
-          <EmptyState title="Start with a project">
+          <EmptyState title="Start with an audit">
             <p>
-              Create a project (one per mission) to start adding findings, or open a mission file
-              saved earlier.
+              Create an audit to start adding findings, or open an audit file saved earlier. Switch
+              audits later from the menu next to PwnPoint, at the top.
             </p>
+            <div class="row">
+              <NewAudit
+                onCreate={async (name) => {
+                  const p = await createProject(vault, name);
+                  upsertAudit(p);
+                  selectAudit(p.id);
+                }}
+              />
+              <OpenMissionButton
+                vault={vault}
+                label="Open audit file…"
+                onImported={(result, text) => {
+                  void refreshAudits(vault, result.projects[0]?.id).then(() =>
+                    setAuditMessage(text),
+                  );
+                }}
+              />
+            </div>
           </EmptyState>
         ) : (
           <>
@@ -182,16 +142,13 @@ export function FindingsPage({ vault }: { vault: Vault }) {
                 </button>
               </div>
               <Filters filter={filter} categories={categories} onChange={setFilter} />
-              <button type="button" onClick={() => setSaving(true)}>
-                Save mission file…
-              </button>
             </div>
             <p role="status" class="muted">
               {message}
             </p>
 
             {findings.length === 0 ? (
-              <EmptyState title="No findings in this project yet">
+              <EmptyState title="No findings in this audit yet">
                 <p>
                   Add the first one with <strong>+ New finding</strong>. In a finding, paste
                   screenshots with Ctrl/Cmd+V: their metadata is removed and you can redact them.
@@ -224,24 +181,13 @@ export function FindingsPage({ vault }: { vault: Vault }) {
           </>
         )}
 
-        {saving && project && (
-          <SaveMissionDialog
-            vault={vault}
-            project={project}
-            onClose={(text) => {
-              setSaving(false);
-              if (text) setMessage(text);
-            }}
-          />
-        )}
-
         {editCategories && project && (
           <CategoriesDialog
             vault={vault}
             project={project}
             items={findings}
             onChange={(next) => {
-              setProjects(projects.map((p) => (p.id === next.id ? next : p)));
+              upsertAudit(next);
               const codes = allCategories(next.categories).map((c) => c.code);
               if (newCategory && !codes.includes(newCategory)) setNewCategory('');
               if (filter.category && filter.category !== NO_CATEGORY) {
@@ -396,51 +342,7 @@ function FindingTable(props: {
   );
 }
 
-function RenameProject({
-  project,
-  onRename,
-}: {
-  project: Project;
-  onRename: (name: string) => Promise<void>;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(project.name);
-  if (!editing) {
-    return (
-      <button type="button" class="small" onClick={() => setEditing(true)}>
-        Rename
-      </button>
-    );
-  }
-  return (
-    <form
-      class="row"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (name.trim()) void onRename(name).then(() => setEditing(false));
-      }}
-    >
-      <label for="rename-project" class="visually-hidden">
-        Project name
-      </label>
-      <input
-        id="rename-project"
-        type="text"
-        value={name}
-        autofocus
-        onInput={(e) => setName(e.currentTarget.value)}
-      />
-      <button type="submit" class="small" disabled={!name.trim()}>
-        Save
-      </button>
-      <button type="button" class="small" onClick={() => setEditing(false)}>
-        Cancel
-      </button>
-    </form>
-  );
-}
-
-function NewProject({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
+function NewAudit({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
   const [name, setName] = useState('');
   return (
     <form
@@ -450,7 +352,7 @@ function NewProject({ onCreate }: { onCreate: (name: string) => Promise<void> })
         if (name.trim()) void onCreate(name).then(() => setName(''));
       }}
     >
-      <label for="new-project">New project</label>
+      <label for="new-project">Audit name</label>
       <input
         id="new-project"
         type="text"
@@ -458,8 +360,8 @@ function NewProject({ onCreate }: { onCreate: (name: string) => Promise<void> })
         value={name}
         onInput={(e) => setName(e.currentTarget.value)}
       />
-      <button type="submit" disabled={!name.trim()}>
-        Create
+      <button type="submit" class="primary" disabled={!name.trim()}>
+        Create audit
       </button>
     </form>
   );

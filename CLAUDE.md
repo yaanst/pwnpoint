@@ -76,7 +76,10 @@ when behaviour changes.
   `environmental.ts`: environmental metrics and score (spec 7.3), full vector parse/write (temporal
   metrics refused), behind the `cvssAdvanced` flag. A finding's score always comes from
   `findingCvss()` (`findings/model.ts`): base by default, environmental once any metric is set.
-- `src/ui/`: shared UI helpers (e.g. radio-group keyboard model).
+- `src/ui/`: shared UI helpers (e.g. radio-group keyboard model). `audits.ts`: the store of audits
+  (projects; "audit" on screen, `Project` in code) and the current one, used by every page through
+  `useAudits(vault)`; `AuditSwitcher.tsx`: the header menu next to "PwnPoint" (switch, save audit
+  file, rename, new, open). Pages have no project picker of their own. e2e: `createAudit(page, name)`.
 - `src/storage/crypto.ts`: encryption at rest (PBKDF2 → wrapped AES-GCM data key, per-record AAD).
 - `src/storage/schema.ts`: IndexedDB schema. `MIGRATIONS[n]` upgrades version n → n+1; never edit a
   released migration, append one.
@@ -145,5 +148,6 @@ when behaviour changes.
   shipped) on every page in light and dark mode. Add new pages and dialogs to it.
 - `src/settings/`: Settings panels. `src/ui/router.ts`: hash router (`matchRoute`: `#/findings`,
   `#/findings/<id>`, `#/scenarios`, `#/scenarios/<id>`, `#/recommendations`,
-  `#/recommendations/<id>`, `#/report`, `#/cvss`, `#/settings`).
+  `#/recommendations/<id>` (`?from=<findingId>`: back/Done/Delete return to that finding), `#/report`,
+  `#/cvss`, `#/settings`).
 - Pure logic lives in plain `.ts` modules with colocated `*.test.ts` files; UI in `.tsx`.

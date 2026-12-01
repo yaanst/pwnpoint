@@ -68,3 +68,13 @@ export async function openWithNewVault(page: import('@playwright/test').Page): P
 /** The first screen once the vault is ready. */
 export const appHome = (page: import('@playwright/test').Page) =>
   page.getByRole('heading', { name: 'Findings', level: 2 });
+
+/** Creates an audit from the menu next to "PwnPoint" (it becomes the current one). */
+export async function createAudit(page: import('@playwright/test').Page, name: string) {
+  await page.getByRole('button', { name: /^Audit:/ }).click();
+  await page.getByRole('button', { name: '+ New audit…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New audit' });
+  await dialog.getByLabel('Audit name').fill(name);
+  await dialog.getByRole('button', { name: 'Create audit' }).click();
+  await expect(page.getByRole('button', { name: `Audit: ${name}` })).toBeVisible();
+}

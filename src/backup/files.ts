@@ -40,7 +40,7 @@ export async function chooseSaveTarget(fileName: string): Promise<SaveTarget | n
     const handle = await picker({
       suggestedName: fileName,
       id: 'pwnpoint-missions',
-      types: [{ description: 'PwnPoint mission', accept: { [MISSION_MIME]: [MISSION_EXTENSION] } }],
+      types: [{ description: 'PwnPoint audit', accept: { [MISSION_MIME]: [MISSION_EXTENSION] } }],
     });
     return { kind: 'handle', name: handle.name, handle };
   } catch (e) {

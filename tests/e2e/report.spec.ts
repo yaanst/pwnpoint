@@ -1,11 +1,10 @@
-import { expect, openWithNewVault, test, TEST_PASSPHRASE } from './fixtures';
+import { expect, openWithNewVault, test, TEST_PASSPHRASE, createAudit } from './fixtures';
 
 test('fills the mission details and executive summary; the security level follows the scenarios', async ({
   page,
 }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
 
   await page.getByRole('link', { name: 'Report', exact: true }).click();
   await expect(page.getByTestId('security-level')).toHaveText('Satisfactory');

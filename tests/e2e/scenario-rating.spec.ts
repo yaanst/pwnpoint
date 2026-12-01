@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openWithNewVault, test, TEST_PASSPHRASE } from './fixtures';
+import { expect, openWithNewVault, test, TEST_PASSPHRASE, createAudit } from './fixtures';
 
 async function addFinding(page: Page, title: string, confidentiality: 'High' | 'Low') {
   await page.getByRole('button', { name: '+ New finding' }).click();
@@ -25,8 +25,7 @@ const squash = (t: string) => t.replace(/\s+/g, '');
 
 test('rates a scenario on the 5-level scales, from the suggestion or by hand', async ({ page }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   // Both network, no privilege: exploitability 5. Impact: one high (Medium), one low (Low).
   await addFinding(page, 'Exposed database', 'High');
   await addFinding(page, 'Verbose errors', 'Low');

@@ -1,18 +1,15 @@
-import { expect, openWithNewVault, test, TEST_PASSPHRASE } from './fixtures';
+import { expect, openWithNewVault, test, TEST_PASSPHRASE, createAudit } from './fixtures';
 
 const XSS = '<img src=x onerror="document.title=\'pwned\'">';
 
-test('creates a project and a finding, edits every field, and keeps it after a reload', async ({
+test('creates an audit and a finding, edits every field, and keeps it after a reload', async ({
   page,
 }) => {
   await openWithNewVault(page);
-  await expect(page.getByText('Create a project')).toBeVisible();
-  await page.getByLabel('New project').fill('ACME internal 2026');
-  await page.getByRole('button', { name: 'Create' }).click();
-  await expect(page.getByLabel('Project', { exact: true }).locator('option:checked')).toHaveText(
-    'ACME internal 2026',
-  );
-  await expect(page.getByLabel('New project')).toHaveValue('');
+  await expect(page.getByText('Start with an audit')).toBeVisible();
+  await page.getByLabel('Audit name').fill('ACME internal 2026');
+  await page.getByRole('button', { name: 'Create audit' }).click();
+  await expect(page.getByRole('button', { name: 'Audit: ACME internal 2026' })).toBeVisible();
 
   await page.getByRole('button', { name: '+ New finding' }).click();
   await expect(page.getByRole('heading', { name: /VLN\.01 Untitled finding/ })).toBeVisible();
@@ -70,8 +67,7 @@ test('requires a title before validating, and a justification for a severity ove
   page,
 }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('P');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'P');
   await page.getByRole('button', { name: '+ New finding' }).click();
 
   await expect(page.getByRole('heading', { name: /VLN\.01/ })).toBeVisible(); // editor is open

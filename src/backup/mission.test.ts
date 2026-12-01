@@ -151,10 +151,10 @@ describe('mission file', () => {
   });
 
   it('refuses files that are not mission files', async () => {
-    expect(errors(openMissionFile(enc.encode('hello')))).toMatch(/not a PwnPoint mission file/);
+    expect(errors(openMissionFile(enc.encode('hello')))).toMatch(/not a PwnPoint audit file/);
     expect(
       errors(openMissionFile(zip([{ name: 'pwnpoint.json', data: enc.encode('{}') }]))),
-    ).toMatch(/not a PwnPoint mission file/);
+    ).toMatch(/not a PwnPoint audit file/);
     const newer = zip([
       { name: 'pwnpoint.json', data: enc.encode('{"format":"pwnpoint-mission","version":8}') },
     ]);
@@ -179,7 +179,7 @@ describe('mission file', () => {
     const orphan = await tampered((d) => {
       first(d.findings as Record<string, unknown>[]).projectId = 'nope';
     });
-    expect(errors(openMissionFile(orphan))).toMatch(/Finding 1 belongs to no project/);
+    expect(errors(openMissionFile(orphan))).toMatch(/Finding 1 belongs to no audit/);
     const dup = await tampered((d) => {
       first(d.scenarios as Record<string, unknown>[]).id = 'f1';
     });
@@ -226,7 +226,7 @@ describe('mission file', () => {
     const unknown = await tampered((d) => {
       first(d.findings as Record<string, unknown>[]).category = 'CLOUD';
     });
-    expect(errors(openMissionFile(unknown))).toMatch(/category CLOUD, which its project/);
+    expect(errors(openMissionFile(unknown))).toMatch(/category CLOUD, which its audit/);
     const malformed = await tampered((d) => {
       const p = first(d.projects as Record<string, unknown>[]);
       p.categories = [
@@ -237,7 +237,7 @@ describe('mission file', () => {
       first(d.findings as Record<string, unknown>[]).category = 'n';
     });
     const text = errors(openMissionFile(malformed));
-    expect(text).toMatch(/Project 1 category 1 has an invalid category code/);
+    expect(text).toMatch(/Audit 1 category 1 has an invalid category code/);
     expect(text).toMatch(/uses the code NET twice/);
     expect(text).toMatch(/category counter has an invalid category code/);
     expect(text).toMatch(/Finding 1 has an invalid category code/);
@@ -336,8 +336,8 @@ describe('mission file', () => {
     });
     const text = errors(openMissionFile(bad));
     expect(text).toMatch(/Recommendation 1 cost must be 1, 2 or 3/);
-    expect(text).toMatch(/category NET, which its project does not have/);
-    expect(text).toMatch(/linked to a finding that is not in its project/);
+    expect(text).toMatch(/category NET, which its audit does not have/);
+    expect(text).toMatch(/linked to a finding that is not in its audit/);
   });
 
   it('keeps mission details and refuses malformed ones', async () => {
@@ -363,8 +363,8 @@ describe('mission file', () => {
       };
     });
     const text = errors(openMissionFile(bad));
-    expect(text).toMatch(/Project 1 details: first day must be a date/);
-    expect(text).toMatch(/Project 1 details: strength must be a list/);
+    expect(text).toMatch(/Audit 1 details: first day must be a date/);
+    expect(text).toMatch(/Audit 1 details: strength must be a list/);
   });
 
   it('reads files without recommendations (before version 4)', async () => {
