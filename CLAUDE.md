@@ -136,7 +136,7 @@ when behaviour changes.
   the only finding slide: the finding preview, single-finding and project exports use it too. Look: `SlideTheme.report`
   (`ReportStyle`: colours, cover image and cover logo stored as their own `themes` records), edited
   in `slides/ReportStyleFields.tsx`. Branded themes are local files: never commit one.
-- `src/import/`: reading files the user imports (issue #43, in progress). `xlsx.ts` (`readXlsx`: every
+- `src/import/`: reading files the user imports (issue #43). `xlsx.ts` (`readXlsx`: every
   sheet as rows of typed cells; formulas never evaluated, the saved value is used; dates as ISO text;
   size, row, column and cell limits), `unzip.ts` (stored + deflate via `DecompressionStream`, CRC and
   inflated-size limits against ZIP bombs), `xml.ts` (small parser, DOCTYPE refused). Untrusted input:
