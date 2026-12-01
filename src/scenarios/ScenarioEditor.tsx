@@ -127,6 +127,26 @@ function ScenarioEditor({
               Add the findings and techniques in the order the attacker uses them.
             </p>
           )}
+          {s.stepsUnordered && (
+            <div class="warning" data-testid="steps-unordered">
+              <p>
+                These steps were imported in the order of the file, which is not an attack order.
+                Put them in the order the attacker uses them, then confirm.
+              </p>
+              <button
+                type="button"
+                class="small"
+                onClick={() =>
+                  setS((prev) => {
+                    const { stepsUnordered: _done, ...rest } = prev;
+                    return rest;
+                  })
+                }
+              >
+                The order is right
+              </button>
+            </div>
+          )}
           <StepList steps={s.steps} findings={byId} onChange={(steps) => update({ steps })} />
           <div class="row add-step">
             <FindingPicker

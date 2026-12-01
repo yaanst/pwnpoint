@@ -1191,3 +1191,110 @@ input.wide {
   width: 100%;
   min-width: 18rem;
 }
+
+.badge.order-check {
+  margin-left: 0.5rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--danger);
+}
+
+/* Import from Excel */
+.dialog.import-dialog {
+  max-width: min(60rem, calc(100vw - 2rem));
+  width: 100%;
+}
+
+.import-steps {
+  display: flex;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+}
+
+.import-steps li {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-muted);
+}
+
+.import-steps li[aria-current='step'] {
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.import-target {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 0 0 1rem;
+}
+
+.table-scroll {
+  max-height: 50vh;
+  overflow: auto;
+  margin-bottom: 0.75rem;
+}
+
+.import-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+.import-table th,
+.import-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.import-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  color: var(--text-muted);
+}
+
+.import-table .sample {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.import-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  list-style: none;
+  padding: 0;
+}
+
+.import-counts li {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 0.4rem 0.8rem;
+}
+
+.import-counts strong {
+  font-size: 1.2rem;
+  margin-right: 0.25rem;
+}
+
+.import-problems {
+  max-height: 14rem;
+  overflow: auto;
+  font-size: 0.9rem;
+}

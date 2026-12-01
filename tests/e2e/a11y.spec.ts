@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { buildXlsx, templateSheets } from '../../src/import/testing';
 import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 /**
@@ -73,6 +74,22 @@ for (const scheme of ['light', 'dark'] as const) {
     await audit(page, 'setup');
     await openWithNewVault(page);
     await audit(page, 'findings (no audit)');
+
+    await page.getByTestId('excel-file').setInputFiles({
+      name: 'book.xlsx',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(await buildXlsx(templateSheets())),
+    });
+    const importDialog = page.getByRole('dialog', { name: 'Import from Excel' });
+    await expect(importDialog.getByRole('button', { name: 'Next: columns' })).toBeVisible();
+    await audit(page, 'import: sheets');
+    await importDialog.getByRole('button', { name: 'Next: columns' }).click();
+    await audit(page, 'import: columns');
+    await importDialog.getByRole('button', { name: 'Next: review' }).click();
+    await audit(page, 'import: review');
+    await importDialog.getByRole('button', { name: 'Back' }).click();
+    await importDialog.getByRole('button', { name: 'Back' }).click();
+    await importDialog.getByRole('button', { name: 'Cancel' }).click();
 
     await createAudit(page, 'ACME 2026');
     await audit(page, 'findings (empty audit)');
