@@ -63,7 +63,8 @@ export function parseXml(xml: string, maxNodes = 5_000_000): XmlElement {
       const end = xml.indexOf('?>', lt);
       if (end < 0) throw new XmlError('Unclosed processing instruction.');
       at = end + 2;
-    } else if (xml.startsWith('<!--', lt)) {
+    } else if (xml.startsWith('<!', lt) && xml.startsWith('--', lt + 2)) {
+      // (Never write the comment opener as one literal: it would break the inlined HTML.)
       const end = xml.indexOf('-->', lt);
       if (end < 0) throw new XmlError('Unclosed comment.');
       at = end + 3;

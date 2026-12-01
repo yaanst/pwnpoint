@@ -146,6 +146,11 @@ when behaviour changes.
   sheet, report details from a summary sheet, and the problems to check; `keepRefs` keeps the file's
   references and categories, else PwnPoint numbers everything and imports no categories). Tests build
   workbooks with `testing.ts` (`buildXlsx`, `templateSheets`: made-up data, never a real file).
+  `repository.ts` (`writePlan`: new audit or an empty one; drafts; counters past every imported
+  number; scenarios with several steps get `stepsUnordered` until the auditor confirms the order),
+  `ImportDialog.tsx` (sheets → columns → review; `ImportExcelButton`, `afterImport`). Entry points:
+  the audit menu and the Findings empty state. Never write the HTML comment opener as one string
+  literal in app code: the single-file build refuses it.
 - `src/backup/`: mission files (`.pwnp`, format version 8; versions 1–7 still read, a finding's old
   free-text `recommendation` is ignored; 8 added kept `ref`s). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
   PBKDF2 key, `encryptWithPassphrase` in `crypto.ts`), `validate.ts` (strict field-by-field rebuild,

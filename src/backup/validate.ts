@@ -422,6 +422,10 @@ function scenario(c: Checker, v: unknown, i: number, version: unknown): Scenario
   if (impact) s.impact = impact;
   const ref = keptRef(c, o.ref, where);
   if (ref) s.ref = ref;
+  if (o.stepsUnordered !== undefined) {
+    if (o.stepsUnordered === true) s.stepsUnordered = true;
+    else c.fail(`${where} steps order flag must be true when present.`);
+  }
   return s;
 }
 

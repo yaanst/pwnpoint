@@ -81,7 +81,17 @@ export function ScenariosPage({ vault }: { vault: Vault }) {
                     <td>
                       <a href={scenarioHref(s.id)}>{s.title || 'Untitled scenario'}</a>
                     </td>
-                    <td>{s.steps.length}</td>
+                    <td>
+                      {s.steps.length}
+                      {s.stepsUnordered && (
+                        <span
+                          class="badge order-check"
+                          title="Imported: put the steps in attack order"
+                        >
+                          order to check
+                        </span>
+                      )}
+                    </td>
                     <td>
                       <button
                         type="button"

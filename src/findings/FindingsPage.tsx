@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OpenMissionButton } from '../backup/OpenMission';
+import { ImportExcelButton } from '../import/ImportDialog';
 import type { Severity } from '../cvss/cvss31';
 import { ProjectExport } from '../export/ProjectExport';
 import type { Vault } from '../storage/vault';
 import { refreshAudits, selectAudit, setAuditMessage, upsertAudit, useAudits } from '../ui/audits';
 import { EmptyState } from '../ui/EmptyState';
 import { OnboardingTip } from '../ui/OnboardingTip';
+import { on } from '../ui/events';
 import { findingHref } from '../ui/router';
 import { allCategories, type Category } from './categories';
 import { CategoriesDialog } from './CategoriesDialog';
@@ -46,6 +48,8 @@ export function FindingsPage({ vault }: { vault: Vault }) {
     await whenSaved(); // e.g. the editor's last autosave when coming back to the list
     setFindings(id ? sortForReport(await listFindings(vault, id)) : []);
   };
+
+  useEffect(() => on('audit-imported', () => void reload()), [vault, projectId]);
 
   // Another audit chosen in the header: start from a clean toolbar.
   const shownAudit = useRef(projectId);
@@ -91,8 +95,9 @@ export function FindingsPage({ vault }: { vault: Vault }) {
         {!projectId ? (
           <EmptyState title="Start with an audit">
             <p>
-              Create an audit to start adding findings, or open an audit file saved earlier. Switch
-              audits later from the menu next to PwnPoint, at the top.
+              Create an audit to start adding findings, start from an Excel workbook (findings,
+              scenarios, recommendations and audit details), or open an audit file saved earlier.
+              Switch audits later from the menu next to PwnPoint, at the top.
             </p>
             <div class="row">
               <NewAudit
@@ -102,6 +107,7 @@ export function FindingsPage({ vault }: { vault: Vault }) {
                   selectAudit(p.id);
                 }}
               />
+              <ImportExcelButton vault={vault} current={null} label="Start from an Excel file…" />
               <OpenMissionButton
                 vault={vault}
                 label="Open audit file…"

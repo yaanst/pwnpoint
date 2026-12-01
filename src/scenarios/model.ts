@@ -47,6 +47,8 @@ export interface Scenario {
   impact?: Rating;
   impactRationale: string;
   steps: ScenarioStep[];
+  /** Steps imported in a file's order, not an attack order: set until the auditor confirms it. */
+  stepsUnordered?: true;
   createdAt: number;
   updatedAt: number;
 }
@@ -153,6 +155,9 @@ export function stepView(
 /** Problems shown in the editor; none of them blocks saving. */
 export function scenarioProblems(s: Scenario, findings: Map<string, Finding>): string[] {
   const problems: string[] = [];
+  if (s.stepsUnordered) {
+    problems.push('The steps were imported in the order of the file: put them in attack order.');
+  }
   const succ = successors(s.steps);
   const branching = !isLinear(succ);
   s.steps.forEach((step, i) => {

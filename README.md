@@ -17,6 +17,26 @@ Everything belongs to an **audit** (one per engagement). The current audit shows
 it, creates a new audit or opens an audit file. Switching audit while editing a finding,
 scenario or recommendation goes to that page's list in the other audit.
 
+### Import from Excel
+
+An audit can start from an Excel workbook (`.xlsx`) that already maps findings, attack
+scenarios and recommendations: **Start from an Excel file…** on a new installation, or **Import
+from Excel…** in the audit menu (into a new audit, or into the current one while it is empty).
+
+1. **Sheets:** PwnPoint guesses what each sheet holds (findings, scenarios, recommendations, a
+   mapping sheet that links them, the audit details for the Report page) and you correct it. By
+   default the file's references (`VLN.05a`, `REC01`, `SCN.01`) and categories are kept;
+   unticked, PwnPoint numbers everything itself and imports no categories.
+2. **Columns:** each column's field is suggested from its header (English or French) and can be
+   changed: CVSS metric columns or a vector, ratings as numbers or words, and so on.
+3. **Review:** what will be created, and what to check (a severity different from the CVSS
+   vector, Excel errors such as `#N/A`, unknown references).
+
+Findings are imported as **Draft**. The file does not say in which order an attacker chains the
+findings of a scenario, so imported scenarios are marked **order to check** until you put their
+steps in attack order and confirm. The workbook is read in the browser; formulas are never run
+(PwnPoint uses the values Excel saved), and only `.xlsx` files are read (no CSV yet).
+
 ## Finding numbers and categories
 
 Findings are numbered `VLN.01`, `VLN.02`… per audit. A finding can also have a **category**,

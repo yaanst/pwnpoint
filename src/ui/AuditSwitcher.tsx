@@ -3,6 +3,7 @@ import { OpenMissionDialog } from '../backup/OpenMission';
 import { MISSION_EXTENSION } from '../backup/mission';
 import { SaveMissionDialog } from '../backup/SaveMissionDialog';
 import { createProject, renameProject } from '../findings/repository';
+import { afterImport, ImportDialog, XLSX_ACCEPT } from '../import/ImportDialog';
 import type { Vault } from '../storage/vault';
 import { refreshAudits, selectAudit, setAuditMessage, upsertAudit, useAudits } from './audits';
 import type { Page } from './router';
@@ -22,6 +23,8 @@ export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [excel, setExcel] = useState<File | null>(null);
+  const excelInput = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -117,6 +120,9 @@ export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'
           <button type="button" class="item" onClick={act(() => input.current?.click())}>
             Open audit file…
           </button>
+          <button type="button" class="item" onClick={act(() => excelInput.current?.click())}>
+            Import from Excel…
+          </button>
         </div>
       )}
       <input
@@ -131,6 +137,30 @@ export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'
           setFile(chosen);
         }}
       />
+      <input
+        ref={excelInput}
+        type="file"
+        accept={XLSX_ACCEPT}
+        hidden
+        data-testid="audit-excel-file"
+        onChange={(e) => {
+          const chosen = e.currentTarget.files?.[0] ?? null;
+          e.currentTarget.value = '';
+          setExcel(chosen);
+        }}
+      />
+      {excel && (
+        <ImportDialog
+          key={`${excel.name}-${excel.lastModified}`}
+          vault={vault}
+          file={excel}
+          current={project}
+          onClose={(result) => {
+            setExcel(null);
+            if (result) void afterImport(vault, result);
+          }}
+        />
+      )}
       {file && (
         <OpenMissionDialog
           key={`${file.name}-${file.lastModified}`}
