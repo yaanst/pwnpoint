@@ -15,8 +15,13 @@ const list = (items: string[], ordered = false) =>
     .map((s, i) => `${ordered ? `${i + 1}.` : '-'} ${s.replace(/\n+/g, ' ')}`)
     .join('\n');
 
-/** Text for a Markdown table cell: one line, pipes escaped. */
-const cell = (t: string) => t.replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|') || '—';
+/** Text for a Markdown table cell: one line, pipes and backslashes escaped. */
+const cell = (t: string) =>
+  t
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|') || '—';
 
 /** A finding's linked recommendations as a Markdown table (empty when there are none). */
 function recommendationTable(rows: RecommendationRow[], L: SlideLabels): string {
