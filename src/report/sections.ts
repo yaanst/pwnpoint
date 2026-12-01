@@ -460,14 +460,22 @@ export function vulnerabilitySlides(
   }
   const bodyBottom = tableTop - 0.2;
 
-  // Affected assets, description and impact on the left, evidence on the right. With only a
-  // description, it goes without a heading (the report template's look).
+  // Affected assets, description, impact and steps to reproduce on the left, evidence on the
+  // right. With only a description, it goes without a heading (the report template's look).
   const left = 6.0;
   const S = LABELS[ctx.theme.language];
   const parts: [string, string][] = [
     [S.assets, f.assets.map((x) => `- ${x}`).join('\n')],
     [S.description, f.description],
     [S.impact, f.impact],
+    [
+      S.steps,
+      f.steps
+        .map((x) => x.replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .map((x, i) => `${i + 1}. ${x}`)
+        .join('\n'),
+    ],
   ];
   const filled = parts.filter(([, text]) => text.trim());
   const withHeadings =
