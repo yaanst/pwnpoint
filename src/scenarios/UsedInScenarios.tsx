@@ -30,7 +30,7 @@ export function UsedInScenarios({
             <span key={s.id}>
               {i > 0 && ', '}
               <a href={scenarioHref(s.id)}>
-                {scenarioRef(s.number)} {s.title || 'Untitled scenario'}
+                {scenarioRef(s)} {s.title || 'Untitled scenario'}
               </a>
             </span>
           ))}

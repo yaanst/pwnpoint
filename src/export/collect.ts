@@ -95,7 +95,7 @@ export async function projectBundle(
   const skipped: string[] = [];
   for (const s of scenarios) {
     const layout = layoutScenario(s, byId, theme, measure, recs);
-    if (layout.blocked) skipped.push(scenarioRef(s.number));
+    if (layout.blocked) skipped.push(scenarioRef(s));
     else bundle.slides.push(...layout.slides);
   }
   return { ...bundle, ordered, skipped, recs };

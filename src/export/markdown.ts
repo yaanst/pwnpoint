@@ -122,7 +122,7 @@ export function scenarioMarkdown(
     return `**${S.technique}: ${one(v.title) || '…'}**${v.tag ? ` (${v.tag})` : ''}`;
   };
   const lines = [
-    `${h} ${scenarioRef(s.number)} ${one(s.title) || S.untitled}`,
+    `${h} ${scenarioRef(s)} ${one(s.title) || S.untitled}`,
     '',
     scenarioRatingLine(s, S),
     '',

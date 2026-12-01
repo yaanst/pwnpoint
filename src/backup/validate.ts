@@ -1,4 +1,5 @@
 import { ENV_METRICS, ENV_ORDER, type EnvMetrics } from '../cvss/environmental';
+import { cleanRef, MAX_REF_LENGTH } from '../findings/refs';
 import { BASE_METRICS, type BaseMetrics, METRIC_ORDER, type Severity } from '../cvss/cvss31';
 import type { Evidence } from '../evidence/repository';
 import {
@@ -33,11 +34,12 @@ export const MISSION_FORMAT = 'pwnpoint-mission';
 /**
  * Version written. 2 added finding categories, 3 the 5-level scenario rating, 4
  * recommendations, 5 mission details, 6 dropped the finding's free-text recommendation (older
- * files may still carry it: it is ignored), 7 added the evidence group caption. Older versions
- * are still read.
+ * files may still carry it: it is ignored), 7 added the evidence group caption, 8 references kept
+ * from an imported file (`ref` on findings, scenarios and recommendations). Older versions are
+ * still read.
  */
-export const MISSION_VERSION = 7;
-export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7];
+export const MISSION_VERSION = 8;
+export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7, 8];
 
 export const LIMITS = {
   projects: 1_000,
@@ -278,6 +280,8 @@ function finding(c: Checker, v: unknown, i: number): Finding {
     updatedAt: c.time(o.updatedAt, where),
   };
   if (o.category !== undefined) f.category = categoryCode(c, o.category, where);
+  const ref = keptRef(c, o.ref, where);
+  if (ref) f.ref = ref;
   if (o.evidenceCaption !== undefined) {
     const caption = c.str(o.evidenceCaption, `${where} evidence caption`);
     if (caption) f.evidenceCaption = caption;
@@ -337,6 +341,14 @@ function step(c: Checker, v: unknown, where: string): ScenarioStep {
   return s;
 }
 
+/** A reference kept from an imported file: as `cleanRef` stores it, never empty. */
+function keptRef(c: Checker, v: unknown, where: string): string | undefined {
+  if (v === undefined) return undefined;
+  if (typeof v === 'string' && v && cleanRef(v) === v) return v;
+  c.fail(`${where} reference must be short text (${MAX_REF_LENGTH} characters at most).`);
+  return undefined;
+}
+
 function recommendation(c: Checker, v: unknown, i: number): Recommendation {
   const where = `Recommendation ${i + 1}`;
   const o = c.obj(v, where);
@@ -353,6 +365,8 @@ function recommendation(c: Checker, v: unknown, i: number): Recommendation {
     updatedAt: c.time(o.updatedAt, where),
   };
   if (o.category !== undefined) r.category = categoryCode(c, o.category, where);
+  const ref = keptRef(c, o.ref, where);
+  if (ref) r.ref = ref;
   for (const key of ['complexity', 'workload', 'cost', 'priority'] as const) {
     if (o[key] === undefined) continue;
     if (isScale3(o[key])) r[key] = o[key] as Scale3;
@@ -406,6 +420,8 @@ function scenario(c: Checker, v: unknown, i: number, version: unknown): Scenario
   const impact = rating(c, o.impact, version, `${where} impact`);
   if (exploitability) s.exploitability = exploitability;
   if (impact) s.impact = impact;
+  const ref = keptRef(c, o.ref, where);
+  if (ref) s.ref = ref;
   return s;
 }
 
@@ -458,6 +474,18 @@ export function validateMission(
   evidenceList.forEach((e, i) => unique(e.id, `Image ${i + 1}`));
   scenarios.forEach((s, i) => unique(s.id, `Scenario ${i + 1}`));
   recommendations.forEach((r, i) => unique(r.id, `Recommendation ${i + 1}`));
+
+  // A reference is unique among the items of its kind in one audit.
+  const refsTaken = new Set<string>();
+  const uniqueRef = (kind: string, item: { projectId: string; ref?: string }, what: string) => {
+    if (!item.ref) return;
+    const key = `${kind}\u0000${item.projectId}\u0000${item.ref.toLowerCase()}`;
+    if (refsTaken.has(key)) c.fail(`${what} uses the reference ${item.ref}, which appears twice.`);
+    refsTaken.add(key);
+  };
+  findings.forEach((f, i) => uniqueRef('finding', f, `Finding ${i + 1}`));
+  scenarios.forEach((s, i) => uniqueRef('scenario', s, `Scenario ${i + 1}`));
+  recommendations.forEach((r, i) => uniqueRef('recommendation', r, `Recommendation ${i + 1}`));
 
   const projectIds = new Set(projects.map((p) => p.id));
   const findingById = new Map(findings.map((f) => [f.id, f]));

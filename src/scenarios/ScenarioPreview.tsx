@@ -57,7 +57,7 @@ export function ScenarioPreview({
 
   const { layout } = bundle;
   const warnings = [...new Set(layout.slides.flatMap((s) => s.warnings))];
-  const ref = scenarioRef(scenario.number);
+  const ref = scenarioRef(scenario);
   const base = safeFileName(`${ref}-${scenario.title}`, ref);
   const two = layout.slides.length > 1;
 

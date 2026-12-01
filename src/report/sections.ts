@@ -155,7 +155,7 @@ export function scenarioSummary(ctx: Ctx, scenarios: Scenario[]): SlideBody[] {
       const here = scenarios
         .filter((s) => s.exploitability === e && s.impact === imp)
         .sort((a, b) => a.number - b.number)
-        .map((s) => scenarioRef(s.number));
+        .map((s) => scenarioRef(s));
       if (here.length) {
         const shown = here.length > 3 ? [...here.slice(0, 2), `+${here.length - 2}`] : here;
         elements.push(
@@ -233,7 +233,7 @@ export function scenarioSummary(ctx: Ctx, scenarios: Scenario[]): SlideBody[] {
   const rows = [...scenarios]
     .sort(scenarioOrder)
     .map((s): Cell[] => [
-      { text: scenarioRef(s.number), align: 'center', bold: true },
+      { text: scenarioRef(s), align: 'center', bold: true },
       { text: s.title.trim() || S.untitled },
       severityCell(ctx, s),
     ]);
@@ -330,7 +330,7 @@ export function scenarioDetail(ctx: Ctx, s: Scenario, findings: Map<string, Find
   elements.push(...flow.elements);
   if (!flow.fits) warnings.push('The attack path does not fit in the box. Shorten the steps.');
   return {
-    title: `${scenarioRef(s.number)} – ${s.title.trim() || S.untitled}`,
+    title: `${scenarioRef(s)} – ${s.title.trim() || S.untitled}`,
     elements,
     warnings,
   };

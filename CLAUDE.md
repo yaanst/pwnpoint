@@ -91,7 +91,10 @@ when behaviour changes.
 - `src/findings/`: finding model (`VLN.NN` / `VLN.NET.NN` refs via `findingRef(finding)`, effective
   severity, filters) and repository on the vault. Numbers come from per-project counters, one per
   category (`categories.ts`: built-in codes + `Project.categories`), and are never reused.
-  `CategoriesDialog.tsx` manages a project's own codes.
+  `CategoriesDialog.tsx` manages a project's own codes. `refs.ts`: a reference kept from an imported
+  file (`ref` on findings, scenarios and recommendations, e.g. `VLN.05a`) is shown instead of the
+  built one by `findingRef` / `recommendationRef` / `scenarioRef(s)`; changing the category then keeps
+  the number, and a duplicate gets a new number without the `ref`.
 - `src/findings/FindingsPage.tsx`, `FindingEditor.tsx`: project picker, list, editor (autosave via
   `useAutosave`). Shared form fields live in `src/ui/fields.tsx`.
 - `src/evidence/`: screenshot import (`image.ts`: canvas re-encode, 2560 px cap), `png.ts` chunk
@@ -138,8 +141,8 @@ when behaviour changes.
   size, row, column and cell limits), `unzip.ts` (stored + deflate via `DecompressionStream`, CRC and
   inflated-size limits against ZIP bombs), `xml.ts` (small parser, DOCTYPE refused). Untrusted input:
   refuse with an `XlsxError` message. Tests build workbooks with `testing.ts` `buildXlsx`.
-- `src/backup/`: mission files (`.pwnp`, format version 7; versions 1–6 still read, a finding's old
-  free-text `recommendation` is ignored). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
+- `src/backup/`: mission files (`.pwnp`, format version 8; versions 1–7 still read, a finding's old
+  free-text `recommendation` is ignored; 8 added kept `ref`s). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
   PBKDF2 key, `encryptWithPassphrase` in `crypto.ts`), `validate.ts` (strict field-by-field rebuild,
   limits, cross-references; never trust the file), `repository.ts` (collect, restore with replace /
   copy, re-encode every image before writing), `files.ts` (native save dialog or download),

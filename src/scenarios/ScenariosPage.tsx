@@ -77,7 +77,7 @@ export function ScenariosPage({ vault }: { vault: Vault }) {
               <tbody>
                 {scenarios.map((s) => (
                   <tr key={s.id}>
-                    <td class="ref">{scenarioRef(s.number)}</td>
+                    <td class="ref">{scenarioRef(s)}</td>
                     <td>
                       <a href={scenarioHref(s.id)}>{s.title || 'Untitled scenario'}</a>
                     </td>
@@ -86,7 +86,7 @@ export function ScenariosPage({ vault }: { vault: Vault }) {
                       <button
                         type="button"
                         class="small danger"
-                        aria-label={`Delete ${scenarioRef(s.number)}`}
+                        aria-label={`Delete ${scenarioRef(s)}`}
                         onClick={() => setToDelete(s)}
                       >
                         Delete
@@ -115,7 +115,7 @@ export function DeleteScenarioDialog(props: {
   onConfirm: () => void;
   onCancel: () => void;
 }) {
-  const ref = scenarioRef(props.scenario.number);
+  const ref = scenarioRef(props.scenario);
   return (
     <ConfirmDialog
       title={`Delete ${ref}?`}

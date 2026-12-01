@@ -3,6 +3,7 @@ import { type CvssResult, cvssResult, type EnvMetrics } from '../cvss/environmen
 import { isEnabled } from '../flags';
 import type { MissionDetails } from '../report/mission';
 import type { Category } from './categories';
+import { compareRefs } from './refs';
 
 export const SEVERITIES: readonly Severity[] = ['Critical', 'High', 'Medium', 'Low', 'None'];
 export type FindingStatus = 'draft' | 'validated';
@@ -43,6 +44,8 @@ export interface Finding {
   projectId: string;
   /** Stable number within its category (or within findings without one): VLN.01, VLN.NET.01… */
   number: number;
+  /** Reference kept from an imported file (e.g. VLN.05a): shown instead of the built one. */
+  ref?: string;
   /** Category code (NET, PHY…), shown in the reference. None: VLN.NN. */
   category?: string;
   title: string;
@@ -78,7 +81,8 @@ export const DEFAULT_CVSS: BaseMetrics = {
 };
 
 /** "VLN.01" … "VLN.99", then "VLN.100" (two digits minimum); "VLN.NET.01" with a category. */
-export function findingRef(f: Pick<Finding, 'number' | 'category'>): string {
+export function findingRef(f: Pick<Finding, 'number' | 'category' | 'ref'>): string {
+  if (f.ref) return f.ref;
   const n = String(f.number).padStart(2, '0');
   return f.category ? `VLN.${f.category}.${n}` : `VLN.${n}`;
 }
@@ -159,8 +163,10 @@ export function findingProblems(f: Finding): string[] {
 
 /** Copy of a finding with a new id and number (same category), back to draft. */
 export function duplicateOf(f: Finding, id: string, number: number, now: number): Finding {
+  // A copy gets its own number: a reference kept from an imported file belongs to the original.
+  const { ref: _ref, ...rest } = structuredClone(f);
   return {
-    ...structuredClone(f),
+    ...rest,
     id,
     number,
     title: f.title ? `${f.title} (copy)` : '',
@@ -205,6 +211,7 @@ export function sortForReport(findings: Finding[]): Finding[] {
       rank(a) - rank(b) ||
       findingCvss(b).score - findingCvss(a).score ||
       (cat(a) < cat(b) ? -1 : cat(a) > cat(b) ? 1 : 0) ||
-      a.number - b.number,
+      a.number - b.number ||
+      compareRefs(findingRef(a), findingRef(b)),
   );
 }

@@ -113,9 +113,11 @@ function RecommendationEditor(props: {
       });
       const after = recommendationRef(next);
       setCategoryMessage(
-        after === recommendationRef(initial)
-          ? `Back to ${after}.`
-          : `Renumbered ${before} → ${after}. ${before} will not be reused.`,
+        initial.ref
+          ? `Category changed. The reference stays ${initial.ref}.`
+          : after === recommendationRef(initial)
+            ? `Back to ${after}.`
+            : `Renumbered ${before} → ${after}. ${before} will not be reused.`,
       );
     } finally {
       setBusy(false);

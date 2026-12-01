@@ -83,10 +83,11 @@ export async function recategorize(
   vault: Vault,
   finding: Pick<Finding, 'projectId'>,
   category: string | undefined,
-  original: Pick<Finding, 'number' | 'category'>,
+  original: Pick<Finding, 'number' | 'category' | 'ref'>,
 ): Promise<{ number: number; category?: string }> {
+  // A reference kept from an imported file does not depend on the category: keep the number.
   const number =
-    category === original.category
+    category === original.category || original.ref
       ? original.number
       : await takeNumber(vault, finding.projectId, category);
   return category ? { number, category } : { number };

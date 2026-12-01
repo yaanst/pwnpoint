@@ -345,7 +345,7 @@ function buildSlide(
   const pillH = 0.36;
   elements.push(
     textBox(
-      [{ runs: [{ text: scenarioRef(scenario.number) }] }],
+      [{ runs: [{ text: scenarioRef(scenario) }] }],
       {
         role: 'ref',
         x: MARGIN,
