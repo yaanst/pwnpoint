@@ -140,7 +140,12 @@ when behaviour changes.
   sheet as rows of typed cells; formulas never evaluated, the saved value is used; dates as ISO text;
   size, row, column and cell limits), `unzip.ts` (stored + deflate via `DecompressionStream`, CRC and
   inflated-size limits against ZIP bombs), `xml.ts` (small parser, DOCTYPE refused). Untrusted input:
-  refuse with an `XlsxError` message. Tests build workbooks with `testing.ts` `buildXlsx`.
+  refuse with an `XlsxError` message. `mapping.ts` (pure: `suggestMapping` guesses each sheet's role,
+  header row and column fields, EN/FR headers; the user corrects them), `build.ts` (pure: `buildPlan`
+  → findings, scenarios, recommendations, categories with codes from initials, links from a mapping
+  sheet, report details from a summary sheet, and the problems to check; `keepRefs` keeps the file's
+  references and categories, else PwnPoint numbers everything and imports no categories). Tests build
+  workbooks with `testing.ts` (`buildXlsx`, `templateSheets`: made-up data, never a real file).
 - `src/backup/`: mission files (`.pwnp`, format version 8; versions 1–7 still read, a finding's old
   free-text `recommendation` is ignored; 8 added kept `ref`s). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
   PBKDF2 key, `encryptWithPassphrase` in `crypto.ts`), `validate.ts` (strict field-by-field rebuild,
