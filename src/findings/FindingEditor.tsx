@@ -307,9 +307,11 @@ function CategoryField(props: {
       });
       const after = findingRef(next);
       setMessage(
-        after === findingRef(original)
-          ? `Back to ${after}.`
-          : `Renumbered ${before} → ${after}. ${before} will not be reused.`,
+        original.ref
+          ? `Category changed. The reference stays ${original.ref}.`
+          : after === findingRef(original)
+            ? `Back to ${after}.`
+            : `Renumbered ${before} → ${after}. ${before} will not be reused.`,
       );
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'The category could not be changed.');

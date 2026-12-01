@@ -1,5 +1,6 @@
 import type { Project } from '../findings/model';
 import { allCategories } from '../findings/categories';
+import { compareRefs } from '../findings/refs';
 
 /**
  * Recommendations: remediation actions, numbered per category (REC.ACC.01), linked to the
@@ -36,6 +37,8 @@ export interface Recommendation {
   projectId: string;
   /** Number within its category (or within recommendations without one). Never reused. */
   number: number;
+  /** Reference kept from an imported file (e.g. REC01): shown instead of the built one. */
+  ref?: string;
   /** Recommendation category code (ACC, HAR…). None: REC.NN. */
   category?: string;
   title: string;
@@ -72,7 +75,8 @@ export function newRecommendation(
 }
 
 /** "REC.01", "REC.ACC.01". */
-export function recommendationRef(r: Pick<Recommendation, 'number' | 'category'>): string {
+export function recommendationRef(r: Pick<Recommendation, 'number' | 'category' | 'ref'>): string {
+  if (r.ref) return r.ref;
   const n = String(r.number).padStart(2, '0');
   return r.category ? `REC.${r.category}.${n}` : `REC.${n}`;
 }
@@ -112,7 +116,8 @@ export function sortForPlan(list: Recommendation[]): Recommendation[] {
     (a, b) =>
       (b.priority ?? 0) - (a.priority ?? 0) ||
       (cat(a) < cat(b) ? -1 : cat(a) > cat(b) ? 1 : 0) ||
-      a.number - b.number,
+      a.number - b.number ||
+      compareRefs(recommendationRef(a), recommendationRef(b)),
   );
 }
 

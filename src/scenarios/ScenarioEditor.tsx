@@ -75,7 +75,7 @@ function ScenarioEditor({
             </button>
           </p>
           <h2 id="scenario-heading">
-            <span class="ref">{scenarioRef(s.number)}</span> {s.title || 'Untitled scenario'}
+            <span class="ref">{scenarioRef(s)}</span> {s.title || 'Untitled scenario'}
           </h2>
           <p class="muted" role="status" data-testid="save-status">
             {SAVE_TEXT[autosave.status]}

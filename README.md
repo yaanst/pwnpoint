@@ -234,8 +234,8 @@ Browser storage is not a backup. Save your work to `.pwnp` files:
 - **Open audit file…** (audit menu) or **Restore from a file…** (Settings) imports a file. You
   see what it contains first. If an audit already exists, keep both (the file is imported as a
   copy) or replace it with the file's version.
-- Files saved by this version (format 5, with report details) need PwnPoint 0.4 or later; files
-  saved by 0.2 still open.
+- Files saved by this version (format 8) need this version of PwnPoint or later; files saved
+  by older versions still open.
 - Import is strict: the file is a plain ZIP (`pwnpoint.json`, `data.json`, `images/*.png`, or
   an encrypted `payload.bin`), every record is validated field by field, nothing in it is ever
   run, and every screenshot is re-encoded through a canvas.

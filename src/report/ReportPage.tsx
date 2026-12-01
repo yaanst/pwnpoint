@@ -184,7 +184,7 @@ function MissionEditor(props: {
               {status.worst.map((s, i) => (
                 <span key={s.id}>
                   {i > 0 && ', '}
-                  <a href={scenarioHref(s.id)}>{scenarioRef(s.number)}</a>
+                  <a href={scenarioHref(s.id)}>{scenarioRef(s)}</a>
                   {s.exploitability && s.impact
                     ? ` (${scenarioSeverity(s.exploitability, s.impact)})`
                     : ''}

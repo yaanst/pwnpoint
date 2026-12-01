@@ -27,6 +27,15 @@ async function readyVault(name = `findings-test-${++n}`) {
 }
 
 describe('finding repository', () => {
+  it('keeps the number of a finding with a kept reference when its category changes', async () => {
+    const { vault } = await readyVault();
+    const p = await createProject(vault, 'Imported');
+    const f = { ...(await createFinding(vault, p.id)), ref: 'VLN.05a' };
+    expect(await recategorize(vault, f, 'NET', f)).toEqual({ number: f.number, category: 'NET' });
+    expect((await createFinding(vault, p.id, Date.now(), 'NET')).number).toBe(1);
+    vault.close();
+  });
+
   it('drops the free-text recommendation of findings saved by older versions', async () => {
     const { vault } = await readyVault();
     const p = await createProject(vault, 'Old');

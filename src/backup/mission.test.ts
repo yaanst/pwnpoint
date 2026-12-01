@@ -104,7 +104,7 @@ describe('mission file', () => {
     expect([...files.keys()]).toEqual(['pwnpoint.json', 'data.json', 'images/e1.png']);
     expect(JSON.parse(dec.decode(files.get('pwnpoint.json')))).toEqual({
       format: 'pwnpoint-mission',
-      version: 7,
+      version: 8,
       encrypted: false,
     });
     const content = ok(openMissionFile(file));
@@ -156,7 +156,7 @@ describe('mission file', () => {
       errors(openMissionFile(zip([{ name: 'pwnpoint.json', data: enc.encode('{}') }]))),
     ).toMatch(/not a PwnPoint audit file/);
     const newer = zip([
-      { name: 'pwnpoint.json', data: enc.encode('{"format":"pwnpoint-mission","version":8}') },
+      { name: 'pwnpoint.json', data: enc.encode('{"format":"pwnpoint-mission","version":9}') },
     ]);
     expect(errors(openMissionFile(newer))).toMatch(/newer version/);
   });
@@ -188,6 +188,26 @@ describe('mission file', () => {
       first(d.projects as Record<string, unknown>[]).id = '../../etc';
     });
     expect(errors(openMissionFile(badId))).toMatch(/invalid id/);
+  });
+
+  it('keeps references from an imported file, and refuses bad or repeated ones', async () => {
+    const file = await tampered((d) => {
+      first(d.findings as Record<string, unknown>[]).ref = 'VLN.05a';
+      first(d.scenarios as Record<string, unknown>[]).ref = 'SCN.01';
+    });
+    const p = first(ok(openMissionFile(file)).projects);
+    expect(first(p.findings).ref).toBe('VLN.05a');
+    expect(first(p.scenarios).ref).toBe('SCN.01');
+    const bad = await tampered((d) => {
+      first(d.findings as Record<string, unknown>[]).ref = ' x\n';
+    });
+    expect(errors(openMissionFile(bad))).toMatch(/Finding 1 reference must be short text/);
+    const twice = await tampered((d) => {
+      const f = first(d.findings as Record<string, unknown>[]);
+      f.ref = 'VLN.05a';
+      (d.findings as Record<string, unknown>[]).push({ ...f, id: 'f2', number: 2, ref: 'vln.05A' });
+    });
+    expect(errors(openMissionFile(twice))).toMatch(/reference vln\.05A, which appears twice/);
   });
 
   it('drops unknown fields and fixes counters that lag behind the numbers in use', async () => {

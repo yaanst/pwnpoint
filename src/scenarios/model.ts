@@ -32,6 +32,8 @@ export interface Scenario {
   projectId: string;
   /** Stable per-project number, shown as SCN.01, SCN.02… */
   number: number;
+  /** Reference kept from an imported file (e.g. SCN.01): shown instead of the built one. */
+  ref?: string;
   title: string;
   /** Where the attacker starts, e.g. "Unauthenticated, on the office Wi-Fi". */
   start: string;
@@ -49,8 +51,9 @@ export interface Scenario {
   updatedAt: number;
 }
 
-export function scenarioRef(number: number): string {
-  return `SCN.${String(number).padStart(2, '0')}`;
+export function scenarioRef(s: Pick<Scenario, 'number' | 'ref'>): string {
+  if (s.ref) return s.ref;
+  return `SCN.${String(s.number).padStart(2, '0')}`;
 }
 
 export function newScenario(id: string, projectId: string, number: number, now: number): Scenario {
