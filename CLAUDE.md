@@ -133,6 +133,11 @@ when behaviour changes.
   the only finding slide: the finding preview, single-finding and project exports use it too. Look: `SlideTheme.report`
   (`ReportStyle`: colours, cover image and cover logo stored as their own `themes` records), edited
   in `slides/ReportStyleFields.tsx`. Branded themes are local files: never commit one.
+- `src/import/`: reading files the user imports (issue #43, in progress). `xlsx.ts` (`readXlsx`: every
+  sheet as rows of typed cells; formulas never evaluated, the saved value is used; dates as ISO text;
+  size, row, column and cell limits), `unzip.ts` (stored + deflate via `DecompressionStream`, CRC and
+  inflated-size limits against ZIP bombs), `xml.ts` (small parser, DOCTYPE refused). Untrusted input:
+  refuse with an `XlsxError` message. Tests build workbooks with `testing.ts` `buildXlsx`.
 - `src/backup/`: mission files (`.pwnp`, format version 7; versions 1–6 still read, a finding's old
   free-text `recommendation` is ignored). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
   PBKDF2 key, `encryptWithPassphrase` in `crypto.ts`), `validate.ts` (strict field-by-field rebuild,
