@@ -71,7 +71,7 @@ type Step =
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-function OpenMissionDialog(props: {
+export function OpenMissionDialog(props: {
   vault: Vault;
   file: File;
   onClose: (result?: RestoreResult, message?: string) => void;
@@ -133,7 +133,7 @@ function OpenMissionDialog(props: {
       const c = missionCounts(content);
       onClose(
         result,
-        `Imported ${plural(c.projects, 'project')} (${plural(c.findings, 'finding')}, ` +
+        `Imported ${plural(c.projects, 'audit')} (${plural(c.findings, 'finding')}, ` +
           `${plural(c.images, 'image')}, ${plural(c.scenarios, 'scenario')}` +
           (c.recommendations ? `, ${plural(c.recommendations, 'recommendation')})` : ')') +
           (result.themeRestored ? ' and the slide theme.' : '.'),
@@ -233,7 +233,7 @@ function Review(p: {
   return (
     <div class="stack">
       <p>
-        {content.scope === 'all' ? 'Full backup' : 'Mission file'} saved {saved}
+        {content.scope === 'all' ? 'Full backup' : 'Audit file'} saved {saved}
         {content.appVersion && ` with PwnPoint v${content.appVersion}`}. It contains:
       </p>
       <ul data-testid="mission-contents">

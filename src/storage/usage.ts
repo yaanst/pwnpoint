@@ -13,7 +13,7 @@ export function storageWarning(u: StorageUsage | null): string | null {
   if (u.usage < WARN_BYTES && !nearQuota) return null;
   const pct =
     u.quota > 0 ? ` (${Math.round((u.usage / u.quota) * 100)}% of what the browser allows)` : '';
-  return `PwnPoint uses ${formatBytes(u.usage)} of browser storage${pct}. Save a mission file and remove old projects or large screenshots to stay safe.`;
+  return `PwnPoint uses ${formatBytes(u.usage)} of browser storage${pct}. Save an audit file and remove old audits or large screenshots to stay safe.`;
 }
 
 export function formatBytes(n: number): string {

@@ -323,6 +323,104 @@ input[type='text'] {
   font-size: 1.5rem;
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.audit-switcher {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.audit-sep {
+  color: var(--text-muted);
+  font-size: 1.3rem;
+}
+
+.audit-button {
+  display: flex;
+  gap: 0.3rem;
+  max-width: 16rem;
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 0.15rem 0.7rem;
+  font-size: 0.9rem;
+}
+
+.audit-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.audit-menu {
+  position: absolute;
+  left: 1.2rem;
+  top: calc(100% + 0.4rem);
+  z-index: 10;
+  width: 19rem;
+  max-height: 70vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 20%);
+}
+
+.audit-menu h3 {
+  margin: 0.3rem 0.5rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.audit-menu ul {
+  list-style: none;
+  margin: 0 0 0.35rem;
+  padding: 0;
+}
+
+.audit-menu hr {
+  width: 100%;
+  margin: 0.35rem 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.audit-menu .item {
+  display: flex;
+  gap: 0.3rem;
+  width: 100%;
+  border: none;
+  background: none;
+  text-align: left;
+  padding: 0.35rem 0.6rem;
+  border-radius: 4px;
+}
+
+.audit-menu .item:hover,
+.audit-menu .item[aria-current='true'] {
+  background: var(--surface);
+}
+
+.audit-menu .check {
+  width: 1em;
+  flex: none;
+}
+
+.audit-message {
+  margin-bottom: 0.75rem;
+}
+
 .topbar nav {
   display: flex;
   gap: 1.25rem;
@@ -1087,4 +1185,9 @@ input.mono {
 
 .report-thumbs .slide-svg {
   border: 1px solid var(--border, #c9ced6);
+}
+
+input.wide {
+  width: 100%;
+  min-width: 18rem;
 }

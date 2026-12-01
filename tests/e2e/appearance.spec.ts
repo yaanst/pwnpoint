@@ -32,8 +32,8 @@ test('the colour mode follows the system, and a choice in Settings sticks', asyn
 test('the welcome tip can be hidden and shown again', async ({ page }) => {
   await openWithNewVault(page);
   const tip = page.getByRole('complementary', { name: 'How PwnPoint works' });
-  await expect(tip).toContainText('Create one project per mission.');
-  await expect(page.getByRole('heading', { name: 'Start with a project' })).toBeVisible();
+  await expect(tip).toContainText('Create an audit from the menu next to PwnPoint');
+  await expect(page.getByRole('heading', { name: 'Start with an audit' })).toBeVisible();
   await tip.getByRole('button', { name: 'Got it, hide this' }).click();
   await expect(tip).toBeHidden();
 

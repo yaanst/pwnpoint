@@ -145,7 +145,7 @@ export function CategoriesDialog({
         </table>
 
         <form class="stack" onSubmit={(e) => void add(e)} noValidate>
-          <h3>Add a category to this project</h3>
+          <h3>Add a category to this audit</h3>
           <div class="row">
             <label for="category-code">Code</label>
             <input

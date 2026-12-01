@@ -8,7 +8,20 @@ import { requestPersistence } from './persistence';
 import { Vault } from './vault';
 
 /** Opens the vault, then shows setup, unlock or the app depending on its state. */
-export function VaultGate({ children }: { children: (vault: Vault) => ComponentChildren }) {
+export function VaultGate({
+  children,
+  frame = (_vault, content) => content,
+}: {
+  children: (vault: Vault) => ComponentChildren;
+  /** Wraps every screen (setup, unlock, the app); `vault` is set only once it is ready. */
+  frame?: (vault: Vault | null, content: ComponentChildren) => ComponentChildren;
+}) {
+  return <>{frame(...useVaultScreen(children))}</>;
+}
+
+function useVaultScreen(
+  children: (vault: Vault) => ComponentChildren,
+): [Vault | null, ComponentChildren] {
   const [vault, setVault] = useState<Vault | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [, refresh] = useState(0);
@@ -24,18 +37,19 @@ export function VaultGate({ children }: { children: (vault: Vault) => ComponentC
   }, []);
 
   if (failure) {
-    return (
+    return [
+      null,
       <div class="panel" role="alert">
         <h2>Browser storage is not available</h2>
         <p>PwnPoint could not open its database: {failure}</p>
         <p>Private browsing windows and some privacy settings block storage.</p>
-      </div>
-    );
+      </div>,
+    ];
   }
-  if (!vault) return <p aria-busy="true">Opening your local data…</p>;
-  if (vault.state === 'setup') return <SetupScreen vault={vault} onDone={rerender} />;
-  if (vault.state === 'locked') return <UnlockScreen vault={vault} onDone={rerender} />;
-  return <>{children(vault)}</>;
+  if (!vault) return [null, <p aria-busy="true">Opening your local data…</p>];
+  if (vault.state === 'setup') return [null, <SetupScreen vault={vault} onDone={rerender} />];
+  if (vault.state === 'locked') return [null, <UnlockScreen vault={vault} onDone={rerender} />];
+  return [vault, children(vault)];
 }
 
 const VAULT_CHANGED = 'pwnpoint:vault-changed';

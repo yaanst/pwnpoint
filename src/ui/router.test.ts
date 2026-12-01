@@ -22,6 +22,8 @@ describe('matchRoute', () => {
     ['/recommendations', { name: 'recommendations' }],
     ['/recommendations/r-1', { name: 'recommendation', id: 'r-1' }],
     ['/recommendations/r-1/x', { name: 'not-found' }],
+    ['/recommendations/r-1?from=f%201', { name: 'recommendation', id: 'r-1', from: 'f 1' }],
+    ['/findings/f-1?from=x', { name: 'finding', id: 'f-1' }],
     ['/toString/x', { name: 'not-found' }],
     ['/scenarios/%E0%A4%A', { name: 'not-found' }],
     ['/report', { name: 'report' }],

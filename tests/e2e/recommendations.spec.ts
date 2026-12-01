@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 async function addFinding(page: Page, title: string) {
   await page.getByRole('button', { name: '+ New finding' }).click();
@@ -12,15 +12,14 @@ const row = (page: Page, ref: string) => page.getByTestId(`row-${ref}`);
 
 test.beforeEach(async ({ page }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await addFinding(page, 'SMBv1 enabled'); // VLN.01
   await addFinding(page, 'Printer stores scans'); // VLN.02
 });
 
 test('creates a recommendation, rates it and links it to findings', async ({ page }) => {
   await page.getByRole('link', { name: 'Recommendations' }).click();
-  await expect(page.getByText('No recommendations in this project yet')).toBeVisible();
+  await expect(page.getByText('No recommendations in this audit yet')).toBeVisible();
   await page.getByLabel('Category for new recommendations').selectOption('HAR');
   await page.getByRole('button', { name: '+ New recommendation' }).click();
   await expect(page.getByRole('heading', { name: /REC\.HAR\.01/ })).toBeVisible();
@@ -62,7 +61,7 @@ test('links recommendations from the finding editor, and unlinks deleted finding
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
   // A second recommendation, linked from VLN.01's editor.
-  await page.getByRole('link', { name: '← Recommendations' }).click();
+  await page.getByRole('link', { name: 'Recommendations', exact: true }).click();
   await page.getByLabel('Category for new recommendations').selectOption('ORG');
   await page.getByRole('button', { name: '+ New recommendation' }).click();
   await page.getByLabel('Title', { exact: true }).fill('Awareness training');
@@ -113,4 +112,41 @@ test('has its own categories', async ({ page }) => {
   await page.getByLabel('Category for new recommendations').selectOption('IAM');
   await page.getByRole('button', { name: '+ New recommendation' }).click();
   await expect(page.getByRole('heading', { name: /REC\.IAM\.01/ })).toBeVisible();
+});
+
+test('a recommendation created from a finding goes back to it', async ({ page }) => {
+  await page.getByRole('link', { name: 'Printer stores scans' }).click();
+  await page.getByRole('button', { name: '+ New recommendation for this finding' }).click();
+  await expect(page.getByRole('heading', { name: /REC\.01/ })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: '← Back to VLN.02 Printer stores scans' }),
+  ).toBeVisible();
+  await page.getByLabel('Title', { exact: true }).fill('Disable local storage');
+  await page.getByRole('button', { name: 'Done, back to VLN.02' }).click();
+
+  await expect(page.getByRole('heading', { name: /VLN\.02 Printer stores scans/ })).toBeVisible();
+  const linked = page.getByTestId('linked-recommendations');
+  await expect(linked).toContainText('REC.01 Disable local storage');
+
+  // Opened again from the finding, deleting it also comes back.
+  await linked.getByRole('link', { name: /REC\.01/ }).click();
+  await page.getByRole('button', { name: 'Delete recommendation' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete recommendation' }).click();
+  await expect(page.getByRole('heading', { name: /VLN\.02 Printer stores scans/ })).toBeVisible();
+  await expect(page.getByTestId('linked-recommendations')).toHaveCount(0);
+});
+
+test('switching audit from an editor goes to the list of the other audit', async ({ page }) => {
+  await createAudit(page, 'Globex');
+  await expect(page.getByText('No findings in this audit yet')).toBeVisible();
+  await page.getByRole('button', { name: /^Audit:/ }).click();
+  await page.getByRole('button', { name: 'ACME' }).click();
+  await page.getByRole('link', { name: 'SMBv1 enabled' }).click();
+  await expect(page.getByRole('heading', { name: /VLN\.01/ })).toBeVisible();
+
+  await page.getByRole('button', { name: /^Audit:/ }).click();
+  await page.getByRole('button', { name: 'Globex' }).click();
+  await expect(page.getByText('No findings in this audit yet')).toBeVisible();
+  await page.getByRole('link', { name: 'Scenarios' }).click();
+  await expect(page.getByRole('button', { name: 'Audit: Globex' })).toBeVisible();
 });

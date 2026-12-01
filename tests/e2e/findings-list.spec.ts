@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 /** Creates a finding through the UI and comes back to the list. */
 async function addFinding(page: Page, title: string, impact: 'High' | 'Low' | 'None', asset = '') {
@@ -20,8 +20,7 @@ const rows = (page: Page) => page.locator('tbody tr');
 
 test.beforeEach(async ({ page }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await addFinding(page, 'Weak TLS on VPN', 'Low', 'vpn.acme.local'); // VLN.01, 5.3 Medium
   await addFinding(page, 'SQL injection in portal', 'High'); // VLN.02, 7.5 High
   await addFinding(page, 'Server banner disclosure', 'None'); // VLN.03, 0.0 None
@@ -92,11 +91,11 @@ test('deletes from the editor without the pending autosave bringing it back', as
   await expect(page.getByTestId('row-VLN.01')).toHaveCount(0);
 });
 
-test('renames the project', async ({ page }) => {
-  await page.getByRole('button', { name: 'Rename' }).click();
-  await page.getByLabel('Project name').fill('ACME external 2026');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(page.getByLabel('Project', { exact: true }).locator('option:checked')).toHaveText(
-    'ACME external 2026',
-  );
+test('renames the audit', async ({ page }) => {
+  await page.getByRole('button', { name: /^Audit:/ }).click();
+  await page.getByRole('button', { name: 'Rename…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Rename audit' });
+  await dialog.getByLabel('Audit name').fill('ACME external 2026');
+  await dialog.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Audit: ACME external 2026' })).toBeVisible();
 });

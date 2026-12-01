@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { unzipStored } from '../../src/export/zip';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 async function addFinding(page: Page, title: string, impact: 'High' | 'Low') {
   await page.getByRole('button', { name: '+ New finding' }).click();
@@ -54,15 +54,14 @@ async function recordClipboard(page: Page) {
 
 test('builds a scenario from 4 findings, reorders it and exports it', async ({ page }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await addFinding(page, 'Guest Wi-Fi not isolated', 'Low'); // VLN.01
   await addFinding(page, 'LLMNR poisoning', 'High'); // VLN.02
   await addFinding(page, 'Kerberoastable account', 'High'); // VLN.03
   await addFinding(page, 'Domain admin password reuse', 'High'); // VLN.04
 
   await page.getByRole('link', { name: 'Scenarios' }).click();
-  await expect(page.getByText('No scenarios in this project yet')).toBeVisible();
+  await expect(page.getByText('No scenarios in this audit yet')).toBeVisible();
   await page.getByRole('button', { name: '+ New scenario' }).click();
   await expect(page.getByRole('heading', { name: /SCN\.01/ })).toBeVisible();
   await page.getByLabel('Title', { exact: true }).fill('From the guest Wi-Fi to domain admin');
@@ -168,8 +167,7 @@ test('builds a scenario from 4 findings, reorders it and exports it', async ({ p
 
 test('adds scenarios to the project deck', async ({ page }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await addFinding(page, 'SQL injection', 'High');
   await page.getByRole('link', { name: 'Scenarios' }).click();
   await page.getByRole('button', { name: '+ New scenario' }).click();
@@ -178,7 +176,7 @@ test('adds scenarios to the project deck', async ({ page }) => {
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
   await page.getByRole('link', { name: 'Findings', exact: true }).click();
 
-  await page.getByText('Export project').click();
+  await page.getByText('Export audit').click();
   await page.getByLabel('Validated findings only').uncheck();
   const [download] = await Promise.all([
     page.waitForEvent('download'),

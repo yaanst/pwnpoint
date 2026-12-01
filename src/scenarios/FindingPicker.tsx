@@ -64,7 +64,7 @@ export function FindingPicker({
         <ul id="finding-picker-list" role="listbox" aria-label="Findings" class="picker-list">
           {matches.length === 0 ? (
             <li class="muted" role="presentation">
-              {findings.length ? 'No finding matches.' : 'This project has no findings yet.'}
+              {findings.length ? 'No finding matches.' : 'This audit has no findings yet.'}
             </li>
           ) : (
             matches.map((f, i) => (

@@ -14,7 +14,7 @@ import { PlainStorageRisk, RiskDialog } from '../ui/RiskDialog';
 const PERSISTENCE_TEXT: Record<PersistenceStatus, string> = {
   persistent: 'Persistent: the browser will not delete PwnPoint data to free up space.',
   'best-effort':
-    'Best effort: the browser may delete PwnPoint data when disk space runs low. Save mission files to keep copies.',
+    'Best effort: the browser may delete PwnPoint data when disk space runs low. Save audit files to keep copies.',
   unsupported: 'Unknown: this browser does not report whether storage is persistent.',
 };
 

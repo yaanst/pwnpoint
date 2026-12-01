@@ -54,6 +54,6 @@ describe('buildCoverSlide', () => {
   });
   it('warns when the project name needs more than two lines', () => {
     const s = buildCoverSlide('x '.repeat(200), 'today', 1, DEFAULT_THEME, fakeMeasure);
-    expect(s.warnings).toEqual(['The project name is too long for the cover. Shorten it.']);
+    expect(s.warnings).toEqual(['The audit name is too long for the cover. Shorten it.']);
   });
 });

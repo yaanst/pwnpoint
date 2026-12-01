@@ -164,16 +164,14 @@ export function openMissionFile(bytes: Uint8Array): OpenedMission {
   try {
     files = unzipStored(bytes, { maxEntries: MAX_ENTRIES });
   } catch {
-    return error('This is not a PwnPoint mission file, or it is damaged.');
+    return error('This is not a PwnPoint audit file, or it is damaged.');
   }
   const m = parseJson(files.get(MANIFEST));
   if (!isObj(m) || m.format !== MISSION_FORMAT) {
-    return error('This is not a PwnPoint mission file.');
+    return error('This is not a PwnPoint audit file.');
   }
   if (!READABLE_VERSIONS.includes(m.version)) {
-    return error(
-      'This mission file was made by a newer version of PwnPoint. Update PwnPoint first.',
-    );
+    return error('This audit file was made by a newer version of PwnPoint. Update PwnPoint first.');
   }
   if (m.encrypted !== true) return readContent(files);
 

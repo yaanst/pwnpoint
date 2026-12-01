@@ -1,7 +1,7 @@
 import { flags } from '../../src/flags';
 import { unzipStored } from '../../src/export/zip';
 import { readFileSync } from 'node:fs';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 // The feature ships behind the reportDeck flag; these tests run once it is switched on.
 test.skip(!flags.reportDeck, 'reportDeck is off');
@@ -14,8 +14,7 @@ test('previews and exports the report deck with the report style', async ({ page
   await expect(page.getByRole('status').filter({ hasText: 'Theme saved.' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Findings', exact: true }).click();
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await page.getByRole('link', { name: 'Report', exact: true }).click();
   await page.getByLabel('Client').fill('ACME Corp');
   await page.getByLabel('Product or system').fill('Customer portal');
@@ -43,8 +42,7 @@ test('previews and exports the report deck with the report style', async ({ page
 
 test('adds the scenario, vulnerability and action plan slides', async ({ page }) => {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME');
   await page.getByLabel('Category for new findings').selectOption('NET');
   await page.getByRole('button', { name: '+ New finding' }).click();
   await page.getByLabel('Title', { exact: true }).fill('SMBv1 enabled');

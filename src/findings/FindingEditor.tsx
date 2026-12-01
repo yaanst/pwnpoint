@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { selectAudit } from '../ui/audits';
 import type { Severity } from '../cvss/cvss31';
 import { hasEnvironmental } from '../cvss/environmental';
 import { CvssCalculator } from '../cvss/CvssCalculator';
@@ -34,7 +35,10 @@ const SAVE_TEXT: Record<SaveStatus, string> = {
 export function FindingEditorPage({ vault, id }: { vault: Vault; id: string }) {
   const [finding, setFinding] = useState<Finding | null | undefined>(undefined);
   useEffect(() => {
-    void getFinding(vault, id).then((f) => setFinding(f ?? null));
+    void getFinding(vault, id).then((f) => {
+      if (f) selectAudit(f.projectId);
+      setFinding(f ?? null);
+    });
   }, [vault, id]);
 
   if (finding === undefined) return <p aria-busy="true">Loading…</p>;

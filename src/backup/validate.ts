@@ -145,11 +145,11 @@ class Checker {
 }
 
 function project(c: Checker, v: unknown, i: number): Project {
-  const where = `Project ${i + 1}`;
+  const where = `Audit ${i + 1}`;
   const o = c.obj(v, where);
   const p: Project = {
     id: c.id(o.id, where),
-    name: c.str(o.name, `${where} name`).trim() || 'Imported project',
+    name: c.str(o.name, `${where} name`).trim() || 'Imported audit',
     nextFindingNumber: c.int(o.nextFindingNumber, `${where} finding counter`, 1),
     createdAt: c.time(o.createdAt, where),
   };
@@ -420,12 +420,12 @@ export function validateMission(
   images: Map<string, Uint8Array<ArrayBuffer>>,
 ): ValidationResult {
   if (!isObj(data) || data.format !== MISSION_FORMAT) {
-    return { ok: false, errors: ['This is not a PwnPoint mission file.'] };
+    return { ok: false, errors: ['This is not a PwnPoint audit file.'] };
   }
   if (!READABLE_VERSIONS.includes(data.version)) {
     return {
       ok: false,
-      errors: ['This mission file was made by a newer version of PwnPoint. Update PwnPoint first.'],
+      errors: ['This audit file was made by a newer version of PwnPoint. Update PwnPoint first.'],
     };
   }
   const c = new Checker();
@@ -445,7 +445,7 @@ export function validateMission(
   const recommendations = c
     .list(data.recommendations ?? [], 'Recommendations', LIMITS.recommendations)
     .map((v, i) => recommendation(c, v, i));
-  if (projects.length === 0) c.fail('The file contains no project.');
+  if (projects.length === 0) c.fail('The file contains no audit.');
 
   // Ids must be unique, and every record must point at something in the file.
   const seen = new Set<string>();
@@ -453,7 +453,7 @@ export function validateMission(
     if (id && seen.has(id)) c.fail(`${what} uses an id that appears twice.`);
     seen.add(id);
   };
-  projects.forEach((p, i) => unique(p.id, `Project ${i + 1}`));
+  projects.forEach((p, i) => unique(p.id, `Audit ${i + 1}`));
   findings.forEach((f, i) => unique(f.id, `Finding ${i + 1}`));
   evidenceList.forEach((e, i) => unique(e.id, `Image ${i + 1}`));
   scenarios.forEach((s, i) => unique(s.id, `Scenario ${i + 1}`));
@@ -464,28 +464,27 @@ export function validateMission(
   const projectById = new Map(projects.map((p) => [p.id, p]));
   findings.forEach((f, i) => {
     const owner = projectById.get(f.projectId);
-    if (!owner) c.fail(`Finding ${i + 1} belongs to no project in the file.`);
+    if (!owner) c.fail(`Finding ${i + 1} belongs to no audit in the file.`);
     else if (f.category && !allCategories(owner.categories).some((x) => x.code === f.category)) {
-      c.fail(`Finding ${i + 1} uses the category ${f.category}, which its project does not have.`);
+      c.fail(`Finding ${i + 1} uses the category ${f.category}, which its audit does not have.`);
     }
   });
   scenarios.forEach((s, i) => {
-    if (!projectIds.has(s.projectId))
-      c.fail(`Scenario ${i + 1} belongs to no project in the file.`);
+    if (!projectIds.has(s.projectId)) c.fail(`Scenario ${i + 1} belongs to no audit in the file.`);
   });
   recommendations.forEach((r, i) => {
     const owner = projectById.get(r.projectId);
     const where = `Recommendation ${i + 1}`;
     if (!owner) {
-      c.fail(`${where} belongs to no project in the file.`);
+      c.fail(`${where} belongs to no audit in the file.`);
       return;
     }
     const codes = allCategories(owner.recommendationCategories, 'recommendation');
     if (r.category && !codes.some((x) => x.code === r.category)) {
-      c.fail(`${where} uses the category ${r.category}, which its project does not have.`);
+      c.fail(`${where} uses the category ${r.category}, which its audit does not have.`);
     }
     if (r.findingIds.some((id) => findingById.get(id)?.projectId !== r.projectId)) {
-      c.fail(`${where} is linked to a finding that is not in its project.`);
+      c.fail(`${where} is linked to a finding that is not in its audit.`);
     }
     if (new Set(r.findingIds).size !== r.findingIds.length) {
       c.fail(`${where} is linked to the same finding twice.`);

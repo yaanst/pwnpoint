@@ -12,7 +12,8 @@ export type Page =
   | { name: 'scenarios' }
   | { name: 'scenario'; id: string }
   | { name: 'recommendations' }
-  | { name: 'recommendation'; id: string }
+  /** `from`: the finding it was opened from, to go back to. */
+  | { name: 'recommendation'; id: string; from?: string }
   | { name: 'report' }
   | { name: 'cvss' }
   | { name: 'settings' }
@@ -20,7 +21,8 @@ export type Page =
 
 /** Maps a route to a page. Ids are opaque and URL-decoded. */
 export function matchRoute(route: string): Page {
-  const parts = route.split('/').filter(Boolean);
+  const [path = '', query = ''] = route.split('?', 2);
+  const parts = path.split('/').filter(Boolean);
   if (parts.length === 0 || (parts.length === 1 && parts[0] === 'findings')) {
     return { name: 'findings' };
   }
@@ -30,7 +32,10 @@ export function matchRoute(route: string): Page {
   if (parts.length === 2 && parts[0] && Object.hasOwn(one, parts[0]) && parts[1]) {
     try {
       const id = decodeURIComponent(parts[1]);
-      return { name: one[parts[0] as keyof typeof one], id } as Page;
+      const name = one[parts[0] as keyof typeof one];
+      const from = new URLSearchParams(query).get('from');
+      if (name === 'recommendation' && from) return { name, id, from };
+      return { name, id } as Page;
     } catch {
       return { name: 'not-found' };
     }
@@ -43,7 +48,10 @@ export function matchRoute(route: string): Page {
 
 export const findingHref = (id: string) => `#/findings/${encodeURIComponent(id)}`;
 export const scenarioHref = (id: string) => `#/scenarios/${encodeURIComponent(id)}`;
-export const recommendationHref = (id: string) => `#/recommendations/${encodeURIComponent(id)}`;
+/** `fromFinding`: the editor offers to go back to that finding. */
+export const recommendationHref = (id: string, fromFinding?: string) =>
+  `#/recommendations/${encodeURIComponent(id)}` +
+  (fromFinding ? `?from=${encodeURIComponent(fromFinding)}` : '');
 
 export function useHashRoute(): string {
   const [route, setRoute] = useState(() => routeFromHash(location.hash));

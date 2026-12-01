@@ -221,7 +221,7 @@ export function buildCoverSlide(
     },
     measure,
   );
-  if (title.hiddenLines) warnings.push('The project name is too long for the cover. Shorten it.');
+  if (title.hiddenLines) warnings.push('The audit name is too long for the cover. Shorten it.');
   const titleBottom = 2.2 + Math.max(1, title.lines.length) * ptToIn(titlePt) * LINE_HEIGHT;
   elements.push(title, {
     kind: 'line',

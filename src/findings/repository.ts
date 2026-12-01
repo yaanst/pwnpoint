@@ -46,7 +46,7 @@ export async function renameProject(
 
 async function getProject(vault: Vault, projectId: string): Promise<Project> {
   const project = await vault.get<Project>('projects', projectId);
-  if (!project) throw new Error('This project no longer exists.');
+  if (!project) throw new Error('This audit no longer exists.');
   return project;
 }
 

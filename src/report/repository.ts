@@ -9,7 +9,7 @@ export async function saveMission(
   mission: MissionDetails,
 ): Promise<Project> {
   const project = await vault.get<Project>('projects', projectId);
-  if (!project) throw new Error('This project no longer exists.');
+  if (!project) throw new Error('This audit no longer exists.');
   const next = { ...project, mission };
   await vault.put('projects', { id: projectId }, next);
   return next;

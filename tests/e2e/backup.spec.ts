@@ -1,14 +1,13 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { unzipStored } from '../../src/export/zip';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 const FILE_PASSPHRASE = 'another long file passphrase';
 
 async function projectWithFinding(page: Page) {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME 2026');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME 2026');
   await page.getByRole('button', { name: '+ New finding' }).click();
   await page.getByLabel('Title', { exact: true }).fill('SQL injection');
   await page.evaluate(async () => {
@@ -67,16 +66,17 @@ const savedBytes = async (page: Page) =>
 
 async function openFile(page: Page, name: string, buffer: Buffer) {
   await page
-    .getByTestId('mission-file')
+    .getByTestId('audit-file')
     .setInputFiles({ name, mimeType: 'application/octet-stream', buffer });
 }
 
-test('saves an encrypted mission file and opens it again as a copy', async ({ page }) => {
+test('saves an encrypted audit file and opens it again as a copy', async ({ page }) => {
   await withoutSavePicker(page);
   await projectWithFinding(page);
 
-  await page.getByRole('button', { name: 'Save mission file…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Save mission file' });
+  await page.getByRole('button', { name: /^Audit:/ }).click();
+  await page.getByRole('button', { name: 'Save audit file…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Save audit file' });
   await expect(dialog.getByLabel('Encrypt the file with a passphrase')).toBeChecked();
   await dialog.getByRole('button', { name: 'Save…' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Use at least 12 characters');
@@ -108,7 +108,7 @@ test('saves an encrypted mission file and opens it again as a copy', async ({ pa
   await open.getByRole('button', { name: 'Import' }).click();
   await expect(open).toBeHidden();
 
-  await expect(page.locator('#project-select option:checked')).toHaveText('ACME 2026 (copy)');
+  await expect(page.getByRole('button', { name: 'Audit: ACME 2026 (copy)' })).toBeVisible();
   await expect(page.getByTestId('row-VLN.01')).toContainText('SQL injection');
   await page.getByRole('link', { name: 'SQL injection' }).click();
   await expect(page.getByLabel('Caption for evidence 1')).toBeVisible();
@@ -125,9 +125,7 @@ test('backs up everything through the native save dialog and restores it', async
   await expect(dialog.getByTestId('plain-file-warning')).toBeVisible();
   await dialog.getByRole('button', { name: 'Save…' }).click();
   await expect(
-    page.getByText(
-      /^File saved: pwnpoint-backup-\d{4}-\d\d-\d\d\.pwnp \(1 project, 1 finding\)\.$/,
-    ),
+    page.getByText(/^File saved: pwnpoint-backup-\d{4}-\d\d-\d\d\.pwnp \(1 audit, 1 finding\)\.$/),
   ).toBeVisible();
 
   const bytes = await savedBytes(page);
@@ -155,20 +153,22 @@ test('backs up everything through the native save dialog and restores it', async
     open.getByText('Changes made in this browser since the file was saved'),
   ).toBeVisible();
   await open.getByRole('button', { name: 'Import' }).click();
-  await expect(
-    page.getByText('Imported 1 project (1 finding, 1 image, 0 scenarios).'),
-  ).toBeVisible();
+  await expect(page.getByText('Imported 1 audit (1 finding, 1 image, 0 scenarios).')).toBeVisible();
 
   await page.getByRole('link', { name: 'Findings' }).click();
-  await expect(page.locator('#project-select option')).toHaveText(['ACME 2026']);
+  await page.getByRole('button', { name: /^Audit:/ }).click();
+  await expect(page.getByRole('list', { name: 'Switch audit' }).getByRole('button')).toHaveText([
+    /ACME 2026/,
+  ]);
+  await page.keyboard.press('Escape');
   await expect(page.getByTestId('row-VLN.01')).toContainText('SQL injection');
 });
 
-test('refuses a file that is not a mission file, and tells why', async ({ page }) => {
+test('refuses a file that is not an audit file, and tells why', async ({ page }) => {
   await openWithNewVault(page);
   await openFile(page, 'notes.pwnp', Buffer.from('not a zip at all'));
   const open = page.getByRole('dialog', { name: 'Open notes.pwnp' });
-  await expect(open.getByRole('alert')).toContainText('This is not a PwnPoint mission file');
+  await expect(open.getByRole('alert')).toContainText('This is not a PwnPoint audit file');
   await open.getByRole('button', { name: 'Close' }).click();
   await expect(open).toBeHidden();
 });

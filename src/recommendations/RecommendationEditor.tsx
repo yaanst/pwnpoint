@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { selectAudit } from '../ui/audits';
 import { allCategories, type Category } from '../findings/categories';
 import { type Finding, findingRef, type Project } from '../findings/model';
 import { listFindings } from '../findings/repository';
@@ -33,7 +34,12 @@ const SAVE_TEXT: Record<SaveStatus, string> = {
 };
 
 /** Loads a recommendation and its project's findings, then shows the editor. */
-export function RecommendationEditorPage({ vault, id }: { vault: Vault; id: string }) {
+export function RecommendationEditorPage(props: {
+  vault: Vault;
+  id: string;
+  from?: string | undefined;
+}) {
+  const { vault, id, from } = props;
   const [data, setData] = useState<
     { r: Recommendation; findings: Finding[]; categories: Category[] } | null | undefined
   >(undefined);
@@ -41,6 +47,7 @@ export function RecommendationEditorPage({ vault, id }: { vault: Vault; id: stri
     void (async () => {
       const r = await getRecommendation(vault, id);
       if (!r) return setData(null);
+      selectAudit(r.projectId);
       const project = await vault.get<Project>('projects', r.projectId);
       const findings = (await listFindings(vault, r.projectId)).sort((a, b) =>
         findingRef(a).localeCompare(findingRef(b)),
@@ -64,7 +71,16 @@ export function RecommendationEditorPage({ vault, id }: { vault: Vault; id: stri
       </div>
     );
   }
-  return <RecommendationEditor key={data.r.id} vault={vault} initial={data.r} {...data} />;
+  const origin = data.findings.find((f) => f.id === from);
+  return (
+    <RecommendationEditor
+      key={data.r.id}
+      vault={vault}
+      initial={data.r}
+      origin={origin}
+      {...data}
+    />
+  );
 }
 
 function RecommendationEditor(props: {
@@ -72,8 +88,11 @@ function RecommendationEditor(props: {
   initial: Recommendation;
   findings: Finding[];
   categories: Category[];
+  /** The finding the editor was opened from: back, Done and Delete return to it. */
+  origin?: Finding | undefined;
 }) {
-  const { vault, initial, findings, categories } = props;
+  const { vault, initial, findings, categories, origin } = props;
+  const back = origin ? findingHref(origin.id) : '#/recommendations';
   const [r, setR] = useState(initial);
   const [askDelete, setAskDelete] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -113,7 +132,11 @@ function RecommendationEditor(props: {
     <article class="panel editor" aria-labelledby="recommendation-heading">
       <header class="editor-head">
         <p class="row spread">
-          <a href="#/recommendations">← Recommendations</a>
+          <a href={back}>
+            {origin
+              ? `← Back to ${findingRef(origin)} ${origin.title || 'Untitled finding'}`
+              : '← Recommendations'}
+          </a>
           <button type="button" class="small danger" onClick={() => setAskDelete(true)}>
             Delete recommendation
           </button>
@@ -208,7 +231,7 @@ function RecommendationEditor(props: {
       <fieldset class="field">
         <legend>Findings addressed</legend>
         {findings.length === 0 ? (
-          <p class="muted">This project has no findings yet.</p>
+          <p class="muted">This audit has no findings yet.</p>
         ) : (
           <ul class="plain-list">
             {findings.map((f) => (
@@ -241,6 +264,14 @@ function RecommendationEditor(props: {
         </div>
       )}
 
+      {origin && (
+        <p class="row">
+          <button type="button" class="primary" onClick={() => (location.hash = back)}>
+            Done, back to {findingRef(origin)}
+          </button>
+        </p>
+      )}
+
       {askDelete && (
         <DeleteRecommendationDialog
           recommendation={r}
@@ -248,7 +279,7 @@ function RecommendationEditor(props: {
           onConfirm={() => {
             autosave.cancel();
             void deleteRecommendation(vault, r.id).then(() => {
-              location.hash = '#/recommendations';
+              location.hash = back;
             });
           }}
         />

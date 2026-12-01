@@ -1,12 +1,11 @@
 import type { Download, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { unzipStored } from '../../src/export/zip';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 async function createProject(page: Page) {
   await openWithNewVault(page);
-  await page.getByLabel('New project').fill('ACME 2026');
-  await page.getByRole('button', { name: 'Create' }).click();
+  await createAudit(page, 'ACME 2026');
 }
 
 async function addFinding(page: Page, title: string, impact: 'High' | 'Low') {
@@ -120,7 +119,7 @@ test('exports a project deck with a cover and findings ordered by severity', asy
   await addFinding(page, 'SQL injection', 'High');
   await page.getByRole('link', { name: '← Findings' }).click();
 
-  await page.getByText('Export project').click();
+  await page.getByText('Export audit').click();
   await expect(page.getByText('1 of 2 findings will be exported')).toBeVisible();
   await page.getByLabel('Validated findings only').uncheck();
   await expect(page.getByText('2 of 2 findings will be exported')).toBeVisible();
