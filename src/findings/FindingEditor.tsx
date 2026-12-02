@@ -11,13 +11,16 @@ import type { Vault } from '../storage/vault';
 import { LinesField, RichTextField, StepsField } from '../ui/fields';
 import {
   cvssSeverity,
+  DEFAULT_CVSS,
   findingCvss,
-  effectiveSeverity,
   type Finding,
   findingProblems,
   findingRef,
   type Project,
   SEVERITIES,
+  findingSeverity,
+  isCvssRated,
+  severityLabel,
 } from './model';
 import { allCategories, type Category } from './categories';
 import { DeleteFindingDialog } from './DeleteFindingDialog';
@@ -63,8 +66,10 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
   const status = autosave.status;
   const update = (patch: Partial<Finding>) => setF((prev) => ({ ...prev, ...patch }));
 
-  const score = findingCvss(f).score;
-  const severity = effectiveSeverity(f);
+  const cvss = findingCvss(f);
+  const score = cvss.score;
+  const severity = findingSeverity(f);
+  const rated = isCvssRated(f);
   const override = f.severityOverride;
 
   const setStatus = (next: Finding['status']) => {
@@ -88,9 +93,9 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
           </h2>
           <p class="row">
             <span class={`badge sev-${severity.toLowerCase()}`} data-testid="finding-severity">
-              {severity}
+              {severityLabel(severity)}
             </span>
-            <span>CVSS {score.toFixed(1)}</span>
+            {rated && <span>CVSS {score.toFixed(1)}</span>}
             <span class="muted" role="status" data-testid="save-status">
               {SAVE_TEXT[status]}
             </span>
@@ -180,7 +185,9 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
 
         <CvssCalculator
           value={f.cvss}
-          onChange={(cvss) => update({ cvss })}
+          rated={rated}
+          onChange={(cvss) => update({ cvss, cvssRated: true })}
+          onClear={() => update({ cvss: { ...DEFAULT_CVSS }, cvssRated: false })}
           env={f.cvssEnv}
           onEnvChange={(env) =>
             setF((prev) => {
@@ -195,7 +202,7 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
         <fieldset class="field">
           <legend>Severity</legend>
           <p>
-            From CVSS: <strong>{cvssSeverity(f)}</strong>
+            From CVSS: <strong>{severityLabel(rated ? cvssSeverity(f) : 'NotRated')}</strong>
           </p>
           <label class="checkbox">
             <input
@@ -227,7 +234,7 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
               >
                 {SEVERITIES.map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {severityLabel(s)}
                   </option>
                 ))}
               </select>
@@ -270,6 +277,14 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
         )}
       </article>
       <aside class="editor-aside">
+        <div class={`score-card sev-${severity.toLowerCase()}`}>
+          <span class="score-num">{rated ? score.toFixed(1) : '—'}</span>
+          <span class="score-label">
+            {severityLabel(severity)}
+            {override?.justification.trim() ? ' (overridden)' : ''}
+          </span>
+          <code class="score-vector">{rated ? cvss.vector : 'Set the CVSS below'}</code>
+        </div>
         <SlidePreview vault={vault} finding={f} />
       </aside>
     </div>

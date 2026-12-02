@@ -19,6 +19,10 @@ interface Props {
   /** Environmental metrics (shown only with the cvssAdvanced feature). */
   env?: EnvMetrics | undefined;
   onEnvChange?: (env: EnvMetrics) => void;
+  /** false: the finding has no CVSS yet; no metric shows as chosen and the score is "Not rated". */
+  rated?: boolean;
+  /** Back to "Not rated" (shown only when rated). */
+  onClear?: () => void;
 }
 
 /**
@@ -26,13 +30,40 @@ interface Props {
  * cvssAdvanced feature, an Environmental section whose score, once any metric is set, replaces
  * the base score.
  */
-export function CvssCalculator({ value, onChange, env, onEnvChange }: Props) {
+export function CvssCalculator({
+  value,
+  onChange,
+  env,
+  onEnvChange,
+  rated = true,
+  onClear,
+}: Props) {
   const advanced = isEnabled('cvssAdvanced') && !!onEnvChange;
   const result = cvssResult(value, advanced ? env : undefined);
   const environmental = result.kind === 'environmental';
   return (
     <section class="cvss" aria-labelledby="cvss-title">
-      <h2 id="cvss-title">CVSS 3.1 base score</h2>
+      <div class="row spread">
+        <h2 id="cvss-title">CVSS 3.1 base score</h2>
+        {rated && onClear && (
+          <button type="button" class="small" onClick={onClear}>
+            Clear score
+          </button>
+        )}
+      </div>
+      <VectorPaste
+        advanced={advanced}
+        onApply={(metrics, nextEnv) => {
+          onChange(metrics);
+          if (advanced && onEnvChange) onEnvChange(nextEnv);
+        }}
+      />
+      {!rated && (
+        <p class="hint" data-testid="cvss-not-rated">
+          Not rated yet. Paste a vector or choose a metric: the others start at their lowest value.
+          All impacts at None gives 0.0 (Info).
+        </p>
+      )}
       <div class="cvss-groups">
         {METRIC_ORDER.map((key) => (
           <MetricGroup
@@ -41,37 +72,41 @@ export function CvssCalculator({ value, onChange, env, onEnvChange }: Props) {
             name={METRIC_INFO[key].name}
             values={BASE_METRICS[key]}
             info={METRIC_INFO[key].values}
-            selected={value[key]}
+            selected={rated ? value[key] : ''}
             // v always comes from BASE_METRICS[key], so the result is a valid BaseMetrics.
             onSelect={(v) => onChange({ ...value, [key]: v } as BaseMetrics)}
           />
         ))}
       </div>
       {advanced && onEnvChange && <EnvironmentalSection env={env ?? {}} onChange={onEnvChange} />}
-      <output class="cvss-result" aria-live="polite">
-        {environmental && <span class="muted">Environmental score</span>}
-        <span class="cvss-score" data-testid="cvss-score">
-          {result.score.toFixed(1)}
-        </span>
-        <span class={`badge sev-${result.severity.toLowerCase()}`} data-testid="cvss-severity">
-          {result.severity}
-        </span>
-        {environmental && (
-          <span class="muted" data-testid="cvss-base-score">
-            (base {result.baseScore.toFixed(1)})
+      {!rated ? (
+        <output class="cvss-result" aria-live="polite">
+          <span class="cvss-score" data-testid="cvss-score">
+            —
           </span>
-        )}
-        <code class="cvss-vector" data-testid="cvss-vector">
-          {result.vector}
-        </code>
-      </output>
-      <VectorPaste
-        advanced={advanced}
-        onApply={(metrics, nextEnv) => {
-          onChange(metrics);
-          if (advanced && onEnvChange) onEnvChange(nextEnv);
-        }}
-      />
+          <span class="badge sev-notrated" data-testid="cvss-severity">
+            Not rated
+          </span>
+        </output>
+      ) : (
+        <output class="cvss-result" aria-live="polite">
+          {environmental && <span class="muted">Environmental score</span>}
+          <span class="cvss-score" data-testid="cvss-score">
+            {result.score.toFixed(1)}
+          </span>
+          <span class={`badge sev-${result.severity.toLowerCase()}`} data-testid="cvss-severity">
+            {result.severity === 'None' ? 'Info' : result.severity}
+          </span>
+          {environmental && (
+            <span class="muted" data-testid="cvss-base-score">
+              (base {result.baseScore.toFixed(1)})
+            </span>
+          )}
+          <code class="cvss-vector" data-testid="cvss-vector">
+            {result.vector}
+          </code>
+        </output>
+      )}
     </section>
   );
 }
@@ -164,7 +199,7 @@ function MetricGroup(props: {
                 role="radio"
                 aria-checked={checked}
                 aria-describedby={tipId}
-                tabIndex={checked ? 0 : -1}
+                tabIndex={checked || (!values.includes(selected) && i === 0) ? 0 : -1}
                 ref={(el) => {
                   buttons.current[i] = el;
                 }}

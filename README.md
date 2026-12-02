@@ -47,7 +47,8 @@ its own, and findings without a category keep `VLN.NN`. Categories can be mixed 
   websites, `APP` applications, `AD` Active Directory, `SYS` systems and services, `WIN` Windows,
   `LIN` Linux. **Categories…** (Findings page) adds an audit's own codes (2 to 6 capital letters
   or digits) and removes unused ones.
-- Pick the category before **+ New finding**, or change it in the editor. Changing it gives the
+- Pick the category from the **▾** next to **+ New finding**, or change it in the editor.
+  Changing it gives the
   finding the next number in the new category; switching back before leaving the editor gives
   its old number back.
 - Numbers are never reused, even after a delete or a change of category, so references in
@@ -130,12 +131,18 @@ branded theme as a local file.
 
 ## CVSS 3.1
 
-Each finding is scored with the CVSS 3.1 base metrics (or a pasted vector string). The
-optional **environmental metrics** describe the client's own context: how much confidentiality,
-integrity and availability matter for the asset, and base metrics that differ in their
-environment (e.g. a service only reachable internally). By default the base score is used; once
-any environmental metric is set, the environmental score replaces it for the severity, the sort
-order, the slide (labelled "CVSS 3.1 environmental") and Markdown, with the full vector.
+Each finding is scored with the CVSS 3.1 base metrics, or a vector string pasted at the top of
+the CVSS box. A new finding is **Not rated** until you apply a vector or choose a metric, and
+cannot be validated before that (a justified severity override also counts). A score of 0.0 is
+**Info**. **Clear score** puts a finding back to Not rated. Findings saved by earlier versions
+count as rated when they score above 0.0.
+
+The optional **environmental metrics** describe the client's own context: how much
+confidentiality, integrity and availability matter for the asset, and base metrics that differ in
+their environment (e.g. a service only reachable internally). By default the base score is
+used; once any environmental metric is set, the environmental score replaces it for the
+severity, the sort order, the slide (labelled "CVSS 3.1 environmental") and Markdown, with the
+full vector.
 Temporal metrics are not supported.
 
 ## Evidence screenshots

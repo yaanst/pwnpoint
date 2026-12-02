@@ -146,7 +146,7 @@ export function ReportExport(props: { vault: Vault; project: Project; scenarios:
         </p>
       )}
       {flagged.length > 0 && (
-        <ul class="warning" data-testid="report-warnings">
+        <ul class="todo" data-testid="report-warnings">
           {flagged.map((w) => (
             <li key={w}>{w}</li>
           ))}

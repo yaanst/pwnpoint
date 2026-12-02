@@ -46,9 +46,14 @@ test('previews and exports the report deck with the report style', async ({ page
 test('adds the scenario, vulnerability and action plan slides', async ({ page }) => {
   await openWithNewVault(page);
   await createAudit(page, 'ACME');
-  await page.getByLabel('Category for new findings').selectOption('NET');
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByLabel('New finding in a category').click();
+  await page.getByRole('button', { name: /^VLN\.NET / }).click();
   await page.getByLabel('Title', { exact: true }).fill('SMBv1 enabled');
+  // A finding needs a CVSS score before it can be validated.
+  await page
+    .getByLabel('Set from a vector string')
+    .fill('CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H');
+  await page.getByRole('button', { name: 'Apply' }).click();
   await page.getByLabel('Status').selectOption('validated');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
   await page.getByRole('button', { name: '+ New recommendation for this finding' }).click();

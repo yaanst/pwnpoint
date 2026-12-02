@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { effectiveSeverity, type Finding, findingRef } from '../findings/model';
+import { findingSeverity, type Finding, findingRef, severityLabel } from '../findings/model';
 import { searchFindings } from './model';
 
 /** Searchable combobox to add a finding as a step (type to filter, arrows, Enter). */
@@ -80,8 +80,8 @@ export function FindingPicker({
                 }}
               >
                 <span class="ref">{findingRef(f)}</span> {f.title || 'Untitled finding'}{' '}
-                <span class={`badge sev-${effectiveSeverity(f).toLowerCase()}`}>
-                  {effectiveSeverity(f)}
+                <span class={`badge sev-${findingSeverity(f).toLowerCase()}`}>
+                  {severityLabel(findingSeverity(f))}
                 </span>
               </li>
             ))

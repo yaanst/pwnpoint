@@ -77,7 +77,7 @@ a {
 
 /* Severity colours: each pair meets WCAG AA (≥ 4.5:1) for badge text. */
 :root {
-  --sev-none-bg: #5b6270;
+  --sev-none-bg: #0369a1;
   --sev-none-fg: #ffffff;
   --sev-low-bg: #2e7d32;
   --sev-low-fg: #ffffff;
@@ -892,12 +892,14 @@ button.small {
   gap: 1.5rem;
 }
 
-@media (min-width: 1500px) {
+/* Side by side from a 13-inch laptop up: the form on the left, the score and slide on the right. */
+@media (min-width: 1200px) {
   body:has(.editor-layout) .shell {
     max-width: 110rem;
   }
   .editor-layout {
-    grid-template-columns: minmax(0, 52rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 46rem) minmax(0, 1fr);
+    gap: 2rem;
   }
   .editor-aside {
     position: sticky;
@@ -1299,9 +1301,221 @@ input.wide {
   font-size: 0.9rem;
 }
 
-/* Security status before any scenario is rated. */
+/* ---- Severity as identity, to-do items, small fixes ---- */
+:root {
+  --todo: #b45309;
+  --todo-bg: #fff7e6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --todo: #f0b35a;
+    --todo-bg: #2a2214;
+  }
+}
+:root[data-theme='dark'] {
+  --todo: #f0b35a;
+  --todo-bg: #2a2214;
+}
+
+/* Labels sit on the left edge of their field, inside rows too. */
+.field > label,
+.row .field > label,
+.row .picker > label {
+  align-self: flex-start;
+}
+
+/* Things left to do: amber, not the red of errors and deletion. */
+.todo {
+  border-left: 4px solid var(--todo);
+  background: var(--todo-bg);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  padding: 0.5rem 0.85rem;
+  margin: 0.75rem 0;
+  font-size: 0.9rem;
+}
+.todo p {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+}
+ul.todo,
+.todo ul {
+  margin: 0.5rem 0;
+  padding-left: 1.75rem;
+}
+.todo ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+ul.todo {
+  list-style: disc;
+}
+
+.badge.sev-notrated,
 .badge.not-rated {
   background: transparent;
   color: var(--text-muted);
   border: 1px dashed var(--text-muted);
+}
+
+/* References are the auditors' shared vocabulary: set them firmly in monospace. */
+.ref {
+  color: var(--text);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.editor-head .ref {
+  color: var(--text-muted);
+}
+
+/* Findings rows carry their severity on the left edge. */
+.findings-table tbody td:first-child {
+  box-shadow: inset 4px 0 0 var(--edge, transparent);
+  padding-left: 0.9rem;
+}
+.findings-table tr.edge-critical {
+  --edge: var(--sev-critical-bg);
+}
+.findings-table tr.edge-high {
+  --edge: var(--sev-high-bg);
+}
+.findings-table tr.edge-medium {
+  --edge: var(--sev-medium-bg);
+}
+.findings-table tr.edge-low {
+  --edge: var(--sev-low-bg);
+}
+.findings-table tr.edge-none {
+  --edge: var(--sev-none-bg);
+}
+.findings-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  padding-right: 1.5rem;
+}
+
+/* Score card above the slide preview. */
+.score-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'num label'
+    'num vector';
+  column-gap: 1rem;
+  align-items: center;
+  border-radius: var(--radius);
+  padding: 0.75rem 1.1rem;
+  margin-bottom: 1rem;
+}
+.score-num {
+  grid-area: num;
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.score-label {
+  grid-area: label;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.score-vector {
+  grid-area: vector;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  opacity: 0.9;
+  overflow-wrap: anywhere;
+}
+
+/* "+ New finding" with a menu of categories. */
+.split-button {
+  display: inline-flex;
+  position: relative;
+}
+.split-button > button.primary {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.split-button > button.primary:only-child {
+  border-radius: var(--radius);
+}
+.split-menu summary {
+  list-style: none;
+  cursor: pointer;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding: 0 0.6rem;
+  background: var(--accent);
+  color: var(--bg);
+  border-left: 1px solid color-mix(in srgb, var(--bg) 40%, transparent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.split-menu summary::-webkit-details-marker {
+  display: none;
+}
+.split-menu ul {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 18rem;
+  margin: 0;
+  padding: 0.3rem;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 18%);
+}
+.split-menu li button {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 0.4rem 0.6rem;
+}
+.split-menu li button:hover {
+  background: var(--surface);
+}
+
+/* One-line getting-started tip. */
+.tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem 0.5rem 1rem;
+}
+.tip details {
+  flex: 1;
+}
+.tip summary {
+  cursor: pointer;
+}
+.tip ol {
+  margin: 0.5rem 0;
+}
+.tip p {
+  margin: 0;
+}
+
+/* A finding whose CVSS was never set. */
+.score-card.sev-notrated {
+  background: var(--surface);
+  color: var(--text-muted);
+  border: 2px dashed var(--border);
+}
+.findings-table tr.edge-notrated {
+  --edge: var(--border);
+}
+.cvss .vector-paste {
+  margin: 0.25rem 0 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.cvss > .row.spread {
+  align-items: center;
+}
+.cvss [data-testid='cvss-not-rated'] {
+  margin-bottom: 0.75rem;
 }

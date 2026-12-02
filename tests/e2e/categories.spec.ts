@@ -4,8 +4,12 @@ import { expect, openWithNewVault, test, createAudit } from './fixtures';
 const refs = (page: Page) => page.locator('tbody tr td.ref');
 
 async function newFinding(page: Page, category: string, title: string) {
-  await page.getByLabel('Category for new findings').selectOption(category);
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  if (category) {
+    await page.getByLabel('New finding in a category').click();
+    await page.getByRole('button', { name: new RegExp(`^VLN\\.${category} `) }).click();
+  } else {
+    await page.getByRole('button', { name: '+ New finding' }).click();
+  }
   await page.getByLabel('Title', { exact: true }).fill(title);
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
   await page.getByRole('link', { name: '← Findings' }).click();
@@ -14,6 +18,18 @@ async function newFinding(page: Page, category: string, title: string) {
 test.beforeEach(async ({ page }) => {
   await openWithNewVault(page);
   await createAudit(page, 'ACME');
+});
+
+test('the category menu of "+ New finding" closes with Escape', async ({ page }) => {
+  const toggle = page.getByLabel('New finding in a category');
+  const net = page.getByRole('button', { name: /^VLN\.NET / });
+  await toggle.click();
+  await expect(net).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(net).toBeHidden();
+  await toggle.click();
+  await page.getByRole('heading', { name: 'Findings', level: 2 }).click(); // outside
+  await expect(net).toBeHidden();
 });
 
 test('numbers each category on its own and filters by category', async ({ page }) => {

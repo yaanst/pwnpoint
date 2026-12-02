@@ -35,6 +35,20 @@ describe('buildFindingSlides', () => {
     expect(textOf(byRole(s, 'page-number')[0] as TextElement)).toEqual(['| 5']);
   });
 
+  it('shows Info for 0.0, and dashes with a warning while the CVSS is not set', () => {
+    const none = { AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'N', I: 'N', A: 'N' } as const;
+    const cells = (s: Slide | undefined) =>
+      (s?.elements ?? []).flatMap((e) => (e.kind === 'text' ? textOf(e) : []));
+    const [info] = slides(finding({ cvss: { ...none }, cvssRated: true }));
+    expect(cells(info)).toContain('Info');
+    expect(cells(info)).toContain('0.0');
+    expect(info?.warnings).toEqual([]);
+    const [unrated] = slides(finding({ cvss: { ...none } }));
+    expect(cells(unrated)).toContain('Not rated');
+    expect(cells(unrated)).not.toContain('0.0');
+    expect(unrated?.warnings).toContain('This finding has no CVSS score yet.');
+  });
+
   it('shows the description alone without a heading', () => {
     const [s] = slides(finding());
     expect(byRole(s, 'heading')).toEqual([]);

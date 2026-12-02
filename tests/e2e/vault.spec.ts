@@ -6,6 +6,8 @@ test('first run asks for a passphrase and validates it', async ({ page }) => {
   await page.goto(APP_URL);
   await expect(page.getByRole('heading', { name: 'Protect your data' })).toBeVisible();
   await expect(calculator(page)).toBeHidden();
+  // No page tabs until the data is unlocked: they could not be used yet.
+  await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
 
   await page.getByLabel('Passphrase', { exact: true }).fill('short');
   await page.getByLabel('Type it again').fill('different');

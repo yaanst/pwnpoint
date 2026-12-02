@@ -75,29 +75,31 @@ export function App() {
               <h1>PwnPoint</h1>
               {vault && <AuditSwitcher vault={vault} page={page.name} />}
             </div>
-            <nav aria-label="Main">
-              <a href="#/findings" aria-current={current(['findings', 'finding'])}>
-                Findings
-              </a>
-              <a href="#/scenarios" aria-current={current(['scenarios', 'scenario'])}>
-                Scenarios
-              </a>
-              <a
-                href="#/recommendations"
-                aria-current={current(['recommendations', 'recommendation'])}
-              >
-                Recommendations
-              </a>
-              <a href="#/report" aria-current={current(['report'])}>
-                Report
-              </a>
-              <a href="#/cvss" aria-current={current(['cvss'])}>
-                CVSS calculator
-              </a>
-              <a href="#/settings" aria-current={current(['settings'])}>
-                Settings
-              </a>
-            </nav>
+            {vault && (
+              <nav aria-label="Main">
+                <a href="#/findings" aria-current={current(['findings', 'finding'])}>
+                  Findings
+                </a>
+                <a href="#/scenarios" aria-current={current(['scenarios', 'scenario'])}>
+                  Scenarios
+                </a>
+                <a
+                  href="#/recommendations"
+                  aria-current={current(['recommendations', 'recommendation'])}
+                >
+                  Recommendations
+                </a>
+                <a href="#/report" aria-current={current(['report'])}>
+                  Report
+                </a>
+                <a href="#/cvss" aria-current={current(['cvss'])}>
+                  CVSS calculator
+                </a>
+                <a href="#/settings" aria-current={current(['settings'])}>
+                  Settings
+                </a>
+              </nav>
+            )}
           </header>
           <main class="shell">
             {vault && <AuditMessage vault={vault} />}

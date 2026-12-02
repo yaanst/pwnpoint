@@ -6,6 +6,17 @@ import type { Category } from './categories';
 import { compareRefs } from './refs';
 
 export const SEVERITIES: readonly Severity[] = ['Critical', 'High', 'Medium', 'Low', 'None'];
+
+/** A finding's severity as shown: a CVSS rating, or not rated while the CVSS is unset. */
+export type SeverityView = Severity | 'NotRated';
+export const SEVERITY_VIEWS: readonly SeverityView[] = [...SEVERITIES, 'NotRated'];
+
+/** On screen: a score of 0.0 is "Info"; a finding whose CVSS was never set is "Not rated". */
+export function severityLabel(s: SeverityView): string {
+  if (s === 'None') return 'Info';
+  if (s === 'NotRated') return 'Not rated';
+  return s;
+}
 export type FindingStatus = 'draft' | 'validated';
 export const STATUSES: readonly FindingStatus[] = ['draft', 'validated'];
 
@@ -64,6 +75,11 @@ export interface Finding {
   cvss: BaseMetrics;
   /** Environmental metrics for this client's context. When any is set, its score is used. */
   cvssEnv?: EnvMetrics;
+  /**
+   * Whether the auditor set the CVSS (a metric chosen or a vector applied). Unset on findings
+   * saved before this field existed: those count as set when they score above 0.
+   */
+  cvssRated?: boolean;
   severityOverride?: SeverityOverride;
   createdAt: number;
   updatedAt: number;
@@ -151,10 +167,27 @@ export function effectiveSeverity(
   return o && o.justification.trim() ? o.severity : cvssSeverity(finding);
 }
 
+/** Whether the finding has a CVSS score the auditor set (0.0 included). */
+export function isCvssRated(f: Pick<Finding, 'cvss' | 'cvssEnv' | 'cvssRated'>): boolean {
+  return f.cvssRated ?? findingCvss(f).score > 0;
+}
+
+/** The severity shown in the app and on slides: "NotRated" until the CVSS is set or overridden. */
+export function findingSeverity(
+  f: Pick<Finding, 'cvss' | 'cvssEnv' | 'cvssRated' | 'severityOverride'>,
+): SeverityView {
+  const o = f.severityOverride;
+  if (o && o.justification.trim()) return o.severity;
+  return isCvssRated(f) ? cvssSeverity(f) : 'NotRated';
+}
+
 /** Problems that block marking a finding as validated, phrased for the user. */
 export function findingProblems(f: Finding): string[] {
   const problems: string[] = [];
   if (!f.title.trim()) problems.push('Add a title.');
+  if (findingSeverity(f) === 'NotRated') {
+    problems.push('Score the finding with CVSS (all impacts None gives 0.0, Info).');
+  }
   if (f.severityOverride && !f.severityOverride.justification.trim()) {
     problems.push('Explain why the severity differs from the CVSS score, or remove the override.');
   }
@@ -180,7 +213,7 @@ export function duplicateOf(f: Finding, id: string, number: number, now: number)
 export const NO_CATEGORY = '-';
 
 export interface FindingFilter {
-  severity?: Severity;
+  severity?: SeverityView;
   /** A category code, or NO_CATEGORY. */
   category?: string;
   status?: FindingStatus;
@@ -192,7 +225,7 @@ export function filterFindings(findings: Finding[], filter: FindingFilter): Find
   const text = filter.text?.trim().toLowerCase();
   return findings.filter(
     (f) =>
-      (!filter.severity || effectiveSeverity(f) === filter.severity) &&
+      (!filter.severity || findingSeverity(f) === filter.severity) &&
       (!filter.status || f.status === filter.status) &&
       (!filter.category || (f.category ?? NO_CATEGORY) === filter.category) &&
       (!text || [findingRef(f), f.title, ...f.assets].some((s) => s.toLowerCase().includes(text))),
@@ -204,7 +237,7 @@ export function filterFindings(findings: Finding[], filter: FindingFilter): Find
  * (none first), then number.
  */
 export function sortForReport(findings: Finding[]): Finding[] {
-  const rank = (f: Finding) => SEVERITIES.indexOf(effectiveSeverity(f));
+  const rank = (f: Finding) => SEVERITY_VIEWS.indexOf(findingSeverity(f));
   const cat = (f: Finding) => f.category ?? '';
   return [...findings].sort(
     (a, b) =>

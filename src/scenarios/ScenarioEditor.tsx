@@ -128,7 +128,7 @@ function ScenarioEditor({
             </p>
           )}
           {s.stepsUnordered && (
-            <div class="warning" data-testid="steps-unordered">
+            <div class="todo" data-testid="steps-unordered">
               <p>
                 These steps were imported in the order of the file, which is not an attack order.
                 Put them in the order the attacker uses them, then confirm.

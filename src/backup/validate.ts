@@ -295,6 +295,7 @@ function finding(c: Checker, v: unknown, i: number): Finding {
     }
     if (Object.keys(env).length) f.cvssEnv = env as EnvMetrics;
   }
+  if (o.cvssRated !== undefined) f.cvssRated = c.bool(o.cvssRated, `${where} CVSS set`);
   if (o.severityOverride !== undefined) {
     const s = c.obj(o.severityOverride, `${where} severity override`);
     f.severityOverride = {

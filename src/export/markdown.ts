@@ -1,5 +1,5 @@
 import { isLinear, successors } from '../scenarios/graph';
-import { effectiveSeverity, type Finding, findingRef, findingCvss } from '../findings/model';
+import { findingSeverity, type Finding, findingRef, findingCvss } from '../findings/model';
 import type { Recommendation, RecommendationRow } from '../recommendations/model';
 import { type Scenario, scenarioRef, stepView } from '../scenarios/model';
 import { scenarioSeverity } from '../scenarios/rating';
@@ -49,7 +49,7 @@ export function findingMarkdown(
   recommendations: RecommendationRow[] = [],
 ): string {
   const L = LABELS[language];
-  const severity = effectiveSeverity(f);
+  const severity = findingSeverity(f);
   const cvss = findingCvss(f);
   const score = cvss.score.toFixed(1);
   const label = cvss.kind === 'environmental' ? L.cvssEnvironmental : L.cvss;
@@ -57,7 +57,9 @@ export function findingMarkdown(
   const lines = [
     `${'#'.repeat(headingLevel)} ${findingRef(f)} ${title}`,
     '',
-    `**${L.severityLabel}:** ${L.severity[severity]} (${label} ${score}, \`${cvss.vector}\`)`,
+    severity === 'NotRated'
+      ? `**${L.severityLabel}:** ${L.scenario.notRated}`
+      : `**${L.severityLabel}:** ${L.severity[severity]} (${label} ${score}, \`${cvss.vector}\`)`,
   ];
   const reason = f.severityOverride?.justification.trim();
   if (reason) lines.push('', `**${L.overrideReason}:** ${reason.replace(/\n+/g, ' ')}`);

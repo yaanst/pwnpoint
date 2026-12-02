@@ -234,7 +234,7 @@ function MissionEditor(props: {
       </fieldset>
 
       {problems.length > 0 && (
-        <div class="hint warning" data-testid="report-problems">
+        <div class="todo" data-testid="report-problems">
           <p>Before the report:</p>
           <ul>
             {problems.map((p) => (
