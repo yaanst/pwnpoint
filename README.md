@@ -300,10 +300,6 @@ theme's colours.
 That's it: no server, no install. The file contains all of the app's code and styles.
 To update, download the newer file.
 
-A copy is also hosted on [GitHub Pages](https://yaanst.github.io/pwnpoint/). Pages only
-serves the static file: the app makes no requests and keeps data in your browser. For
-client work, prefer the downloaded file.
-
 ### Verify a download
 
 Each release includes a `SHA256SUMS` file and a signed build provenance attestation that
