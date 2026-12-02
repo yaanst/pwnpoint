@@ -15,8 +15,20 @@ const list = (items: string[], ordered = false) =>
     .map((s, i) => `${ordered ? `${i + 1}.` : '-'} ${s.replace(/\n+/g, ' ')}`)
     .join('\n');
 
-/** Text for a Markdown table cell: one line, pipes escaped. */
-const cell = (t: string) => t.replace(/\s+/g, ' ').trim().replace(/\|/g, '\\|') || '—';
+/**
+ * Text for a Markdown table cell: one line, pipes escaped. Backslashes are escaped first, but not
+ * inside `code`, where Markdown shows them as they are (`C:\temp` must stay one backslash).
+ * Pipes are escaped everywhere: a table splits its cells on them even inside code.
+ */
+export function cell(t: string): string {
+  const text = t
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(`[^`]*`)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/\\/g, '\\\\')))
+    .join('');
+  return text.replace(/\|/g, '\\|') || '—';
+}
 
 /** A finding's linked recommendations as a Markdown table (empty when there are none). */
 function recommendationTable(rows: RecommendationRow[], L: SlideLabels): string {

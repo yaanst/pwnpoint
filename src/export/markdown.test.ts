@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Finding, newFinding } from '../findings/model';
-import { findingMarkdown, projectMarkdown } from './markdown';
+import { cell, findingMarkdown, projectMarkdown } from './markdown';
 
 const finding = (patch: Partial<Finding> = {}): Finding => ({
   ...newFinding('f1', 'p1', 4, 0),
@@ -19,6 +19,19 @@ describe('findingMarkdown evidence', () => {
     const md = findingMarkdown(finding({ evidenceCaption: 'Taken on\n12 May' }), ['A', ''], 'en');
     expect(md).toContain('- Figure 1: A\n- Figure 2\n\nTaken on 12 May\n');
     expect(findingMarkdown(finding({ evidenceCaption: 'Alone' }), [], 'en')).not.toContain('Alone');
+  });
+});
+
+describe('cell', () => {
+  it('escapes backslashes before pipes, so both survive', () => {
+    expect(cell('a\\|b')).toBe('a\\\\\\|b');
+    expect(cell('  C:\\Users\\x \n y ')).toBe('C:\\\\Users\\\\x y');
+  });
+
+  it('keeps backslashes as they are inside code, but still escapes pipes there', () => {
+    expect(cell('Run `C:\\temp\\a|b` then a\\b')).toBe('Run `C:\\temp\\a\\|b` then a\\\\b');
+    expect(cell('An unclosed ` keeps escaping \\')).toBe('An unclosed ` keeps escaping \\\\');
+    expect(cell('   ')).toBe('—');
   });
 });
 
