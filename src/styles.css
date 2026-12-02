@@ -1298,3 +1298,10 @@ input.wide {
   overflow: auto;
   font-size: 0.9rem;
 }
+
+/* Security status before any scenario is rated. */
+.badge.not-rated {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px dashed var(--text-muted);
+}

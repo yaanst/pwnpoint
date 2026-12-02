@@ -89,7 +89,8 @@ The **Report** page holds what the report's first slides need, per audit:
 
   | Worst scenario | Security status       |
   | -------------- | --------------------- |
-  | None or Minor  | Satisfactory          |
+  | None rated yet | Not rated             |
+  | Minor          | Satisfactory          |
   | Moderate       | Pass                  |
   | Major          | Improvements required |
   | Severe         | Unsatisfactory        |

@@ -26,7 +26,10 @@ test('previews and exports the report deck with the report style', async ({ page
   await expect(slides.nth(0)).toContainText('ACME Corp - Customer portal');
   await expect(slides.nth(4)).toContainText('MFA on every account');
   await expect(slides.nth(2)).toContainText('Restricted');
-  await expect(page.getByTestId('report-warnings')).toBeHidden();
+  // No scenario is rated yet: the only warning is that the security level is not rated.
+  await expect(page.getByTestId('report-warnings')).toHaveText(
+    'Slide 5: No attack scenario is rated: the security level is “not rated”.',
+  );
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export report (.pptx)' }).click();

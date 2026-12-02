@@ -172,10 +172,18 @@ function MissionEditor(props: {
         <legend>Executive summary</legend>
         <p>
           Security status:{' '}
-          <span class={`badge ${LEVEL_CLASS[status.level]}`} data-testid="security-level">
-            {status.level}
-          </span>{' '}
-          <span class="muted">({SECURITY_LEVEL_RULES[status.level]})</span>
+          {status.level ? (
+            <>
+              <span class={`badge ${LEVEL_CLASS[status.level]}`} data-testid="security-level">
+                {status.level}
+              </span>{' '}
+              <span class="muted">({SECURITY_LEVEL_RULES[status.level]})</span>
+            </>
+          ) : (
+            <span class="badge not-rated" data-testid="security-level">
+              Not rated
+            </span>
+          )}
         </p>
         <p class="hint" data-testid="security-basis">
           {status.worst.length ? (

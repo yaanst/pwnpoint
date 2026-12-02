@@ -7,8 +7,11 @@ test('fills the mission details and executive summary; the security level follow
   await createAudit(page, 'ACME');
 
   await page.getByRole('link', { name: 'Report', exact: true }).click();
-  await expect(page.getByTestId('security-level')).toHaveText('Satisfactory');
+  await expect(page.getByTestId('security-level')).toHaveText('Not rated');
   await expect(page.getByTestId('security-basis')).toHaveText('No rated attack scenario yet.');
+  await expect(page.getByTestId('security-sentence')).toHaveText(
+    'The security level is not rated yet: rate at least one attack scenario.',
+  );
   await expect(page.getByTestId('report-problems')).toContainText('Add the client.');
 
   await page.getByLabel('Client').fill('ACME Corp');
@@ -19,10 +22,9 @@ test('fills the mission details and executive summary; the security level follow
   await page.getByLabel('Auditors').fill('A. Auditor\nB. Auditor');
   await page.getByLabel('Strengths').fill('MFA everywhere');
   await page.getByLabel('Why (completes the sentence below)').fill('one major scenario was found');
-  await expect(page.getByTestId('security-sentence')).toHaveText(
-    'Customer portal’s security level is Satisfactory, as one major scenario was found.',
+  await expect(page.getByTestId('report-problems')).toHaveText(
+    'Before the report:Rate at least one attack scenario to set the security level.',
   );
-  await expect(page.getByTestId('report-problems')).toBeHidden();
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
   // A Major scenario (Likely × Medium) raises the level.
@@ -37,6 +39,10 @@ test('fills the mission details and executive summary; the security level follow
   await expect(page.getByTestId('security-basis')).toHaveText(
     'Set by SCN.01 (Major), the worst rated attack scenario.',
   );
+  await expect(page.getByTestId('security-sentence')).toHaveText(
+    'Customer portal’s security level is Improvements required, as one major scenario was found.',
+  );
+  await expect(page.getByTestId('report-problems')).toBeHidden();
 
   await page.reload();
   await page.getByLabel('Passphrase').fill(TEST_PASSPHRASE);

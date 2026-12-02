@@ -72,7 +72,8 @@ const BY_WORST: Record<ScenarioSeverity, SecurityLevel> = {
 };
 
 export interface SecurityStatus {
-  level: SecurityLevel;
+  /** null until at least one scenario is rated: the report never claims a level nobody gave. */
+  level: SecurityLevel | null;
   /** The scenarios with the worst severity, which set the level. */
   worst: Scenario[];
   /** Scenarios without a rating: they do not count until they are rated. */
@@ -92,15 +93,16 @@ export function securityStatus(scenarios: Scenario[]): SecurityStatus {
     'Minor',
   );
   return {
-    level: BY_WORST[worst],
+    level: rated.length ? BY_WORST[worst] : null,
     worst: rated.filter((r) => r.severity === worst).map((r) => r.s),
     unrated: scenarios.filter((s) => !s.exploitability || !s.impact),
   };
 }
 
 /** "<product>'s security level is <level>, as <reason>." */
-export function securitySentence(m: MissionDetails, level: SecurityLevel): string {
+export function securitySentence(m: MissionDetails, level: SecurityLevel | null): string {
   const product = m.product.trim() || 'The assessed scope';
+  if (!level) return 'The security level is not rated yet: rate at least one attack scenario.';
   const reason = m.securityLevelReason.trim().replace(/\.$/, '');
   const owner = product.endsWith('s') ? `${product}’` : `${product}’s`;
   return `${owner} security level is ${level}${reason ? `, as ${reason}` : ''}.`;
@@ -163,6 +165,7 @@ export function missionProblems(m: MissionDetails, status: SecurityStatus): stri
   if (!m.product.trim()) problems.push('Add the product or system assessed.');
   if (!m.from || !m.to) problems.push('Add the assessment dates.');
   else if (m.from > m.to) problems.push('The first day is after the last day.');
+  if (!status.level) problems.push('Rate at least one attack scenario to set the security level.');
   if (!m.securityLevelReason.trim()) problems.push('Explain the security level.');
   if (status.unrated.length) {
     problems.push(
