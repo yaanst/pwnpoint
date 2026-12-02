@@ -110,6 +110,13 @@ describe('buildReportDeck', () => {
     expect(empty.slides.flatMap((s) => s.warnings)).toContain(
       '“Strengths” does not fit. Shorten the list.',
     );
+    // No rated scenario: the summary says "Not rated", never a level nobody gave.
+    const summary = empty.slides.find((s) => byRole(s, 'status-sentence').length);
+    expect(texts(summary)).toContain('—’s security level is Not rated.');
+    expect(summary && byRole(summary, 'level-tick')).toEqual([]);
+    expect(summary?.warnings).toContain(
+      'No attack scenario is rated: the security level is “not rated”.',
+    );
   });
 
   it('uses the report style: cover image, cover logo, French labels', () => {

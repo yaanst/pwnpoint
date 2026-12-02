@@ -17,13 +17,19 @@ const scenario = (n: number, exploitability?: Rating, impact?: Rating): Scenario
 
 describe('securityStatus', () => {
   it('is set by the worst rated scenario', () => {
-    expect(securityStatus([]).level).toBe('Satisfactory');
     expect(securityStatus([scenario(1, 1, 1)]).level).toBe('Satisfactory'); // Minor
     expect(securityStatus([scenario(1, 1, 1), scenario(2, 3, 2)]).level).toBe('Pass'); // Moderate
     const major = securityStatus([scenario(1, 4, 3), scenario(2, 3, 2), scenario(3, 5, 2)]);
     expect(major.level).toBe('Improvements required');
     expect(major.worst.map((s) => s.number)).toEqual([1, 3]);
     expect(securityStatus([scenario(1, 5, 5)]).level).toBe('Unsatisfactory'); // Severe
+  });
+
+  it('is not rated until a scenario is rated, never Satisfactory by default', () => {
+    expect(securityStatus([]).level).toBeNull();
+    const unrated = securityStatus([scenario(1)]);
+    expect(unrated.level).toBeNull();
+    expect(unrated.unrated.map((s) => s.number)).toEqual([1]);
   });
 
   it('ignores unrated scenarios and lists them', () => {
@@ -41,6 +47,9 @@ describe('securitySentence', () => {
     );
     expect(securitySentence({ ...m, product: 'Kiosks', securityLevelReason: '' }, 'Pass')).toBe(
       'Kiosks’ security level is Pass.',
+    );
+    expect(securitySentence(m, null)).toBe(
+      'The security level is not rated yet: rate at least one attack scenario.',
     );
   });
 });
@@ -66,6 +75,7 @@ describe('missionProblems', () => {
       'Add the client.',
       'Add the product or system assessed.',
       'Add the assessment dates.',
+      'Rate at least one attack scenario to set the security level.',
       'Explain the security level.',
       '1 scenario is not rated and not counted in the security level.',
     ]);
@@ -77,7 +87,7 @@ describe('missionProblems', () => {
       to: '2026-10-12',
       securityLevelReason: 'x',
     };
-    expect(missionProblems(done, securityStatus([]))).toEqual([
+    expect(missionProblems(done, securityStatus([scenario(1, 1, 1)]))).toEqual([
       'The first day is after the last day.',
     ]);
   });

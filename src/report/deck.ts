@@ -301,8 +301,9 @@ function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): Slide
   const { style } = ctx;
   const L = ctx.L.summary;
   const level = securityStatus(scenarios).level;
-  const levelName = ctx.L.levels[level].name;
+  const levelName = level ? ctx.L.levels[level].name : LABELS[ctx.theme.language].scenario.notRated;
   const warnings: string[] = [];
+  if (!level) warnings.push('No attack scenario is rated: the security level is “not rated”.');
   const body = ctx.pt(12);
   const elements: SlideElement[] = [];
 
