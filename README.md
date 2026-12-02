@@ -3,7 +3,7 @@
 Turn a pentest finding (CVSS 3.1 score + screenshot evidence) into a client-ready slide, and
 chain findings into full compromise scenarios shown as a flow on one slide.
 
-> **Status:** v0.6. Audits and findings (editor, list, filters, optional categories such as
+> **Status:** v0.7. Audits and findings (editor, list, filters, optional categories such as
 > `VLN.NET.01`), CVSS 3.1 base and environmental scoring, evidence screenshots with redaction, a
 > live slide preview with a custom theme, export to PowerPoint, PNG and Markdown, attack
 > scenarios (straight or branching) rated on exploitability and impact, recommendations with an
