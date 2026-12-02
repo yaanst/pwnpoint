@@ -83,9 +83,9 @@ export function SlidePreview({ vault, finding }: { vault: Vault; finding: Findin
           )}
           {slide.warnings.length > 0 ? (
             <div role="status" data-testid="slide-warnings">
-              <ul class="errors slide-warnings">
+              <ul class="todo slide-warnings">
                 {slide.warnings.map((w) => (
-                  <li key={w}>⚠️ {w}</li>
+                  <li key={w}>{w}</li>
                 ))}
               </ul>
             </div>

@@ -9,9 +9,9 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole('link', { name: 'CVSS calculator' }).click();
 });
 
-test('starts at 0.0 / None and updates live when toggles are clicked', async ({ page }) => {
+test('starts at 0.0 / Info and updates live when toggles are clicked', async ({ page }) => {
   await expect(score(page)).toHaveText('0.0');
-  await expect(severity(page)).toHaveText('None');
+  await expect(severity(page)).toHaveText('Info');
 
   for (const metric of ['Confidentiality', 'Integrity', 'Availability']) {
     await page

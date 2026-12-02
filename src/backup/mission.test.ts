@@ -409,6 +409,19 @@ describe('mission file', () => {
     expect(errors(openMissionFile(bad))).toContain('Finding 1 CVSS CR must be one of: H, M, L.');
   });
 
+  it('keeps whether the CVSS was set, and refuses anything but true or false', async () => {
+    const set = await tampered((d) => {
+      first(d.findings as Record<string, unknown>[]).cvssRated = true;
+    });
+    expect(first(first(ok(openMissionFile(set)).projects).findings).cvssRated).toBe(true);
+    const older = await tampered(() => undefined); // files from 0.6 and earlier have no flag
+    expect(first(first(ok(openMissionFile(older)).projects).findings).cvssRated).toBeUndefined();
+    const bad = await tampered((d) => {
+      first(d.findings as Record<string, unknown>[]).cvssRated = 'yes';
+    });
+    expect(errors(openMissionFile(bad))).toContain('Finding 1 CVSS set must be true or false.');
+  });
+
   it('refuses images that are not PNG', async () => {
     const files = unzipStored(
       await buildMissionFile(sample(), { passphrase: null, appVersion: 't' }),

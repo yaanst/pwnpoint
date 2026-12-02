@@ -108,6 +108,17 @@ describe('findingMarkdown', () => {
   });
 });
 
+describe('findingMarkdown severity', () => {
+  it('says Info for a score of 0.0 and Not rated when the CVSS was never set', () => {
+    const none = { AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'N', I: 'N', A: 'N' } as const;
+    const info = findingMarkdown(finding({ cvss: { ...none }, cvssRated: true }), [], 'en');
+    expect(info).toContain('**Severity:** Info (CVSS 3.1 0.0,');
+    const unrated = findingMarkdown(finding({ cvss: { ...none } }), [], 'en');
+    expect(unrated).toContain('**Severity:** Not rated');
+    expect(unrated).not.toContain('CVSS 3.1 0.0');
+  });
+});
+
 describe('projectMarkdown', () => {
   it('starts with the project title and count, then each finding', () => {
     const md = projectMarkdown(

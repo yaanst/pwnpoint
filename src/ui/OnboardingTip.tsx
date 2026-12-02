@@ -6,31 +6,35 @@ export function OnboardingTip() {
   const [hidden, setHidden] = useState(onboardingDismissed());
   if (hidden) return null;
   return (
-    <aside class="tip" aria-labelledby="tip-title">
-      <h2 id="tip-title">How PwnPoint works</h2>
-      <ol>
-        <li>
-          Create an audit from the menu next to PwnPoint, at the top. Switch audits from there too.
-        </li>
-        <li>
-          Add findings: score them with CVSS 3.1, paste screenshots with Ctrl/Cmd+V (metadata is
-          removed) and redact what the client should not see.
-        </li>
-        <li>Chain findings into attack scenarios to show how an attacker gets in.</li>
-        <li>Export slides as PowerPoint, PNG or Markdown.</li>
-        <li>
-          Save an audit file (<code>.pwnp</code>) regularly: browser storage is not a backup.
-        </li>
-      </ol>
-      <p class="muted">Everything stays on this computer. Nothing is sent anywhere.</p>
+    <aside class="tip" aria-label="How PwnPoint works">
+      <details>
+        <summary>
+          <strong>How PwnPoint works:</strong> audit → findings → scenarios → report. Save the audit
+          file (<code>.pwnp</code>) often: browser storage is not a backup.
+        </summary>
+        <ol>
+          <li>
+            Create an audit from the menu next to PwnPoint, at the top. Switch audits from there
+            too.
+          </li>
+          <li>
+            Add findings: score them with CVSS 3.1, paste screenshots with Ctrl/Cmd+V (metadata is
+            removed) and redact what the client should not see.
+          </li>
+          <li>Chain findings into attack scenarios to show how an attacker gets in.</li>
+          <li>Export slides as PowerPoint, PNG or Markdown.</li>
+        </ol>
+        <p class="muted">Everything stays on this computer. Nothing is sent anywhere.</p>
+      </details>
       <button
         type="button"
+        class="small"
         onClick={() => {
           dismissOnboarding();
           setHidden(true);
         }}
       >
-        Got it, hide this
+        Hide
       </button>
     </aside>
   );

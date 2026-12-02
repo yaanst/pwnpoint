@@ -6,10 +6,13 @@ import {
   type Finding,
   findingProblems,
   findingRef,
+  findingSeverity,
+  isCvssRated,
   NO_CATEGORY,
   newFinding,
   nextNumberFor,
   type Project,
+  severityLabel,
   sortForReport,
   withNumberTaken,
 } from './model';
@@ -80,7 +83,48 @@ describe('severity', () => {
   });
 
   it('requires a title', () => {
-    expect(findingProblems(finding(1))).toContain('Add a title.');
+    expect(findingProblems(finding(1, { cvssRated: true }))).toEqual(['Add a title.']);
+  });
+});
+
+describe('Not rated and Info', () => {
+  it('a new finding is not rated until its CVSS is set; 0.0 set on purpose is Info', () => {
+    const fresh = finding(1);
+    expect(isCvssRated(fresh)).toBe(false);
+    expect(findingSeverity(fresh)).toBe('NotRated');
+    const info = finding(1, { cvssRated: true });
+    expect(isCvssRated(info)).toBe(true);
+    expect(findingSeverity(info)).toBe('None');
+    expect(severityLabel(findingSeverity(info))).toBe('Info');
+    expect(severityLabel('NotRated')).toBe('Not rated');
+    expect(severityLabel('High')).toBe('High');
+  });
+
+  it('reads findings saved before the flag: rated when they score above 0', () => {
+    expect(isCvssRated(finding(1, { cvss: { ...medium } }))).toBe(true);
+    expect(isCvssRated(finding(1))).toBe(false);
+    // Cleared on purpose: not rated, whatever the metrics.
+    expect(isCvssRated(finding(1, { cvss: { ...medium }, cvssRated: false }))).toBe(false);
+  });
+
+  it('a justified override counts as a rating', () => {
+    const f = finding(1, { severityOverride: { severity: 'Low', justification: 'Policy gap' } });
+    expect(findingSeverity(f)).toBe('Low');
+    expect(findingProblems({ ...f, title: 'x' })).toEqual([]);
+  });
+
+  it('cannot be validated while not rated', () => {
+    expect(findingProblems(finding(1, { title: 'x' }))).toEqual([
+      'Score the finding with CVSS (all impacts None gives 0.0, Info).',
+    ]);
+    expect(findingProblems(finding(1, { title: 'x', cvssRated: true }))).toEqual([]);
+  });
+
+  it('filters on Not rated and sorts it last', () => {
+    const list = [finding(1), finding(2, { cvssRated: true }), finding(3, { cvss: { ...medium } })];
+    expect(filterFindings(list, { severity: 'NotRated' }).map((f) => f.number)).toEqual([1]);
+    expect(filterFindings(list, { severity: 'None' }).map((f) => f.number)).toEqual([2]);
+    expect(sortForReport(list).map((f) => f.number)).toEqual([3, 2, 1]);
   });
 });
 

@@ -256,7 +256,7 @@ function RecommendationEditor(props: {
       </fieldset>
 
       {problems.length > 0 && (
-        <div class="hint warning" data-testid="recommendation-problems">
+        <div class="todo" data-testid="recommendation-problems">
           <p>Before the report:</p>
           <ul>
             {problems.map((p) => (

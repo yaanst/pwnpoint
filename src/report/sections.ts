@@ -1,5 +1,5 @@
 import {
-  effectiveSeverity,
+  findingSeverity,
   type Finding,
   findingCvss,
   findingRef,
@@ -372,22 +372,29 @@ export function vulnerabilitySlides(
   const L = ctx.L.vulns;
   const sevLabel = ctx.L.appendix.severityNames;
   const cvss = findingCvss(f);
-  const severity = effectiveSeverity(f);
-  const sevColours = ctx.theme.severity[severity];
+  const view = findingSeverity(f);
+  const severity = view === 'NotRated' ? 'None' : view;
+  const sevColours =
+    view === 'NotRated'
+      ? { bg: ctx.theme.colors.muted, fg: '#ffffff' }
+      : ctx.theme.severity[severity];
   const name = {
+    NotRated: LABELS[ctx.theme.language].scenario.notRated,
     None: sevLabel.info,
     Low: sevLabel.low,
     Medium: sevLabel.medium,
     High: sevLabel.high,
     Critical: sevLabel.critical,
-  }[severity];
+  }[view];
   const warnings: string[] = [];
+  if (view === 'NotRated') warnings.push('This finding has no CVSS score yet.');
   const title = `${findingRef(f)} – ${f.title.trim() || LABELS[ctx.theme.language].untitled}`;
 
   // CVSS block: the 8 metric letters, the score and the severity.
   const env = cvss.kind === 'environmental';
   const hot = ctx.theme.severity.Medium;
   const letters = vectorLetters(f, env).map(({ key, value }): Cell => {
+    if (view === 'NotRated') return { text: '–', align: 'center' };
     const strong =
       (['C', 'I', 'A'].includes(key) && value !== 'N') || (key === 'S' && value === 'C');
     return strong
@@ -428,7 +435,7 @@ export function vulnerabilitySlides(
       ],
       [
         ...letters,
-        { text: cvss.score.toFixed(1), align: 'center', bold: true },
+        { text: view === 'NotRated' ? '–' : cvss.score.toFixed(1), align: 'center', bold: true },
         { text: name, fill: sevColours.bg, color: sevColours.fg, align: 'center', bold: true },
       ],
     ],

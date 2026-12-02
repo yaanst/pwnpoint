@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   await createAudit(page, 'ACME');
   await addFinding(page, 'Weak TLS on VPN', 'Low', 'vpn.acme.local'); // VLN.01, 5.3 Medium
   await addFinding(page, 'SQL injection in portal', 'High'); // VLN.02, 7.5 High
-  await addFinding(page, 'Server banner disclosure', 'None'); // VLN.03, 0.0 None
+  await addFinding(page, 'Server banner disclosure', 'None'); // VLN.03, CVSS never set: Not rated
 });
 
 test('lists findings in a table sorted by severity, and filters them', async ({ page }) => {
@@ -34,6 +34,10 @@ test('lists findings in a table sorted by severity, and filters them', async ({ 
   await page.getByLabel('Severity', { exact: true }).selectOption('High');
   await expect(rows(page).locator('td.ref')).toHaveText(['VLN.02']);
   await expect(page.getByTestId('findings-count')).toHaveText('Showing 1 of 3 findings');
+
+  await page.getByLabel('Severity', { exact: true }).selectOption({ label: 'Not rated' });
+  await expect(rows(page).locator('td.ref')).toHaveText(['VLN.03']);
+  await expect(rows(page).first()).toContainText('—');
 
   await page.getByLabel('Severity', { exact: true }).selectOption('');
   await page.getByLabel('Search').fill('VPN.ACME');

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OpenMissionButton } from '../backup/OpenMission';
 import { ImportExcelButton } from '../import/ImportDialog';
-import type { Severity } from '../cvss/cvss31';
 import { ProjectExport } from '../export/ProjectExport';
 import type { Vault } from '../storage/vault';
 import { refreshAudits, selectAudit, setAuditMessage, upsertAudit, useAudits } from '../ui/audits';
@@ -14,7 +13,6 @@ import { CategoriesDialog } from './CategoriesDialog';
 import { DeleteFindingDialog } from './DeleteFindingDialog';
 import { whenSaved } from './pendingSaves';
 import {
-  effectiveSeverity,
   findingCvss,
   filterFindings,
   type Finding,
@@ -22,7 +20,11 @@ import {
   findingRef,
   type FindingStatus,
   NO_CATEGORY,
-  SEVERITIES,
+  type SeverityView,
+  severityLabel,
+  SEVERITY_VIEWS,
+  findingSeverity,
+  isCvssRated,
   sortForReport,
   STATUSES,
 } from './model';
@@ -41,7 +43,6 @@ export function FindingsPage({ vault }: { vault: Vault }) {
   const [filter, setFilter] = useState<FindingFilter>({});
   const [toDelete, setToDelete] = useState<Finding | null>(null);
   const [message, setMessage] = useState('');
-  const [newCategory, setNewCategory] = useState('');
   const [editCategories, setEditCategories] = useState(false);
 
   const reload = async (id: string | null = projectId) => {
@@ -57,7 +58,6 @@ export function FindingsPage({ vault }: { vault: Vault }) {
     if (shownAudit.current !== projectId) {
       shownAudit.current = projectId;
       setMessage('');
-      setNewCategory('');
       setFilter({});
     }
     void reload(projectId);
@@ -68,9 +68,9 @@ export function FindingsPage({ vault }: { vault: Vault }) {
   const filtered = !!(filter.severity || filter.status || filter.category || filter.text?.trim());
   const categories = allCategories(project?.categories);
 
-  const addFinding = async () => {
+  const addFinding = async (category: string) => {
     if (!projectId) return;
-    const f = await createFinding(vault, projectId, Date.now(), newCategory || undefined);
+    const f = await createFinding(vault, projectId, Date.now(), category || undefined);
     location.hash = findingHref(f.id);
   };
 
@@ -123,26 +123,17 @@ export function FindingsPage({ vault }: { vault: Vault }) {
           <>
             <div class="row toolbar">
               <div class="row">
-                <label for="new-category">Category for new findings</label>
-                <select
-                  id="new-category"
-                  value={newCategory}
-                  aria-describedby="new-category-ref"
-                  onChange={(e) => setNewCategory(e.currentTarget.value)}
-                >
-                  <option value="">None</option>
-                  {categories.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code}: {c.name}
-                    </option>
-                  ))}
-                </select>
-                <span id="new-category-ref" class="visually-hidden">
-                  New findings are numbered {newCategory ? `VLN.${newCategory}.NN` : 'VLN.NN'}
-                </span>
-                <button type="button" class="primary" onClick={() => void addFinding()}>
-                  + New finding
-                </button>
+                <div class="split-button">
+                  <button type="button" class="primary" onClick={() => void addFinding('')}>
+                    + New finding
+                  </button>
+                  {categories.length > 0 && (
+                    <CategoryMenu
+                      categories={categories}
+                      onPick={(code) => void addFinding(code)}
+                    />
+                  )}
+                </div>
                 <button type="button" class="small" onClick={() => setEditCategories(true)}>
                   Categories…
                 </button>
@@ -195,7 +186,6 @@ export function FindingsPage({ vault }: { vault: Vault }) {
             onChange={(next) => {
               upsertAudit(next);
               const codes = allCategories(next.categories).map((c) => c.code);
-              if (newCategory && !codes.includes(newCategory)) setNewCategory('');
               if (filter.category && filter.category !== NO_CATEGORY) {
                 if (!codes.includes(filter.category)) setFilter({ ...filter, category: '' });
               }
@@ -229,7 +219,7 @@ function Filters({
     const merged = { ...filter, ...patch };
     const next: FindingFilter = {};
     if (merged.text) next.text = merged.text;
-    if (merged.severity) next.severity = merged.severity as Severity;
+    if (merged.severity) next.severity = merged.severity as SeverityView;
     if (merged.status) next.status = merged.status as FindingStatus;
     if (merged.category) next.category = merged.category;
     onChange(next);
@@ -251,9 +241,9 @@ function Filters({
         onChange={(e) => set({ severity: e.currentTarget.value })}
       >
         <option value="">All</option>
-        {SEVERITIES.map((s) => (
+        {SEVERITY_VIEWS.map((s) => (
           <option key={s} value={s}>
-            {s}
+            {severityLabel(s)}
           </option>
         ))}
       </select>
@@ -300,7 +290,9 @@ function FindingTable(props: {
           <th scope="col">Ref</th>
           <th scope="col">Title</th>
           <th scope="col">Severity</th>
-          <th scope="col">CVSS</th>
+          <th scope="col" class="num">
+            CVSS
+          </th>
           <th scope="col">Status</th>
           <th scope="col">
             <span class="visually-hidden">Actions</span>
@@ -309,18 +301,18 @@ function FindingTable(props: {
       </thead>
       <tbody>
         {props.findings.map((f) => {
-          const severity = effectiveSeverity(f);
+          const severity = findingSeverity(f);
           const ref = findingRef(f);
           return (
-            <tr key={f.id} data-testid={`row-${ref}`}>
+            <tr key={f.id} class={`edge-${severity.toLowerCase()}`} data-testid={`row-${ref}`}>
               <td class="ref">{ref}</td>
               <td>
                 <a href={findingHref(f.id)}>{f.title || <em>Untitled finding</em>}</a>
               </td>
               <td>
-                <span class={`badge sev-${severity.toLowerCase()}`}>{severity}</span>
+                <span class={`badge sev-${severity.toLowerCase()}`}>{severityLabel(severity)}</span>
               </td>
-              <td>{findingCvss(f).score.toFixed(1)}</td>
+              <td class="num">{isCvssRated(f) ? findingCvss(f).score.toFixed(1) : '—'}</td>
               <td>{f.status === 'draft' ? 'Draft' : 'Validated'}</td>
               <td class="actions">
                 <button
@@ -370,5 +362,44 @@ function NewAudit({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
         Create audit
       </button>
     </form>
+  );
+}
+
+/** The "▾" next to "+ New finding": a finding numbered in a category. Escape or a click outside closes it. */
+function CategoryMenu(props: { categories: Category[]; onPick: (code: string) => void }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const close = (e: Event) => {
+      const menu = ref.current;
+      if (menu?.open && !menu.contains(e.target as Node)) menu.open = false;
+    };
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, []);
+  return (
+    <details
+      class="split-menu"
+      ref={ref}
+      onKeyDown={(e) => {
+        const menu = ref.current;
+        if (e.key === 'Escape' && menu?.open) {
+          menu.open = false;
+          menu.querySelector('summary')?.focus();
+        }
+      }}
+    >
+      <summary class="primary" aria-label="New finding in a category">
+        ▾
+      </summary>
+      <ul role="list">
+        {props.categories.map((c) => (
+          <li key={c.code}>
+            <button type="button" onClick={() => props.onPick(c.code)}>
+              <span class="ref">VLN.{c.code}</span> {c.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

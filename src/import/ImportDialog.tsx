@@ -436,7 +436,7 @@ function Review(props: {
         </li>
       </ul>
       {plan.unorderedScenarios > 0 && (
-        <div class="warning" data-testid="import-order-warning">
+        <div class="todo" data-testid="import-order-warning">
           <p>
             <strong>Scenario steps are not ordered.</strong> The file does not say in which order an
             attacker chains the findings of a scenario: PwnPoint adds them in the order of the file.
