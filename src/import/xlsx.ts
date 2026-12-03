@@ -231,14 +231,18 @@ function cellValue(c: XmlElement, ctx: Context): CellValue | null {
   }
 }
 
-function readSheet(root: XmlElement, ctx: Context): (CellValue | null)[][] {
+/**
+ * The cells of a sheet. Excel often writes empty rows and cells (formatting applied to whole
+ * columns, down to row 1,048,576): they are skipped, and the row and column limits only apply
+ * to cells that hold a value.
+ */
+function readSheet(root: XmlElement, ctx: Context, sheet: string): (CellValue | null)[][] {
   const data = childNamed(root, 'sheetData');
   const rows: (CellValue | null)[][] = [];
   let nextRow = 0;
   for (const row of data ? childrenNamed(data, 'row') : []) {
     const r = row.attrs.r ? Number(row.attrs.r) - 1 : nextRow;
     if (!Number.isInteger(r) || r < 0) fail('A row has a bad number.');
-    if (r >= MAX_ROWS) fail(`A sheet has more than ${MAX_ROWS.toLocaleString('en')} rows.`);
     nextRow = r + 1;
     let nextCol = 0;
     for (const c of childrenNamed(row, 'c')) {
@@ -246,9 +250,15 @@ function readSheet(root: XmlElement, ctx: Context): (CellValue | null)[][] {
       if (!ref || ref.row !== r) fail('A cell has a bad reference.');
       const col = (ref as { col: number }).col;
       nextCol = col + 1;
-      if (col >= MAX_COLUMNS) fail(`A sheet has more than ${MAX_COLUMNS} columns.`);
       const value = cellValue(c, ctx);
       if (!value) continue;
+      if (r >= MAX_ROWS || col >= MAX_COLUMNS) {
+        fail(
+          `Sheet "${sheet}": cell ${columnLetters(col)}${r + 1} holds a value, but PwnPoint reads ` +
+            `only the first ${MAX_ROWS.toLocaleString('en')} rows and ${MAX_COLUMNS.toLocaleString('en')} ` +
+            'columns. Clear that cell in Excel, or move the data up.',
+        );
+      }
       if (++ctx.cells > MAX_CELLS) fail('The workbook has too many cells.');
       while (rows.length <= r) rows.push([]);
       const line = rows[r] as (CellValue | null)[];
@@ -300,7 +310,7 @@ export async function readXlsx(bytes: Uint8Array): Promise<Workbook> {
       sheets.push({
         name: s.attrs.name ?? `Sheet ${sheets.length + 1}`,
         hidden: (s.attrs.state ?? 'visible') !== 'visible',
-        rows: readSheet(root, ctx),
+        rows: readSheet(root, ctx, s.attrs.name ?? `Sheet ${sheets.length + 1}`),
       });
     }
     if (!sheets.length) fail('The workbook has no sheets with cells.');

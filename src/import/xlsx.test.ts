@@ -101,12 +101,12 @@ describe('readXlsx', () => {
     await expect(readXlsx(broken)).rejects.toThrow('damaged');
   });
 
-  it('refuses a cell far beyond the column limit', async () => {
+  const oneSheet = async (sheetData: string) => {
     const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-    const archive = await zipEntries([
+    return zipEntries([
       {
         name: 'xl/workbook.xml',
-        data: `<workbook xmlns="${ns}" xmlns:r="r"><sheets><sheet name="S" r:id="rId1"/></sheets></workbook>`,
+        data: `<workbook xmlns="${ns}" xmlns:r="r"><sheets><sheet name="Vulns" r:id="rId1"/></sheets></workbook>`,
       },
       {
         name: 'xl/_rels/workbook.xml.rels',
@@ -114,10 +114,40 @@ describe('readXlsx', () => {
       },
       {
         name: 'xl/worksheets/s.xml',
-        data: `<worksheet xmlns="${ns}"><sheetData><row r="1"><c r="ZZZ1"><v>1</v></c></row></sheetData></worksheet>`,
+        data: `<worksheet xmlns="${ns}"><sheetData>${sheetData}</sheetData></worksheet>`,
       },
     ]);
-    await expect(readXlsx(archive)).rejects.toThrow('columns');
+  };
+
+  it('skips the empty rows and cells Excel writes for formatting, however far they go', async () => {
+    const empty = Array.from(
+      { length: 1_000 },
+      (_, i) => `<row r="${1_047_577 + i}" spans="1:9" s="3" customFormat="1"/>`,
+    ).join('');
+    const wb = await readXlsx(
+      await oneSheet(
+        '<row r="1"><c r="A1"><v>1</v></c><c r="XFD1" s="4"/></row>' +
+          '<row r="2" s="3" customFormat="1"><c r="B2" s="3"/><c r="C2" t="str"><f>A1&amp;""</f><v></v></c></row>' +
+          empty,
+      ),
+    );
+    expect(wb.sheets[0]?.rows).toEqual([[{ kind: 'number', value: 1, text: '1' }]]);
+  });
+
+  it('reads a sheet with a million empty formatted rows', async () => {
+    const rows = Array.from({ length: 1_048_576 }, (_, i) => `<row r="${i + 1}" s="3"/>`);
+    rows[2] = '<row r="3"><c r="B3"><v>7</v></c></row>';
+    const wb = await readXlsx(await oneSheet(rows.join('')));
+    expect(wb.sheets[0]?.rows.length).toBe(3);
+  }, 30_000);
+
+  it('refuses a value beyond the row or column limit, naming the cell', async () => {
+    await expect(
+      readXlsx(await oneSheet('<row r="1"><c r="ZZZ1"><v>1</v></c></row>')),
+    ).rejects.toThrow('Sheet "Vulns": cell ZZZ1 holds a value');
+    await expect(
+      readXlsx(await oneSheet('<row r="200000"><c r="A200000"><v>1</v></c></row>')),
+    ).rejects.toThrow('cell A200000 holds a value, but PwnPoint reads only the first 100,000 rows');
   });
 });
 
