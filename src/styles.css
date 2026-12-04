@@ -1519,3 +1519,29 @@ ul.todo {
 .cvss [data-testid='cvss-not-rated'] {
   margin-bottom: 0.75rem;
 }
+
+/* Sortable column headers */
+.sort-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sort-header:hover {
+  text-decoration: underline;
+}
+
+.sort-mark {
+  font-size: 0.75em;
+  color: var(--text-muted);
+}
+
+th[aria-sort] .sort-mark {
+  color: var(--accent);
+}

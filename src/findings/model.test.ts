@@ -13,6 +13,8 @@ import {
   nextNumberFor,
   type Project,
   severityLabel,
+  sortFindings,
+  type SortKey,
   sortForReport,
   withNumberTaken,
 } from './model';
@@ -178,5 +180,31 @@ describe('filterFindings and sortForReport', () => {
       'VLN.PHY.01',
       'VLN.PHY.02',
     ]);
+  });
+});
+
+describe('sortFindings', () => {
+  const make = (n: number, patch: Partial<Finding>): Finding => ({
+    ...newFinding(`f${n}`, 'p', n, 0),
+    ...patch,
+  });
+  const critical = { AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'H', I: 'H', A: 'H' } as const;
+  const medium = { AV: 'N', AC: 'L', PR: 'L', UI: 'N', S: 'U', C: 'L', I: 'L', A: 'N' } as const;
+  const list = [
+    make(2, { cvss: medium, cvssRated: true, status: 'validated' }),
+    make(10, {}),
+    make(1, { cvss: critical, cvssRated: true }),
+  ];
+  const order = (key: SortKey, reversed = false) =>
+    sortFindings(list, { key, reversed }).map((f) => f.number);
+
+  it('sorts each column in its natural order first, then reversed', () => {
+    expect(order('ref')).toEqual([1, 2, 10]);
+    expect(order('ref', true)).toEqual([10, 2, 1]);
+    expect(order('severity')).toEqual([1, 2, 10]);
+    expect(order('cvss')).toEqual([1, 2, 10]);
+    expect(order('cvss', true)).toEqual([10, 2, 1]);
+    expect(order('status')).toEqual([1, 10, 2]);
+    expect(order('status', true)).toEqual([2, 1, 10]);
   });
 });
