@@ -215,6 +215,13 @@ export function suggestColumns(sheet: Sheet, role: SheetRole, headerRow: number)
     const field = hints.find(([re]) => re.test(h))?.[1];
     if (field) candidates.set(field, [...(candidates.get(field) ?? []), c]);
   });
+  // A vulnerability's description is optional in PwnPoint and its title is not: a findings sheet
+  // without a title column (a "Description" holding the whole finding) fills the title with it.
+  const description = candidates.get('description');
+  if (role === 'findings' && !candidates.has('title') && description) {
+    candidates.delete('description');
+    candidates.set('title', description);
+  }
   for (const [field, cols] of candidates) {
     let pick = cols[0] as number;
     if (cols.length > 1) {

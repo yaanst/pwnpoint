@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findingRef } from '../findings/model';
 import { buildPlan, categoryCodes, isoDate } from './build';
-import { suggestMapping } from './mapping';
+import { suggestColumns, suggestMapping } from './mapping';
 import { buildXlsx, templateSheets } from './testing';
 import { readXlsx } from './xlsx';
 
@@ -32,7 +32,7 @@ describe('suggestMapping', () => {
       );
     expect(cols('Vulnerabilities')).toEqual({
       category: 1,
-      description: 3,
+      title: 3,
       ref: 4,
       severity: 5,
       AV: 10,
@@ -58,15 +58,33 @@ describe('suggestMapping', () => {
   });
 });
 
+describe('suggestColumns for vulnerabilities', () => {
+  const sheet = (headers: string[]) => ({
+    name: 'V',
+    hidden: false,
+    rows: [headers.map((t) => ({ kind: 'text' as const, text: t }))],
+  });
+  it('uses a lone Description column as the title, and keeps both when there is a title', () => {
+    expect(suggestColumns(sheet(['Reference', 'Description']), 'findings', 0)).toEqual([
+      'ref',
+      'title',
+    ]);
+    expect(suggestColumns(sheet(['Title', 'Description']), 'findings', 0)).toEqual([
+      'title',
+      'description',
+    ]);
+  });
+});
+
 describe('buildPlan', () => {
   it('builds findings with the file references, categories and CVSS metrics', async () => {
     const wb = await workbook();
     const plan = buildPlan(wb, suggestMapping(wb));
     expect(plan.findings.map((f) => [f.ref, f.number, f.category, f.title])).toEqual([
-      ['VLN.01', 1, 'GOV', ''],
-      ['VLN.02', 2, 'NS', ''],
-      ['VLN.05a', 5, 'IAM', ''],
-      ['VLN.05b', 5, 'IAM', ''],
+      ['VLN.01', 1, 'GOV', 'No documented patch process.'],
+      ['VLN.02', 2, 'NS', 'Database reachable from the user VLAN.'],
+      ['VLN.05a', 5, 'IAM', 'Anonymous LDAP bind.'],
+      ['VLN.05b', 5, 'IAM', 'Admin console without MFA.'],
     ]);
     expect(plan.findings[1]?.cvss).toEqual({
       AV: 'N',
@@ -78,7 +96,8 @@ describe('buildPlan', () => {
       I: 'L',
       A: 'N',
     });
-    expect(plan.findings[1]?.description).toBe('Database reachable from the user VLAN.');
+    // Without a title column, the Description column is the title; the description stays empty.
+    expect(plan.findings[1]?.description).toBe('');
     expect(plan.findingCategories).toEqual([
       { code: 'GOV', name: 'Governance' },
       { code: 'NS', name: 'Network Security' },
