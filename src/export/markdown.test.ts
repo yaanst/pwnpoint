@@ -120,7 +120,7 @@ describe('findingMarkdown severity', () => {
 });
 
 describe('projectMarkdown', () => {
-  it('starts with the project title and count, then each finding', () => {
+  it('starts with the project title and count, then each vulnerability', () => {
     const md = projectMarkdown(
       'Acme',
       [
@@ -129,7 +129,7 @@ describe('projectMarkdown', () => {
       ],
       'en',
     );
-    expect(md.startsWith('# Acme\n\n2 findings\n\n## VLN.04 Stored XSS')).toBe(true);
+    expect(md.startsWith('# Acme\n\n2 vulnerabilities\n\n## VLN.04 Stored XSS')).toBe(true);
     expect(md).toContain('\n## VLN.05 Weak TLS');
   });
 });

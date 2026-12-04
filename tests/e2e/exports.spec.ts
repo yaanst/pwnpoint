@@ -1,7 +1,7 @@
 import type { Download, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { unzipStored } from '../../src/export/zip';
-import { expect, openWithNewVault, test, createAudit } from './fixtures';
+import { expect, openWithNewVault, test, createAudit, showField } from './fixtures';
 
 async function createProject(page: Page) {
   await openWithNewVault(page);
@@ -9,8 +9,9 @@ async function createProject(page: Page) {
 }
 
 async function addFinding(page: Page, title: string, impact: 'High' | 'Low') {
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await page.getByLabel('Title', { exact: true }).fill(title);
+  await showField(page, 'Impact');
   await page.getByLabel('Impact', { exact: true }).fill('Fix **it** now.');
   await page
     .getByRole('radiogroup', { name: /Confidentiality/ })
@@ -74,7 +75,7 @@ async function download(page: Page, button: string): Promise<{ d: Download; byte
 const slideXml = (files: Map<string, Uint8Array>, n: number) =>
   new TextDecoder().decode(files.get(`ppt/slides/slide${n}.xml`));
 
-test('exports one finding as .pptx, PNG and Markdown', async ({ page }) => {
+test('exports one vulnerability as .pptx, PNG and Markdown', async ({ page }) => {
   await createProject(page);
   await addFinding(page, 'Kerberoastable service account', 'High');
   await pasteImage(page);
@@ -110,25 +111,27 @@ test('exports one finding as .pptx, PNG and Markdown', async ({ page }) => {
   expect(clip[1]).toContain('- Figure 1: Hash cracked');
 });
 
-test('exports a project deck with a cover and findings ordered by severity', async ({ page }) => {
+test('exports a project deck with a cover and vulnerabilities ordered by severity', async ({
+  page,
+}) => {
   await createProject(page);
   await addFinding(page, 'Weak TLS', 'Low');
   await page.getByLabel('Status', { exact: true }).selectOption('validated');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
   await addFinding(page, 'SQL injection', 'High');
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
 
   await page.getByText('Export audit').click();
-  await expect(page.getByText('1 of 2 findings will be exported')).toBeVisible();
-  await page.getByLabel('Validated findings only').uncheck();
-  await expect(page.getByText('2 of 2 findings will be exported')).toBeVisible();
+  await expect(page.getByText('1 of 2 vulnerabilities will be exported')).toBeVisible();
+  await page.getByLabel('Validated vulnerabilities only').uncheck();
+  await expect(page.getByText('2 of 2 vulnerabilities will be exported')).toBeVisible();
 
   const deck = await download(page, 'Download deck (.pptx)');
   expect(deck.d.suggestedFilename()).toBe('ACME-2026.pptx');
   const files = unzipStored(deck.bytes);
   expect(slideXml(files, 1)).toContain('<a:t>ACME 2026</a:t>');
-  expect(slideXml(files, 1)).toContain('2 findings');
+  expect(slideXml(files, 1)).toContain('2 vulnerabilities');
   expect(slideXml(files, 2)).toContain('– SQL injection</a:t>'); // High first
   expect(slideXml(files, 3)).toContain('– Weak TLS</a:t>');
   expect(files.has('ppt/slides/slide4.xml')).toBe(false);

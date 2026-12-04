@@ -387,7 +387,7 @@ export function vulnerabilitySlides(
     Critical: sevLabel.critical,
   }[view];
   const warnings: string[] = [];
-  if (view === 'NotRated') warnings.push('This finding has no CVSS score yet.');
+  if (view === 'NotRated') warnings.push('This vulnerability has no CVSS score yet.');
   const title = `${findingRef(f)} – ${f.title.trim() || LABELS[ctx.theme.language].untitled}`;
 
   // CVSS block: the 8 metric letters, the score and the severity.

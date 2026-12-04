@@ -1,9 +1,9 @@
 # PwnPoint
 
-Turn a pentest finding (CVSS 3.1 score + screenshot evidence) into a client-ready slide, and
-chain findings into full compromise scenarios shown as a flow on one slide.
+Turn a pentest vulnerability (CVSS 3.1 score + screenshot evidence) into a client-ready slide, and
+chain vulnerabilities into full compromise scenarios shown as a flow on one slide.
 
-> **Status:** v0.7. Audits and findings (editor, list, filters, optional categories such as
+> **Status:** v0.7. Audits and vulnerabilities (editor, list, filters, optional categories such as
 > `VLN.NET.01`), CVSS 3.1 base and environmental scoring, evidence screenshots with redaction, a
 > live slide preview with a custom theme, export to PowerPoint, PNG and Markdown, attack
 > scenarios (straight or branching) rated on exploitability and impact, recommendations with an
@@ -14,58 +14,69 @@ chain findings into full compromise scenarios shown as a flow on one slide.
 
 Everything belongs to an **audit** (one per engagement). The current audit shows next to
 **PwnPoint** at the top of every page; its menu switches audits, saves the audit file, renames
-it, creates a new audit or opens an audit file. Switching audit while editing a finding,
+it, creates a new audit or opens an audit file. Switching audit while editing a vulnerability,
 scenario or recommendation goes to that page's list in the other audit.
 
 ### Import from Excel
 
-An audit can start from an Excel workbook (`.xlsx`) that already maps findings, attack
+An audit can start from an Excel workbook (`.xlsx`) that already maps vulnerabilities, attack
 scenarios and recommendations: **Start from an Excel file…** on a new installation, or **Import
 from Excel…** in the audit menu (into a new audit, or into the current one while it is empty).
 
-1. **Sheets:** PwnPoint guesses what each sheet holds (findings, scenarios, recommendations, a
+1. **Sheets:** PwnPoint guesses what each sheet holds (vulnerabilities, scenarios, recommendations, a
    mapping sheet that links them, the audit details for the Report page) and you correct it. By
    default the file's references (`VLN.05a`, `REC01`, `SCN.01`) and categories are kept;
    unticked, PwnPoint numbers everything itself and imports no categories.
 2. **Columns:** each column's field is suggested from its header (English or French) and can be
-   changed: CVSS metric columns or a vector, ratings as numbers or words, and so on.
+   changed: CVSS metric columns or a vector, ratings as numbers or words, and so on. A
+   vulnerabilities sheet without a title column uses its Description column as the title.
 3. **Review:** what will be created, and what to check (a severity different from the CVSS
    vector, Excel errors such as `#N/A`, unknown references).
 
-Findings are imported as **Draft**. The file does not say in which order an attacker chains the
-findings of a scenario, so imported scenarios are marked **order to check** until you put their
+Vulnerabilities are imported as **Draft**. The file does not say in which order an attacker chains the
+vulnerabilities of a scenario, so imported scenarios are marked **order to check** until you put their
 steps in attack order and confirm. The workbook is read in the browser; formulas are never run
 (PwnPoint uses the values Excel saved), and only `.xlsx` files are read (no CSV yet).
 
-## Finding numbers and categories
+## Vulnerabilities
 
-Findings are numbered `VLN.01`, `VLN.02`… per audit. A finding can also have a **category**,
+- **List:** click the **Ref**, **Severity**, **CVSS** or **Status** column header to sort; click
+  again to reverse. The first click puts what matters first: references in order, most severe
+  and highest CVSS first, drafts first.
+- **Editor:** the title, category, status and CVSS are always shown. Affected assets,
+  description, impact, steps to reproduce, references and the evidence caption are optional: each
+  sits behind a small switch, off by default. A field with content opens switched on; switching
+  it off asks first, then empties it, so a field that is off is never on the slide.
+
+## Vulnerability numbers and categories
+
+Vulnerabilities are numbered `VLN.01`, `VLN.02`… per audit. A vulnerability can also have a **category**,
 which adds its code to the reference: `VLN.NET.01`, `VLN.PHY.01`. Each category is numbered on
-its own, and findings without a category keep `VLN.NN`. Categories can be mixed in one audit.
+its own, and vulnerabilities without a category keep `VLN.NN`. Categories can be mixed in one audit.
 
 - Built-in codes: `PHY` physical, `NET` network (LAN, WAN, Wi-Fi), `WEB` web applications and
   websites, `APP` applications, `AD` Active Directory, `SYS` systems and services, `WIN` Windows,
-  `LIN` Linux. **Categories…** (Findings page) adds an audit's own codes (2 to 6 capital letters
+  `LIN` Linux. **Categories…** (Vulnerabilities page) adds an audit's own codes (2 to 6 capital letters
   or digits) and removes unused ones.
-- Pick the category from the **▾** next to **+ New finding**, or change it in the editor.
+- Pick the category from the **▾** next to **+ New vulnerability**, or change it in the editor.
   Changing it gives the
-  finding the next number in the new category; switching back before leaving the editor gives
+  vulnerability the next number in the new category; switching back before leaving the editor gives
   its old number back.
 - Numbers are never reused, even after a delete or a change of category, so references in
   reports already sent stay valid.
 
 ## Recommendations
 
-**Recommendations** (Recommendations page) are remediation actions, separate from findings:
+**Recommendations** (Recommendations page) are remediation actions, separate from vulnerabilities:
 
 - **References:** `REC.01`, or `REC.ACC.01` with a category. Recommendations have their own
   categories, each numbered on its own: `ACC` access control, `ARC` architecture, `HAR`
   hardening, `MON` monitoring and detection, `ORG` organizational, `PAT` patch management, `PHY`
   physical. **Categories…** adds an audit's own codes. Numbers are never reused.
-- **Links to findings:** one recommendation can address several findings, and a finding can
+- **Links to vulnerabilities:** one recommendation can address several vulnerabilities, and a vulnerability can
   have several recommendations. Link them from the recommendation's checklist or from the
-  finding editor (**Linked recommendations**, **+ New recommendation for this finding**). A
-  recommendation opened from a finding has **Done, back to VLN.NN** to return to it. Deleting a finding removes it from its recommendations.
+  vulnerability editor (**Linked recommendations**, **+ New recommendation for this vulnerability**). A
+  recommendation opened from a vulnerability has **Done, back to VLN.NN** to return to it. Deleting a vulnerability removes it from its recommendations.
 - **Action plan:** rate complexity, workload, cost and priority from 1 to 3. Effort is
   complexity + workload + cost:
 
@@ -74,7 +85,7 @@ its own, and findings without a category keep `VLN.NN`. Categories can be mixed 
   | Below 6   | Quick win     | Side action    |
   | 6 or more | Heavy project | Can be delayed |
 
-Findings have no free-text recommendation: their slide shows a table of the linked
+Vulnerabilities have no free-text recommendation: their slide shows a table of the linked
 recommendations (reference, category, title, description), highest priority first. Rows that do
 not fit continue on the next slide. Text typed in the old **Recommendation** box (before 0.5) is
 no longer shown or saved.
@@ -115,7 +126,7 @@ slide and its layout warnings:
    - the exploitability × impact matrix, with each scenario in its cell;
    - the scenario list, worst first;
    - one slide per scenario: description, rating with rationales, and its attack path.
-6. **Vulnerabilities:** one slide per **validated** finding, in report order. It shows the CVSS
+6. **Vulnerabilities:** one slide per **validated** vulnerability, in report order. It shows the CVSS
    vector letters, the score and severity, the description, up to 4 screenshots and the linked
    recommendations (continued on the next slide when long).
 7. **Recommendations:** the action plan table by priority and the four quadrants.
@@ -131,10 +142,10 @@ branded theme as a local file.
 
 ## CVSS 3.1
 
-Each finding is scored with the CVSS 3.1 base metrics, or a vector string pasted at the top of
-the CVSS box. A new finding is **Not rated** until you apply a vector or choose a metric, and
+Each vulnerability is scored with the CVSS 3.1 base metrics, or a vector string pasted at the top of
+the CVSS box. A new vulnerability is **Not rated** until you apply a vector or choose a metric, and
 cannot be validated before that (a justified severity override also counts). A score of 0.0 is
-**Info**. **Clear score** puts a finding back to Not rated. Findings saved by earlier versions
+**Info**. **Clear score** puts a vulnerability back to Not rated. Vulnerabilities saved by earlier versions
 count as rated when they score above 0.0.
 
 The optional **environmental metrics** describe the client's own context: how much
@@ -147,13 +158,13 @@ Temporal metrics are not supported.
 
 ## Evidence screenshots
 
-Paste a screenshot (Ctrl/Cmd+V) anywhere on a finding, drop image files, or pick them. Every
+Paste a screenshot (Ctrl/Cmd+V) anywhere on a vulnerability, drop image files, or pick them. Every
 image is re-encoded through a canvas, which removes EXIF/GPS data, comments and every other
 piece of metadata, and only the image data chunks are kept in the stored PNG. Images wider than
 2560 px are downscaled. SVG files are refused. Images are stored encrypted like everything else.
 
 Each screenshot has its own caption, and **Caption for all the evidence** adds one caption for
-the set. Both are shown under the images on the finding slide and the report deck's
+the set. Both are shown under the images on the vulnerability slide and the report deck's
 vulnerability slides, and in Markdown.
 
 To hide secrets or point at what matters, open **Redact / crop** on a screenshot: draw black
@@ -166,7 +177,7 @@ easily with smaller squares.
 
 ## Slides
 
-Each finding shows a live 16:9 slide preview next to the editor (on wide screens). A finding
+Each vulnerability shows a live 16:9 slide preview next to the editor (on wide screens). A vulnerability
 always looks the same, in its preview, its own export, the audit deck and the full report: the
 report layout, with the CVSS table, affected assets, description, impact and numbered steps to
 reproduce on the left, up to
@@ -179,11 +190,11 @@ size and an optional logo. Themes can be exported and imported as JSON files.
 
 ### Export
 
-- **One finding** (under its slide preview): download a `.pptx`, download or copy the slide as
+- **One vulnerability** (under its slide preview): download a `.pptx`, download or copy the slide as
   a PNG (1920 × 1080), or copy it as Markdown.
-- **A whole audit** (**Export audit** under the findings list): a `.pptx` deck with a cover
-  slide and the findings' slides, ordered by severity, or the findings as one Markdown file.
-  By default only validated findings are exported.
+- **A whole audit** (**Export audit** under the vulnerabilities list): a `.pptx` deck with a cover
+  slide and the vulnerabilities' slides, ordered by severity, or the vulnerabilities as one Markdown file.
+  By default only validated vulnerabilities are exported.
 
 PowerPoint files are written by PwnPoint itself (no third-party library): every title, text
 box, badge and line is a native, editable shape, and images carry their caption as alternative
@@ -192,17 +203,17 @@ warn when text does not fit on a slide.
 
 ## Attack scenarios
 
-**Scenarios** chain findings into the path an attacker follows, shown as a flow on one slide.
+**Scenarios** chain vulnerabilities into the path an attacker follows, shown as a flow on one slide.
 A scenario (`SCN.01`, numbered per audit) has a title, a starting position, a goal, a
-context, a rating and ordered steps. A step is a finding (pick it by typing
+context, a rating and ordered steps. A step is a vulnerability (pick it by typing
 its reference or title) or a free technique with an optional MITRE ATT&CK id. Each step says
 what the attacker gains, can carry a note, and can be marked as a **chain breaker**: fixing it
 stops the attack. Chain breakers are listed under **Break the chain**, with the step's note or,
-if empty, the finding's linked recommendations.
+if empty, the vulnerability's linked recommendations.
 
-Reorder steps by dragging their handle, with the ↑/↓ buttons, or with Alt+↑/↓. A finding's
-editor shows the scenarios that use it; if a finding is deleted, its steps stay as a visible
-"missing finding" placeholder.
+Reorder steps by dragging their handle, with the ↑/↓ buttons, or with Alt+↑/↓. A vulnerability's
+editor shows the scenarios that use it; if a vulnerability is deleted, its steps stay as a visible
+"missing vulnerability" placeholder.
 
 The flow is laid out as a snake (left to right, then right to left). When it does not fit, the
 step text is reduced down to the theme's minimum font size, then the flow is split at a step
@@ -228,14 +239,14 @@ matrix:
 | Unlikely                    | Minor      | Minor    | Moderate | Moderate    | Major            |
 | Rare                        | Minor      | Minor    | Moderate | Moderate    | Major            |
 
-PwnPoint **suggests** a rating from the scenario's findings, which you apply or ignore:
+PwnPoint **suggests** a rating from the scenario's vulnerabilities, which you apply or ignore:
 
-- Each finding's exploitability comes from its CVSS exploitability sub-score, and its impact
+- Each vulnerability's exploitability comes from its CVSS exploitability sub-score, and its impact
   from its CVSS impact sub-score, each cut into 5 bands. Modified (environmental) metrics are
   used when they are set.
 - Along a path, the hardest step limits exploitability (minimum). With alternative paths, the
   easiest path counts.
-- Impact is the highest impact among the findings.
+- Impact is the highest impact among the vulnerabilities.
 
 Scenarios rated before 0.4 on 4 levels are converted once: Critical → 5, High → 4, Medium → 3,
 Low → 2. Their likelihood becomes the exploitability.
@@ -253,7 +264,7 @@ bypassed by another route.
 
 Browser storage is not a backup. Save your work to `.pwnp` files:
 
-- **Save audit file…** (audit menu at the top) saves the current audit: findings, screenshots,
+- **Save audit file…** (audit menu at the top) saves the current audit: vulnerabilities, screenshots,
   scenarios and recommendations. **Back up everything…** (Settings) saves every audit and the
   slide theme.
 - Files are **encrypted by default** with a passphrase you choose (AES-GCM 256, key derived

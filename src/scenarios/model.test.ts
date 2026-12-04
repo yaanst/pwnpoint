@@ -4,7 +4,7 @@ import { newRecommendation } from '../recommendations/model';
 import { type ScenarioStep, stepView } from './model';
 
 describe('stepView', () => {
-  it('gives a finding step its linked recommendations, highest priority first', () => {
+  it('gives a vulnerability step its linked recommendations, highest priority first', () => {
     const f = { ...newFinding('f1', 'p1', 1, 0), title: 'Weak passwords' };
     const rec = (id: string, number: number, priority: 1 | 2 | 3, findingIds: string[]) => ({
       ...newRecommendation(id, 'p1', number, 0, 'ACC'),

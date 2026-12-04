@@ -18,12 +18,12 @@ vi.mock('../flags', () => ({ isEnabled: (f: 'cvssAdvanced') => flags[f] }));
 
 const critical = (id: string, number: number): Finding => ({
   ...newFinding(id, 'p', number, 0),
-  title: `Finding ${number}`,
+  title: `Vulnerability ${number}`,
   cvss: { AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'H', I: 'H', A: 'H' }, // 9.8
 });
 const lowered = (f: Finding): Finding => ({ ...f, cvssEnv: { CR: 'L', IR: 'L', AR: 'L' } }); // 8.0
 
-/** Every text run on the finding's first slide. */
+/** Every text run on the vulnerability's first slide. */
 const slideTexts = (f: Finding) =>
   (
     buildFindingSlides(

@@ -5,14 +5,14 @@ const refs = (page: Page) => page.locator('tbody tr td.ref');
 
 async function newFinding(page: Page, category: string, title: string) {
   if (category) {
-    await page.getByLabel('New finding in a category').click();
+    await page.getByLabel('New vulnerability in a category').click();
     await page.getByRole('button', { name: new RegExp(`^VLN\\.${category} `) }).click();
   } else {
-    await page.getByRole('button', { name: '+ New finding' }).click();
+    await page.getByRole('button', { name: '+ New vulnerability' }).click();
   }
   await page.getByLabel('Title', { exact: true }).fill(title);
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -20,15 +20,15 @@ test.beforeEach(async ({ page }) => {
   await createAudit(page, 'ACME');
 });
 
-test('the category menu of "+ New finding" closes with Escape', async ({ page }) => {
-  const toggle = page.getByLabel('New finding in a category');
+test('the category menu of "+ New vulnerability" closes with Escape', async ({ page }) => {
+  const toggle = page.getByLabel('New vulnerability in a category');
   const net = page.getByRole('button', { name: /^VLN\.NET / });
   await toggle.click();
   await expect(net).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(net).toBeHidden();
   await toggle.click();
-  await page.getByRole('heading', { name: 'Findings', level: 2 }).click(); // outside
+  await page.getByRole('heading', { name: 'Vulnerabilities', level: 2 }).click(); // outside
   await expect(net).toBeHidden();
 });
 
@@ -40,7 +40,7 @@ test('numbers each category on its own and filters by category', async ({ page }
   // All score 0.0: same severity, so sorted by category (none first), then number.
   await expect(refs(page)).toHaveText(['VLN.01', 'VLN.NET.01', 'VLN.NET.02', 'VLN.PHY.01']);
 
-  const filters = page.getByRole('search', { name: 'Filter findings' });
+  const filters = page.getByRole('search', { name: 'Filter vulnerabilities' });
   await filters.getByLabel('Category').selectOption('NET');
   await expect(refs(page)).toHaveText(['VLN.NET.01', 'VLN.NET.02']);
   await filters.getByLabel('Category').selectOption('-');
@@ -50,7 +50,7 @@ test('numbers each category on its own and filters by category', async ({ page }
   await expect(refs(page)).toHaveText(['VLN.PHY.01']);
 });
 
-test('renumbers a finding moved to another category, and shows it on the slide', async ({
+test('renumbers a vulnerability moved to another category, and shows it on the slide', async ({
   page,
 }) => {
   await newFinding(page, '', 'Default credentials');
@@ -69,7 +69,7 @@ test('renumbers a finding moved to another category, and shows it on the slide',
   await expect(page.getByTestId('category-status')).toHaveText('Back to VLN.01.');
   await page.getByLabel('Category', { exact: true }).selectOption('WEB');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
   await expect(refs(page)).toHaveText(['VLN.WEB.01']);
   await newFinding(page, '', 'Next one');
   await expect(refs(page)).toHaveText(['VLN.02', 'VLN.WEB.01']);
@@ -77,7 +77,7 @@ test('renumbers a finding moved to another category, and shows it on the slide',
 
 test("adds the project's own categories and removes unused ones", async ({ page }) => {
   await page.getByRole('button', { name: 'Categories…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Finding categories' });
+  const dialog = page.getByRole('dialog', { name: 'Vulnerability categories' });
   await expect(dialog.getByRole('row')).toHaveCount(9); // header + 8 built-in
   await dialog.getByLabel('Code').fill('cloud');
   await dialog.getByLabel('Name').fill('Cloud services');
@@ -95,6 +95,6 @@ test("adds the project's own categories and removes unused ones", async ({ page 
   await page.getByRole('button', { name: 'Categories…' }).click();
   await dialog.getByRole('button', { name: 'Remove category CLOUD' }).click();
   await expect(dialog.getByRole('alert')).toHaveText(
-    'Findings use CLOUD: move them to another category first.',
+    'Vulnerabilities use CLOUD: move them to another category first.',
   );
 });

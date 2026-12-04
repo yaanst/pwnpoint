@@ -43,10 +43,12 @@ test('the calculator switches to the environmental score once a metric is set', 
   await expect(page.getByRole('alert')).toContainText('E is a temporal metric');
 });
 
-test('a finding uses its environmental score in the list and on the slide', async ({ page }) => {
+test('a vulnerability uses its environmental score in the list and on the slide', async ({
+  page,
+}) => {
   await openWithNewVault(page);
   await createAudit(page, 'ACME 2026');
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await page.getByLabel('Title', { exact: true }).fill('SQL injection');
   await page.getByLabel('Set from a vector string').fill(ENV_VECTOR);
   await page.getByRole('button', { name: 'Apply' }).click();
@@ -56,7 +58,7 @@ test('a finding uses its environmental score in the list and on the slide', asyn
   await expect(slide).toContainText('8.0');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
   const row = page.getByTestId('row-VLN.01');
   await expect(row).toContainText('8.0');
   await expect(row).toContainText('High');

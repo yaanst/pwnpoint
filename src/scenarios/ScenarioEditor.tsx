@@ -124,7 +124,7 @@ function ScenarioEditor({
           <legend>Attack path</legend>
           {s.steps.length === 0 && (
             <p class="muted">
-              Add the findings and techniques in the order the attacker uses them.
+              Add the vulnerabilities and techniques in the order the attacker uses them.
             </p>
           )}
           {s.stepsUnordered && (

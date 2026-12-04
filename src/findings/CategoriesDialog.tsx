@@ -26,17 +26,17 @@ const TEXT: Record<
   }
 > = {
   finding: {
-    title: 'Finding categories',
+    title: 'Vulnerability categories',
     intro:
-      'A category adds its code to the reference: VLN.NET.01 instead of VLN.01. Each category is numbered on its own. Findings without a category keep VLN.01, VLN.02…',
-    items: 'Findings',
+      'A category adds its code to the reference: VLN.NET.01 instead of VLN.01. Each category is numbered on its own. Vulnerabilities without a category keep VLN.01, VLN.02…',
+    items: 'Vulnerabilities',
     field: 'categories',
     example: ['CLOUD', 'Cloud services'],
   },
   recommendation: {
     title: 'Recommendation categories',
     intro:
-      'A category adds its code to the reference: REC.ACC.01 instead of REC.01. Each category is numbered on its own. These categories are separate from the finding categories.',
+      'A category adds its code to the reference: REC.ACC.01 instead of REC.01. Each category is numbered on its own. These categories are separate from the vulnerability categories.',
     items: 'Recommendations',
     field: 'recommendationCategories',
     example: ['IAM', 'Identity management'],

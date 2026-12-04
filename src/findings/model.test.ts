@@ -13,6 +13,8 @@ import {
   nextNumberFor,
   type Project,
   severityLabel,
+  sortFindings,
+  type SortKey,
   sortForReport,
   withNumberTaken,
 } from './model';
@@ -88,7 +90,7 @@ describe('severity', () => {
 });
 
 describe('Not rated and Info', () => {
-  it('a new finding is not rated until its CVSS is set; 0.0 set on purpose is Info', () => {
+  it('a new vulnerability is not rated until its CVSS is set; 0.0 set on purpose is Info', () => {
     const fresh = finding(1);
     expect(isCvssRated(fresh)).toBe(false);
     expect(findingSeverity(fresh)).toBe('NotRated');
@@ -100,7 +102,7 @@ describe('Not rated and Info', () => {
     expect(severityLabel('High')).toBe('High');
   });
 
-  it('reads findings saved before the flag: rated when they score above 0', () => {
+  it('reads vulnerabilities saved before the flag: rated when they score above 0', () => {
     expect(isCvssRated(finding(1, { cvss: { ...medium } }))).toBe(true);
     expect(isCvssRated(finding(1))).toBe(false);
     // Cleared on purpose: not rated, whatever the metrics.
@@ -115,7 +117,7 @@ describe('Not rated and Info', () => {
 
   it('cannot be validated while not rated', () => {
     expect(findingProblems(finding(1, { title: 'x' }))).toEqual([
-      'Score the finding with CVSS (all impacts None gives 0.0, Info).',
+      'Score the vulnerability with CVSS (all impacts None gives 0.0, Info).',
     ]);
     expect(findingProblems(finding(1, { title: 'x', cvssRated: true }))).toEqual([]);
   });
@@ -178,5 +180,31 @@ describe('filterFindings and sortForReport', () => {
       'VLN.PHY.01',
       'VLN.PHY.02',
     ]);
+  });
+});
+
+describe('sortFindings', () => {
+  const make = (n: number, patch: Partial<Finding>): Finding => ({
+    ...newFinding(`f${n}`, 'p', n, 0),
+    ...patch,
+  });
+  const critical = { AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'H', I: 'H', A: 'H' } as const;
+  const medium = { AV: 'N', AC: 'L', PR: 'L', UI: 'N', S: 'U', C: 'L', I: 'L', A: 'N' } as const;
+  const list = [
+    make(2, { cvss: medium, cvssRated: true, status: 'validated' }),
+    make(10, {}),
+    make(1, { cvss: critical, cvssRated: true }),
+  ];
+  const order = (key: SortKey, reversed = false) =>
+    sortFindings(list, { key, reversed }).map((f) => f.number);
+
+  it('sorts each column in its natural order first, then reversed', () => {
+    expect(order('ref')).toEqual([1, 2, 10]);
+    expect(order('ref', true)).toEqual([10, 2, 1]);
+    expect(order('severity')).toEqual([1, 2, 10]);
+    expect(order('cvss')).toEqual([1, 2, 10]);
+    expect(order('cvss', true)).toEqual([10, 2, 1]);
+    expect(order('status')).toEqual([1, 10, 2]);
+    expect(order('status', true)).toEqual([2, 1, 10]);
   });
 });

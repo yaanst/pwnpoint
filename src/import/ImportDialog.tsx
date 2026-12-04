@@ -41,7 +41,7 @@ interface Props {
   onClose: (result?: ImportResult) => void;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 /** Import findings, scenarios, recommendations and report details from an Excel workbook. */
 export function ImportDialog({ vault, file, current, onClose }: Props) {
@@ -416,7 +416,7 @@ function Review(props: {
     <>
       <ul class="import-counts" data-testid="import-counts">
         <li>
-          <strong>{plan.findings.length}</strong> findings
+          <strong>{plan.findings.length}</strong> vulnerabilities
         </li>
         <li>
           <strong>{plan.scenarios.length}</strong> scenarios
@@ -439,8 +439,8 @@ function Review(props: {
         <div class="todo" data-testid="import-order-warning">
           <p>
             <strong>Scenario steps are not ordered.</strong> The file does not say in which order an
-            attacker chains the findings of a scenario: PwnPoint adds them in the order of the file.
-            Put each scenario's steps in attack order after the import (
+            attacker chains the vulnerabilities of a scenario: PwnPoint adds them in the order of
+            the file. Put each scenario's steps in attack order after the import (
             {plural(plan.unorderedScenarios, 'scenario')} flagged “order to check”).
           </p>
         </div>
@@ -456,7 +456,7 @@ function Review(props: {
         </>
       )}
       <p class="muted">
-        Findings are imported as <strong>Draft</strong>. Into: <strong>{props.into}</strong>.
+        Vulnerabilities are imported as <strong>Draft</strong>. Into: <strong>{props.into}</strong>.
       </p>
       <Errors id="import-errors" errors={props.errors} />
       <div class="dialog-actions">
@@ -481,11 +481,11 @@ function Review(props: {
 export async function afterImport(vault: Vault, result: ImportResult): Promise<void> {
   await refreshAudits(vault, result.project.id);
   setAuditMessage(
-    `Imported ${plural(result.findings, 'finding')}, ${plural(result.scenarios, 'scenario')} and ` +
+    `Imported ${plural(result.findings, 'vulnerability', 'vulnerabilities')}, ${plural(result.scenarios, 'scenario')} and ` +
       `${plural(result.recommendations, 'recommendation')} into ${result.project.name}. ` +
-      'Findings are drafts; check the scenarios marked “order to check”.',
+      'Vulnerabilities are drafts; check the scenarios marked “order to check”.',
   );
-  location.hash = '#/findings';
+  location.hash = '#/vulnerabilities';
   // Already on the findings page of that audit: it reloads its list.
   emit('audit-imported');
 }

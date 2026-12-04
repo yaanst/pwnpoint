@@ -8,7 +8,7 @@ const FILE_PASSPHRASE = 'another long file passphrase';
 async function projectWithFinding(page: Page) {
   await openWithNewVault(page);
   await createAudit(page, 'ACME 2026');
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await page.getByLabel('Title', { exact: true }).fill('SQL injection');
   await page.evaluate(async () => {
     const c = document.createElement('canvas');
@@ -29,7 +29,7 @@ async function projectWithFinding(page: Page) {
   });
   await expect(page.getByLabel('Caption for evidence 1')).toBeVisible();
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
 }
 
 /** Firefox has no native save dialog: remove it so Chromium takes the same download path. */
@@ -88,7 +88,7 @@ test('saves an encrypted audit file and opens it again as a copy', async ({ page
   ]);
   expect(download.suggestedFilename()).toBe('ACME-2026.pwnp');
   await expect(page.getByRole('status').first()).toContainText(
-    'Encrypted file downloaded: ACME-2026.pwnp (1 finding, 1 image, 0 scenarios).',
+    'Encrypted file downloaded: ACME-2026.pwnp (1 vulnerability, 1 image, 0 scenarios).',
   );
   const bytes = readFileSync(await download.path());
   expect([...unzipStored(bytes).keys()]).toEqual(['pwnpoint.json', 'payload.bin']);
@@ -102,7 +102,7 @@ test('saves an encrypted audit file and opens it again as a copy', async ({ page
   await open.getByLabel('File passphrase').fill(FILE_PASSPHRASE);
   await open.getByRole('button', { name: 'Unlock' }).click();
   await expect(open.getByTestId('mission-contents')).toContainText(
-    'ACME 2026: 1 finding, 1 image, 0 scenarios',
+    'ACME 2026: 1 vulnerability, 1 image, 0 scenarios',
   );
   await expect(open.getByLabel('Keep both (import as a copy)')).toBeChecked();
   await open.getByRole('button', { name: 'Import' }).click();
@@ -125,7 +125,9 @@ test('backs up everything through the native save dialog and restores it', async
   await expect(dialog.getByTestId('plain-file-warning')).toBeVisible();
   await dialog.getByRole('button', { name: 'Save…' }).click();
   await expect(
-    page.getByText(/^File saved: pwnpoint-backup-\d{4}-\d\d-\d\d\.pwnp \(1 audit, 1 finding\)\.$/),
+    page.getByText(
+      /^File saved: pwnpoint-backup-\d{4}-\d\d-\d\d\.pwnp \(1 audit, 1 vulnerability\)\.$/,
+    ),
   ).toBeVisible();
 
   const bytes = await savedBytes(page);
@@ -139,7 +141,7 @@ test('backs up everything through the native save dialog and restores it', async
   expect(data.theme.theme.name).toBe('Default');
 
   // Change the finding, then restore the backup over it.
-  await page.getByRole('link', { name: 'Findings' }).click();
+  await page.getByRole('link', { name: 'Vulnerabilities' }).click();
   await page.getByRole('link', { name: 'SQL injection' }).click();
   await page.getByLabel('Title', { exact: true }).fill('Changed after the backup');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
@@ -153,9 +155,11 @@ test('backs up everything through the native save dialog and restores it', async
     open.getByText('Changes made in this browser since the file was saved'),
   ).toBeVisible();
   await open.getByRole('button', { name: 'Import' }).click();
-  await expect(page.getByText('Imported 1 audit (1 finding, 1 image, 0 scenarios).')).toBeVisible();
+  await expect(
+    page.getByText('Imported 1 audit (1 vulnerability, 1 image, 0 scenarios).'),
+  ).toBeVisible();
 
-  await page.getByRole('link', { name: 'Findings' }).click();
+  await page.getByRole('link', { name: 'Vulnerabilities' }).click();
   await page.getByRole('button', { name: /^Audit:/ }).click();
   await expect(page.getByRole('list', { name: 'Switch audit' }).getByRole('button')).toHaveText([
     /ACME 2026/,

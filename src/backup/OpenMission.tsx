@@ -69,7 +69,7 @@ type Step =
   | { name: 'review'; content: MissionContent; existing: Project[] }
   | { name: 'importing' };
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 export function OpenMissionDialog(props: {
   vault: Vault;
@@ -133,7 +133,7 @@ export function OpenMissionDialog(props: {
       const c = missionCounts(content);
       onClose(
         result,
-        `Imported ${plural(c.projects, 'audit')} (${plural(c.findings, 'finding')}, ` +
+        `Imported ${plural(c.projects, 'audit')} (${plural(c.findings, 'vulnerability', 'vulnerabilities')}, ` +
           `${plural(c.images, 'image')}, ${plural(c.scenarios, 'scenario')}` +
           (c.recommendations ? `, ${plural(c.recommendations, 'recommendation')})` : ')') +
           (result.themeRestored ? ' and the slide theme.' : '.'),
@@ -239,7 +239,8 @@ function Review(p: {
       <ul data-testid="mission-contents">
         {content.projects.map(({ project, findings, evidence, scenarios }) => (
           <li key={project.id}>
-            <strong>{project.name}</strong>: {plural(findings.length, 'finding')},{' '}
+            <strong>{project.name}</strong>:{' '}
+            {plural(findings.length, 'vulnerability', 'vulnerabilities')},{' '}
             {plural(evidence.length, 'image')}, {plural(scenarios.length, 'scenario')}
           </li>
         ))}

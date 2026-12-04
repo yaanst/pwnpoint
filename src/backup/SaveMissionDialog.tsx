@@ -15,7 +15,7 @@ interface Props {
   onClose: (message?: string) => void;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 /** Saves one project, or everything, to a `.pwnp` file. Encrypted by default. */
 export function SaveMissionDialog({ vault, project, onClose }: Props) {
@@ -51,9 +51,9 @@ export function SaveMissionDialog({ vault, project, onClose }: Props) {
       await writeToTarget(target, bytes);
       const c = missionCounts(content);
       const what = project
-        ? `${plural(c.findings, 'finding')}, ${plural(c.images, 'image')}, ${plural(c.scenarios, 'scenario')}` +
+        ? `${plural(c.findings, 'vulnerability', 'vulnerabilities')}, ${plural(c.images, 'image')}, ${plural(c.scenarios, 'scenario')}` +
           (c.recommendations ? `, ${plural(c.recommendations, 'recommendation')}` : '')
-        : `${plural(c.projects, 'audit')}, ${plural(c.findings, 'finding')}`;
+        : `${plural(c.projects, 'audit')}, ${plural(c.findings, 'vulnerability', 'vulnerabilities')}`;
       const verb = target.kind === 'download' ? 'downloaded' : 'saved';
       onClose(
         `${encrypt ? 'Encrypted file' : 'File'} ${verb}: ${target.name} (${what}).` +
@@ -116,8 +116,8 @@ export function SaveMissionDialog({ vault, project, onClose }: Props) {
           </>
         ) : (
           <p class="warning" data-testid="plain-file-warning">
-            ⚠️ Without encryption, anyone who gets this file can read every finding and screenshot
-            in it.
+            ⚠️ Without encryption, anyone who gets this file can read every vulnerability and
+            screenshot in it.
           </p>
         )}
         <Errors id="mission-save-errors" errors={errors} />

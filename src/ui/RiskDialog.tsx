@@ -54,8 +54,8 @@ export function PlainStorageRisk() {
   return (
     <>
       <p>
-        Without encryption, your findings and screenshots are stored <strong>in clear</strong> in
-        this browser's storage.
+        Without encryption, your vulnerabilities and screenshots are stored{' '}
+        <strong>in clear</strong> in this browser's storage.
       </p>
       <ul>
         <li>

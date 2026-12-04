@@ -66,7 +66,7 @@ export async function findingBundle(
 ): Promise<SlideBundle> {
   const bundle = emptyBundle(theme);
   const project = (await listProjects(vault)).find((p) => p.id === finding.projectId);
-  if (!project) throw new Error('The finding’s audit no longer exists.');
+  if (!project) throw new Error('The vulnerability’s audit no longer exists.');
   const recs = await listRecommendations(vault, finding.projectId);
   await addFinding(bundle, vault, finding, theme, measure, project, recs);
   return bundle;

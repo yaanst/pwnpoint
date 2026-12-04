@@ -19,7 +19,7 @@ async function readyVault() {
 }
 
 describe('scenario repository', () => {
-  it('numbers scenarios per project, never reusing a number, independent of findings', async () => {
+  it('numbers scenarios per project, never reusing a number, independent of vulnerabilities', async () => {
     const vault = await readyVault();
     const p = await createProject(vault, 'ACME');
     await createFinding(vault, p.id);

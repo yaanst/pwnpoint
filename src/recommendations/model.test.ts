@@ -66,7 +66,7 @@ describe('sortForPlan and problems', () => {
     ]);
   });
 
-  it('asks for a title, a finding and the four criteria', () => {
+  it('asks for a title, a vulnerability and the four criteria', () => {
     expect(recommendationProblems(rec(1))).toHaveLength(3);
     const done = rec(1, {
       title: 'Disable SMBv1',

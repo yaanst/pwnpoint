@@ -25,7 +25,7 @@ export function FindingPicker({
 
   return (
     <div class="picker">
-      <label for="finding-picker">Add a finding</label>
+      <label for="finding-picker">Add a vulnerability</label>
       <input
         id="finding-picker"
         type="text"
@@ -61,10 +61,17 @@ export function FindingPicker({
         }}
       />
       {open && (
-        <ul id="finding-picker-list" role="listbox" aria-label="Findings" class="picker-list">
+        <ul
+          id="finding-picker-list"
+          role="listbox"
+          aria-label="Vulnerabilities"
+          class="picker-list"
+        >
           {matches.length === 0 ? (
             <li class="muted" role="presentation">
-              {findings.length ? 'No finding matches.' : 'This audit has no findings yet.'}
+              {findings.length
+                ? 'No vulnerability matches.'
+                : 'This audit has no vulnerabilities yet.'}
             </li>
           ) : (
             matches.map((f, i) => (
@@ -79,7 +86,7 @@ export function FindingPicker({
                   pick(f);
                 }}
               >
-                <span class="ref">{findingRef(f)}</span> {f.title || 'Untitled finding'}{' '}
+                <span class="ref">{findingRef(f)}</span> {f.title || 'Untitled vulnerability'}{' '}
                 <span class={`badge sev-${findingSeverity(f).toLowerCase()}`}>
                   {severityLabel(findingSeverity(f))}
                 </span>

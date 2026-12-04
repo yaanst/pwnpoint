@@ -125,7 +125,7 @@ export function sortForPlan(list: Recommendation[]): Recommendation[] {
 export function recommendationProblems(r: Recommendation): string[] {
   const problems: string[] = [];
   if (!r.title.trim()) problems.push('Add a title.');
-  if (r.findingIds.length === 0) problems.push('Link at least one finding it addresses.');
+  if (r.findingIds.length === 0) problems.push('Link at least one vulnerability it addresses.');
   if (!quadrantOf(r)) {
     problems.push('Rate complexity, workload, cost and priority to place it in the action plan.');
   }

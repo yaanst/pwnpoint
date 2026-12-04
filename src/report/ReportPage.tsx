@@ -60,7 +60,7 @@ export function ReportPage({ vault }: { vault: Vault }) {
       {!project ? (
         <EmptyState title="No audit yet">
           <p>
-            Create an audit on the <a href="#/findings">Findings</a> page first.
+            Create an audit on the <a href="#/vulnerabilities">Vulnerabilities</a> page first.
           </p>
         </EmptyState>
       ) : (

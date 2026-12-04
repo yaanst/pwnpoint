@@ -1519,3 +1519,97 @@ ul.todo {
 .cvss [data-testid='cvss-not-rated'] {
   margin-bottom: 0.75rem;
 }
+
+/* Sortable column headers */
+.sort-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.sort-header:hover {
+  text-decoration: underline;
+}
+
+.sort-mark {
+  font-size: 0.75em;
+  color: var(--text-muted);
+}
+
+th[aria-sort] .sort-mark {
+  color: var(--accent);
+}
+
+/* Optional fields: a small switch, the field below once switched on */
+.optional-field {
+  margin: 0.4rem 0;
+}
+
+.optional-field.on {
+  margin-bottom: 0.9rem;
+}
+
+.optional-field.on > .field {
+  margin-top: 0.35rem;
+}
+
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: none;
+  background: none;
+  padding: 0.15rem 0;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.switch-track {
+  position: relative;
+  width: 2rem;
+  height: 1.1rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--border);
+  transition: background 0.15s;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--bg);
+  transition: transform 0.15s;
+}
+
+.switch[aria-checked='true'] .switch-track {
+  background: var(--accent);
+}
+
+.switch[aria-checked='true'] .switch-thumb {
+  transform: translateX(0.9rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-track,
+  .switch-thumb {
+    transition: none;
+  }
+}
+
+/* The Edit / Preview switch stays on the right, also when the label is visually hidden. */
+.field-head > button {
+  margin-left: auto;
+}

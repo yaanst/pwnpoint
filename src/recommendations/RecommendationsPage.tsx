@@ -67,12 +67,13 @@ export function RecommendationsPage({ vault }: { vault: Vault }) {
     <section class="panel" aria-labelledby="recommendations-title">
       <h2 id="recommendations-title">Recommendations</h2>
       <p class="muted">
-        Remediation actions, each linked to the findings it addresses and rated for the action plan.
+        Remediation actions, each linked to the vulnerabilities it addresses and rated for the
+        action plan.
       </p>
       {!project ? (
         <EmptyState title="No audit yet">
           <p>
-            Create an audit on the <a href="#/findings">Findings</a> page first.
+            Create an audit on the <a href="#/vulnerabilities">Vulnerabilities</a> page first.
           </p>
         </EmptyState>
       ) : (
@@ -114,7 +115,7 @@ export function RecommendationsPage({ vault }: { vault: Vault }) {
                 <tr>
                   <th scope="col">Ref</th>
                   <th scope="col">Title</th>
-                  <th scope="col">Findings</th>
+                  <th scope="col">Vulnerabilities</th>
                   <th scope="col">Priority</th>
                   <th scope="col">Action plan</th>
                   <th scope="col">
@@ -205,7 +206,7 @@ export function DeleteRecommendationDialog(props: {
     >
       <p>
         <strong>{props.recommendation.title || 'Untitled recommendation'}</strong> will be deleted
-        from this browser. The findings it addresses are kept. This cannot be undone.
+        from this browser. The vulnerabilities it addresses are kept. This cannot be undone.
       </p>
       <p>The number {ref} will not be reused.</p>
     </ConfirmDialog>

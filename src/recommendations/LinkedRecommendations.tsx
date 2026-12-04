@@ -37,7 +37,7 @@ export function LinkedRecommendations({ vault, finding }: { vault: Vault; findin
       <legend>Linked recommendations</legend>
       <p class="hint">
         Remediation actions from the audit's recommendations. One recommendation can address several
-        findings.
+        vulnerabilities.
       </p>
       {linked.length > 0 && (
         <ul class="plain-list" data-testid="linked-recommendations">
@@ -101,7 +101,7 @@ export function LinkedRecommendations({ vault, finding }: { vault: Vault; findin
             )
           }
         >
-          + New recommendation for this finding
+          + New recommendation for this vulnerability
         </button>
       </div>
       <p role="status" class="muted">

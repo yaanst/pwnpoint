@@ -13,7 +13,7 @@ test('previews and exports the report deck with the report style', async ({ page
   await page.getByLabel('Footer text').fill('Restricted');
   await expect(page.getByRole('status').filter({ hasText: 'Theme saved.' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Findings', exact: true }).click();
+  await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
   await createAudit(page, 'ACME');
   await page.getByRole('link', { name: 'Report', exact: true }).click();
   await page.getByLabel('Client').fill('ACME Corp');
@@ -46,7 +46,7 @@ test('previews and exports the report deck with the report style', async ({ page
 test('adds the scenario, vulnerability and action plan slides', async ({ page }) => {
   await openWithNewVault(page);
   await createAudit(page, 'ACME');
-  await page.getByLabel('New finding in a category').click();
+  await page.getByLabel('New vulnerability in a category').click();
   await page.getByRole('button', { name: /^VLN\.NET / }).click();
   await page.getByLabel('Title', { exact: true }).fill('SMBv1 enabled');
   // A finding needs a CVSS score before it can be validated.
@@ -56,7 +56,7 @@ test('adds the scenario, vulnerability and action plan slides', async ({ page })
   await page.getByRole('button', { name: 'Apply' }).click();
   await page.getByLabel('Status').selectOption('validated');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('button', { name: '+ New recommendation for this finding' }).click();
+  await page.getByRole('button', { name: '+ New recommendation for this vulnerability' }).click();
   await expect(page.getByRole('heading', { name: /REC\.01/ })).toBeVisible();
   await page.getByLabel('Title', { exact: true }).fill('Disable SMBv1');
   await page.getByLabel('Priority').selectOption('3');
@@ -66,9 +66,11 @@ test('adds the scenario, vulnerability and action plan slides', async ({ page })
   await nav.getByRole('link', { name: 'Scenarios' }).click();
   await page.getByRole('button', { name: /New scenario/ }).click();
   await page.getByLabel('Title', { exact: true }).fill('Ransomware');
-  const picker = page.getByRole('combobox', { name: 'Add a finding' });
+  const picker = page.getByRole('combobox', { name: 'Add a vulnerability' });
   await picker.fill('VLN.NET.01');
-  await expect(page.getByRole('listbox', { name: 'Findings' }).getByRole('option')).toHaveCount(1);
+  await expect(
+    page.getByRole('listbox', { name: 'Vulnerabilities' }).getByRole('option'),
+  ).toHaveCount(1);
   await picker.press('Enter');
   await page.getByRole('button', { name: 'Use the suggestion' }).click();
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');

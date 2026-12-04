@@ -34,7 +34,7 @@ export function StepList({
     const st = steps[j];
     const v = st && stepView(st, findings);
     const name =
-      !st || !v || v.missing ? 'missing finding' : [v.tag, v.title].filter(Boolean).join(' ');
+      !st || !v || v.missing ? 'missing vulnerability' : [v.tag, v.title].filter(Boolean).join(' ');
     return `Step ${j + 1}${name ? `: ${name}` : ''}`;
   };
 
@@ -86,12 +86,12 @@ export function StepList({
                 {step.kind === 'finding' ? (
                   v.missing ? (
                     <span class="missing" role="note">
-                      Missing finding (deleted). Remove this step or replace it.
+                      Missing vulnerability (deleted). Remove this step or replace it.
                     </span>
                   ) : (
                     <span>
                       <a href={findingHref(f?.id ?? '')}>
-                        <span class="ref">{v.tag}</span> {v.title || 'Untitled finding'}
+                        <span class="ref">{v.tag}</span> {v.title || 'Untitled vulnerability'}
                       </a>{' '}
                       {v.severity && (
                         <span class={`badge sev-${v.severity.toLowerCase()}`}>{v.severity}</span>

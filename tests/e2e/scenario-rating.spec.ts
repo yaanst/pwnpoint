@@ -2,21 +2,21 @@ import type { Page } from '@playwright/test';
 import { expect, openWithNewVault, test, TEST_PASSPHRASE, createAudit } from './fixtures';
 
 async function addFinding(page: Page, title: string, confidentiality: 'High' | 'Low') {
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await page.getByLabel('Title', { exact: true }).fill(title);
   await page
     .getByRole('radiogroup', { name: /Confidentiality/ })
     .getByRole('radio', { name: new RegExp(confidentiality) })
     .click();
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
 }
 
 async function pick(page: Page, query: string) {
-  const picker = page.getByRole('combobox', { name: 'Add a finding' });
+  const picker = page.getByRole('combobox', { name: 'Add a vulnerability' });
   await picker.fill(query);
   await expect(
-    page.getByRole('listbox', { name: 'Findings' }).getByRole('option').first(),
+    page.getByRole('listbox', { name: 'Vulnerabilities' }).getByRole('option').first(),
   ).toBeVisible();
   await picker.press('Enter');
 }

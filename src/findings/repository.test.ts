@@ -26,8 +26,8 @@ async function readyVault(name = `findings-test-${++n}`) {
   return { vault, name };
 }
 
-describe('finding repository', () => {
-  it('keeps the number of a finding with a kept reference when its category changes', async () => {
+describe('vulnerability repository', () => {
+  it('keeps the number of a vulnerability with a kept reference when its category changes', async () => {
     const { vault } = await readyVault();
     const p = await createProject(vault, 'Imported');
     const f = { ...(await createFinding(vault, p.id)), ref: 'VLN.05a' };
@@ -36,7 +36,7 @@ describe('finding repository', () => {
     vault.close();
   });
 
-  it('drops the free-text recommendation of findings saved by older versions', async () => {
+  it('drops the free-text recommendation of vulnerabilities saved by older versions', async () => {
     const { vault } = await readyVault();
     const p = await createProject(vault, 'Old');
     const f = await createFinding(vault, p.id);
@@ -46,7 +46,7 @@ describe('finding repository', () => {
     expect((await listFindings(vault, p.id))[0]).not.toHaveProperty('recommendation');
   });
 
-  it('numbers findings per project and never reuses a number', async () => {
+  it('numbers vulnerabilities per project and never reuses a number', async () => {
     const { vault } = await readyVault();
     const acme = await createProject(vault, ' ACME 2026 ');
     const other = await createProject(vault, 'Other');
@@ -101,7 +101,7 @@ describe('finding repository', () => {
     vault.close();
   });
 
-  it('gives a moved finding the next number of its new category, or its old one back', async () => {
+  it('gives a moved vulnerability the next number of its new category, or its old one back', async () => {
     const { vault } = await readyVault();
     const p = await createProject(vault, 'P');
     const f = await createFinding(vault, p.id); // VLN.01
@@ -140,7 +140,7 @@ describe('finding repository', () => {
     vault.close();
   });
 
-  it('refuses to create a finding in a project that does not exist', async () => {
+  it('refuses to create a vulnerability in a project that does not exist', async () => {
     const { vault } = await readyVault();
     await expect(createFinding(vault, 'nope')).rejects.toThrow(/no longer exists/);
     vault.close();

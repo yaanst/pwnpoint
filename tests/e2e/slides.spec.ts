@@ -1,11 +1,11 @@
 import type { Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { expect, openWithNewVault, test, createAudit } from './fixtures';
+import { expect, openWithNewVault, test, createAudit, showField } from './fixtures';
 
 async function newFinding(page: Page) {
   await openWithNewVault(page);
   await createAudit(page, 'ACME');
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await expect(page.getByRole('heading', { name: /VLN\.01/ })).toBeVisible();
 }
 
@@ -41,6 +41,7 @@ test('shows a live 16:9 slide preview with title, severity, CVSS and evidence', 
   expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(16 / 9, 1);
 
   await page.getByLabel('Title', { exact: true }).fill('Kerberoastable service account');
+  await showField(page, 'Impact');
   await page.getByLabel('Impact', { exact: true }).fill('Use **gMSA** accounts.');
   for (const metric of ['Confidentiality', 'Integrity', 'Availability']) {
     await page
@@ -53,6 +54,7 @@ test('shows a live 16:9 slide preview with title, severity, CVSS and evidence', 
   await expect(preview(page)).toContainText('Base score');
   await expect(preview(page)).toContainText('9.8');
   await expect(preview(page)).toContainText('Impact');
+  await showField(page, 'Steps to reproduce');
   await page.getByRole('button', { name: '+ Add step' }).click();
   await page.getByRole('textbox', { name: 'Step 1' }).fill('Request a TGS');
   await expect(preview(page)).toContainText('Steps to reproduce');
@@ -69,6 +71,7 @@ test('shows a live 16:9 slide preview with title, severity, CVSS and evidence', 
   await page.getByLabel('Caption for evidence 1').fill('Hash cracked in 4 minutes');
   await page.getByLabel('Caption for evidence 1').press('Enter');
   await expect(preview(page)).toContainText('Hash cracked in 4 minutes');
+  await showField(page, 'Caption for all the evidence');
   await page.getByLabel('Caption for all the evidence').fill('Lab, 12 May');
   await expect(preview(page)).toContainText('Lab, 12 May');
 });
@@ -79,6 +82,7 @@ test('warns when text overflows instead of shrinking it', async ({ page }) => {
     { length: 40 },
     (_, i) => `Detail line ${i + 1} explaining the issue.`,
   ).join('\n');
+  await showField(page, 'Description');
   await page.getByLabel('Description', { exact: true }).fill(long);
   await expect(warnings(page)).toContainText('The description does not fit next to the evidence.');
   await expect(preview(page).locator('rect.overflow-mark')).toHaveCount(1);
@@ -120,9 +124,9 @@ test('applies the slide theme: French labels, footer, logo, and contrast warning
   await expect(page.getByRole('status').filter({ hasText: 'Theme saved.' })).toBeVisible();
 
   // The finding editor uses the saved theme.
-  await page.getByRole('link', { name: 'Findings' }).click();
+  await page.getByRole('link', { name: 'Vulnerabilities' }).click();
   await createAudit(page, 'ACME');
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await expect(preview(page)).toContainText('Vulnérabilité sans titre');
   await expect(preview(page)).toContainText('ACME – Diffusion restreinte');
 });
@@ -148,7 +152,7 @@ test('exports a theme and imports it back; rejects an invalid file', async ({ pa
   await page.getByTestId('theme-file').setInputFiles(file);
   await expect(page.getByLabel('Footer text')).toHaveValue('Exported footer');
   // The imported theme is saved, not only shown.
-  await page.getByRole('link', { name: 'Findings', exact: true }).click();
+  await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByLabel('Footer text')).toHaveValue('Exported footer');
 

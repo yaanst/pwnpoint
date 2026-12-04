@@ -152,7 +152,7 @@ function project(c: Checker, v: unknown, i: number): Project {
   const p: Project = {
     id: c.id(o.id, where),
     name: c.str(o.name, `${where} name`).trim() || 'Imported audit',
-    nextFindingNumber: c.int(o.nextFindingNumber, `${where} finding counter`, 1),
+    nextFindingNumber: c.int(o.nextFindingNumber, `${where} vulnerability counter`, 1),
     createdAt: c.time(o.createdAt, where),
   };
   if (o.nextScenarioNumber !== undefined) {
@@ -261,7 +261,7 @@ function cvss(c: Checker, v: unknown, where: string): BaseMetrics {
 }
 
 function finding(c: Checker, v: unknown, i: number): Finding {
-  const where = `Finding ${i + 1}`;
+  const where = `Vulnerability ${i + 1}`;
   const o = c.obj(v, where);
   const text = (k: string, label: string) => c.str(o[k], `${where} ${label}`, LIMITS.longText);
   const f: Finding = {
@@ -311,7 +311,7 @@ function evidence(c: Checker, v: unknown, i: number): Evidence {
   const o = c.obj(v, where);
   return {
     id: c.id(o.id, where),
-    findingId: c.id(o.findingId, `${where} finding`),
+    findingId: c.id(o.findingId, `${where} vulnerability`),
     projectId: c.id(o.projectId, `${where} project`),
     caption: c.str(o.caption, `${where} caption`),
     order: c.int(o.order, `${where} order`),
@@ -333,7 +333,7 @@ function step(c: Checker, v: unknown, where: string): ScenarioStep {
     note: c.str(o.note, `${where} note`, LIMITS.longText),
     chainBreaker: c.bool(o.chainBreaker, `${where} chain breaker`),
   };
-  if (kind === 'finding') s.findingId = c.id(o.findingId, `${where} finding`);
+  if (kind === 'finding') s.findingId = c.id(o.findingId, `${where} vulnerability`);
   else s.technique = c.str(o.technique, `${where} technique`);
   if (o.mitreId !== undefined) s.mitreId = c.str(o.mitreId, `${where} MITRE id`, 20);
   if (o.next !== undefined) {
@@ -360,8 +360,8 @@ function recommendation(c: Checker, v: unknown, i: number): Recommendation {
     title: c.str(o.title, `${where} title`),
     description: c.str(o.description, `${where} description`, LIMITS.longText),
     findingIds: c
-      .list(o.findingIds, `${where} findings`, LIMITS.listItems)
-      .map((id) => c.id(id, `${where} finding`)),
+      .list(o.findingIds, `${where} vulnerabilities`, LIMITS.listItems)
+      .map((id) => c.id(id, `${where} vulnerability`)),
     createdAt: c.time(o.createdAt, where),
     updatedAt: c.time(o.updatedAt, where),
   };
@@ -455,7 +455,7 @@ export function validateMission(
     .list(data.projects, 'Projects', LIMITS.projects)
     .map((v, i) => project(c, v, i));
   const findings = c
-    .list(data.findings, 'Findings', LIMITS.findings)
+    .list(data.findings, 'Vulnerabilities', LIMITS.findings)
     .map((v, i) => finding(c, v, i));
   const evidenceList = c
     .list(data.evidence, 'Images', LIMITS.evidence)
@@ -475,7 +475,7 @@ export function validateMission(
     seen.add(id);
   };
   projects.forEach((p, i) => unique(p.id, `Audit ${i + 1}`));
-  findings.forEach((f, i) => unique(f.id, `Finding ${i + 1}`));
+  findings.forEach((f, i) => unique(f.id, `Vulnerability ${i + 1}`));
   evidenceList.forEach((e, i) => unique(e.id, `Image ${i + 1}`));
   scenarios.forEach((s, i) => unique(s.id, `Scenario ${i + 1}`));
   recommendations.forEach((r, i) => unique(r.id, `Recommendation ${i + 1}`));
@@ -488,7 +488,7 @@ export function validateMission(
     if (refsTaken.has(key)) c.fail(`${what} uses the reference ${item.ref}, which appears twice.`);
     refsTaken.add(key);
   };
-  findings.forEach((f, i) => uniqueRef('finding', f, `Finding ${i + 1}`));
+  findings.forEach((f, i) => uniqueRef('finding', f, `Vulnerability ${i + 1}`));
   scenarios.forEach((s, i) => uniqueRef('scenario', s, `Scenario ${i + 1}`));
   recommendations.forEach((r, i) => uniqueRef('recommendation', r, `Recommendation ${i + 1}`));
 
@@ -497,9 +497,11 @@ export function validateMission(
   const projectById = new Map(projects.map((p) => [p.id, p]));
   findings.forEach((f, i) => {
     const owner = projectById.get(f.projectId);
-    if (!owner) c.fail(`Finding ${i + 1} belongs to no audit in the file.`);
+    if (!owner) c.fail(`Vulnerability ${i + 1} belongs to no audit in the file.`);
     else if (f.category && !allCategories(owner.categories).some((x) => x.code === f.category)) {
-      c.fail(`Finding ${i + 1} uses the category ${f.category}, which its audit does not have.`);
+      c.fail(
+        `Vulnerability ${i + 1} uses the category ${f.category}, which its audit does not have.`,
+      );
     }
   });
   scenarios.forEach((s, i) => {
@@ -517,17 +519,17 @@ export function validateMission(
       c.fail(`${where} uses the category ${r.category}, which its audit does not have.`);
     }
     if (r.findingIds.some((id) => findingById.get(id)?.projectId !== r.projectId)) {
-      c.fail(`${where} is linked to a finding that is not in its audit.`);
+      c.fail(`${where} is linked to a vulnerability that is not in its audit.`);
     }
     if (new Set(r.findingIds).size !== r.findingIds.length) {
-      c.fail(`${where} is linked to the same finding twice.`);
+      c.fail(`${where} is linked to the same vulnerability twice.`);
     }
   });
   const withBytes: ProjectContent['evidence'] = [];
   evidenceList.forEach((e, i) => {
     const owner = findingById.get(e.findingId);
     if (!owner || owner.projectId !== e.projectId) {
-      c.fail(`Image ${i + 1} belongs to no finding in the file.`);
+      c.fail(`Image ${i + 1} belongs to no vulnerability in the file.`);
       return;
     }
     const bytes = images.get(e.id);

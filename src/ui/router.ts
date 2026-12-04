@@ -23,12 +23,18 @@ export type Page =
 export function matchRoute(route: string): Page {
   const [path = '', query = ''] = route.split('?', 2);
   const parts = path.split('/').filter(Boolean);
-  if (parts.length === 0 || (parts.length === 1 && parts[0] === 'findings')) {
+  // "findings" is the address used before vulnerabilities were called so: old links still work.
+  if (parts[0] === 'findings') parts[0] = 'vulnerabilities';
+  if (parts.length === 0 || (parts.length === 1 && parts[0] === 'vulnerabilities')) {
     return { name: 'findings' };
   }
   if (parts.length === 1 && parts[0] === 'scenarios') return { name: 'scenarios' };
   if (parts.length === 1 && parts[0] === 'recommendations') return { name: 'recommendations' };
-  const one = { findings: 'finding', scenarios: 'scenario', recommendations: 'recommendation' };
+  const one = {
+    vulnerabilities: 'finding',
+    scenarios: 'scenario',
+    recommendations: 'recommendation',
+  };
   if (parts.length === 2 && parts[0] && Object.hasOwn(one, parts[0]) && parts[1]) {
     try {
       const id = decodeURIComponent(parts[1]);
@@ -46,7 +52,9 @@ export function matchRoute(route: string): Page {
   return { name: 'not-found' };
 }
 
-export const findingHref = (id: string) => `#/findings/${encodeURIComponent(id)}`;
+export const findingHref = (id: string) => `#/vulnerabilities/${encodeURIComponent(id)}`;
+/** The vulnerabilities list. */
+export const VULNERABILITIES_HREF = '#/vulnerabilities';
 export const scenarioHref = (id: string) => `#/scenarios/${encodeURIComponent(id)}`;
 /** `fromFinding`: the editor offers to go back to that finding. */
 export const recommendationHref = (id: string, fromFinding?: string) =>

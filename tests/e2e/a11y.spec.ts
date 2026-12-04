@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { buildXlsx, templateSheets } from '../../src/import/testing';
-import { expect, openWithNewVault, test, createAudit } from './fixtures';
+import { expect, openWithNewVault, test, createAudit, showField } from './fixtures';
 
 /**
  * Accessibility audit with axe-core (WCAG 2.1 A and AA rules) on every page, in light and dark
@@ -73,7 +73,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto((await import('./fixtures')).APP_URL);
     await audit(page, 'setup');
     await openWithNewVault(page);
-    await audit(page, 'findings (no audit)');
+    await audit(page, 'vulnerabilities (no audit)');
 
     await page.getByTestId('excel-file').setInputFiles({
       name: 'book.xlsx',
@@ -92,23 +92,24 @@ for (const scheme of ['light', 'dark'] as const) {
     await importDialog.getByRole('button', { name: 'Cancel' }).click();
 
     await createAudit(page, 'ACME 2026');
-    await audit(page, 'findings (empty audit)');
+    await audit(page, 'vulnerabilities (empty audit)');
 
-    await page.getByRole('button', { name: '+ New finding' }).click();
+    await page.getByRole('button', { name: '+ New vulnerability' }).click();
     await page.getByLabel('Title', { exact: true }).fill('SQL injection');
+    await showField(page, 'Description');
     await page.getByLabel('Description').fill('**Bold** and `code`.');
     await pasteImage(page);
     await expect(page.getByLabel('Caption for evidence 1')).toBeVisible();
     await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-    await audit(page, 'finding editor');
+    await audit(page, 'vulnerability editor');
     await page.getByRole('button', { name: 'Redact / crop evidence 1' }).click();
     await audit(page, 'redaction editor');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    await page.getByRole('link', { name: '← Findings' }).click();
+    await page.getByRole('link', { name: '← Vulnerabilities' }).click();
     await expect(page.getByTestId('row-VLN.01')).toBeVisible();
-    await audit(page, 'findings list');
+    await audit(page, 'vulnerabilities list');
     await page.getByRole('button', { name: 'Categories…' }).click();
     await audit(page, 'categories dialog');
     await page.getByRole('button', { name: 'Close' }).click();

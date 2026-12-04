@@ -186,7 +186,7 @@ export function findingProblems(f: Finding): string[] {
   const problems: string[] = [];
   if (!f.title.trim()) problems.push('Add a title.');
   if (findingSeverity(f) === 'NotRated') {
-    problems.push('Score the finding with CVSS (all impacts None gives 0.0, Info).');
+    problems.push('Score the vulnerability with CVSS (all impacts None gives 0.0, Info).');
   }
   if (f.severityOverride && !f.severityOverride.justification.trim()) {
     problems.push('Explain why the severity differs from the CVSS score, or remove the override.');
@@ -236,6 +236,35 @@ export function filterFindings(findings: Finding[], filter: FindingFilter): Find
  * Findings ordered for a report: by severity (Critical first), then CVSS score, then category
  * (none first), then number.
  */
+export type SortKey = 'ref' | 'severity' | 'cvss' | 'status';
+export interface ListSort {
+  key: SortKey;
+  /** `true`: the column's natural order is reversed. */
+  reversed: boolean;
+}
+
+/**
+ * The list sorted by one column, ties in report order. Each column's natural order puts what
+ * matters first: references ascending, most severe first, highest CVSS first (not rated last),
+ * drafts first (what is left to do).
+ */
+export function sortFindings(findings: Finding[], sort: ListSort): Finding[] {
+  const base = sortForReport(findings);
+  const position = new Map(base.map((f, i) => [f.id, i]));
+  const score = (f: Finding) => (isCvssRated(f) ? findingCvss(f).score : -1);
+  const by: Record<SortKey, (a: Finding, b: Finding) => number> = {
+    ref: (a, b) => compareRefs(findingRef(a), findingRef(b)),
+    severity: (a, b) =>
+      SEVERITY_VIEWS.indexOf(findingSeverity(a)) - SEVERITY_VIEWS.indexOf(findingSeverity(b)),
+    cvss: (a, b) => score(b) - score(a),
+    status: (a, b) => (a.status === b.status ? 0 : a.status === 'draft' ? -1 : 1),
+  };
+  const sign = sort.reversed ? -1 : 1;
+  return [...base].sort(
+    (a, b) => sign * by[sort.key](a, b) || (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0),
+  );
+}
+
 export function sortForReport(findings: Finding[]): Finding[] {
   const rank = (f: Finding) => SEVERITY_VIEWS.indexOf(findingSeverity(f));
   const cat = (f: Finding) => f.category ?? '';

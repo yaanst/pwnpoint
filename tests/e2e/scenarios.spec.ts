@@ -4,21 +4,21 @@ import { unzipStored } from '../../src/export/zip';
 import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 async function addFinding(page: Page, title: string, impact: 'High' | 'Low') {
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await page.getByLabel('Title', { exact: true }).fill(title);
   await page
     .getByRole('radiogroup', { name: /Confidentiality/ })
     .getByRole('radio', { name: new RegExp(impact) })
     .click();
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
 }
 
 async function pick(page: Page, query: string) {
-  const picker = page.getByRole('combobox', { name: 'Add a finding' });
+  const picker = page.getByRole('combobox', { name: 'Add a vulnerability' });
   await picker.fill(query);
   await expect(
-    page.getByRole('listbox', { name: 'Findings' }).getByRole('option').first(),
+    page.getByRole('listbox', { name: 'Vulnerabilities' }).getByRole('option').first(),
   ).toBeVisible();
   await picker.press('Enter');
 }
@@ -52,7 +52,7 @@ async function recordClipboard(page: Page) {
   });
 }
 
-test('builds a scenario from 4 findings, reorders it and exports it', async ({ page }) => {
+test('builds a scenario from 4 vulnerabilities, reorders it and exports it', async ({ page }) => {
   await openWithNewVault(page);
   await createAudit(page, 'ACME');
   await addFinding(page, 'Guest Wi-Fi not isolated', 'Low'); // VLN.01
@@ -73,9 +73,9 @@ test('builds a scenario from 4 findings, reorders it and exports it', async ({ p
   await pick(page, 'VLN.01');
   await pick(page, 'kerberoast');
   await pick(page, 'LLMNR');
-  await page.getByRole('combobox', { name: 'Add a finding' }).fill('admin password');
-  await page.getByRole('combobox', { name: 'Add a finding' }).press('ArrowDown');
-  await page.getByRole('combobox', { name: 'Add a finding' }).press('Enter');
+  await page.getByRole('combobox', { name: 'Add a vulnerability' }).fill('admin password');
+  await page.getByRole('combobox', { name: 'Add a vulnerability' }).press('ArrowDown');
+  await page.getByRole('combobox', { name: 'Add a vulnerability' }).press('Enter');
   expect(await stepTitles(page)).toEqual([
     'VLN.01 Guest Wi-Fi not isolated',
     'VLN.03 Kerberoastable account',
@@ -154,15 +154,15 @@ test('builds a scenario from 4 findings, reorders it and exports it', async ({ p
   await expect(page.getByTestId('used-in-scenarios')).toHaveText(
     'Used in scenarios: SCN.01 From the guest Wi-Fi to domain admin',
   );
-  await page.getByRole('button', { name: 'Delete finding' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete finding' }).click();
+  await page.getByRole('button', { name: 'Delete vulnerability' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete vulnerability' }).click();
   await page.getByRole('link', { name: 'Scenarios' }).click();
   await page.getByRole('link', { name: 'From the guest Wi-Fi to domain admin' }).click();
-  await expect(page.getByTestId('step-2')).toContainText('Missing finding (deleted)');
+  await expect(page.getByTestId('step-2')).toContainText('Missing vulnerability (deleted)');
   await expect(page.getByTestId('slide-warnings')).toContainText(
-    'Step 2 points to a deleted finding.',
+    'Step 2 points to a deleted vulnerability.',
   );
-  await expectOnSlide(page, '2. Missing finding · Chain breaker');
+  await expectOnSlide(page, '2. Missing vulnerability · Chain breaker');
 });
 
 test('adds scenarios to the project deck', async ({ page }) => {
@@ -174,10 +174,10 @@ test('adds scenarios to the project deck', async ({ page }) => {
   await page.getByLabel('Title', { exact: true }).fill('Database theft');
   await pick(page, 'SQL');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: 'Findings', exact: true }).click();
+  await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
 
   await page.getByText('Export audit').click();
-  await page.getByLabel('Validated findings only').uncheck();
+  await page.getByLabel('Validated vulnerabilities only').uncheck();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download deck (.pptx)' }).click(),

@@ -60,7 +60,7 @@ export function App() {
       default:
         return (
           <p role="alert">
-            This page does not exist. <a href="#/findings">Go to findings</a>
+            This page does not exist. <a href="#/vulnerabilities">Go to vulnerabilities</a>
           </p>
         );
     }
@@ -77,8 +77,8 @@ export function App() {
             </div>
             {vault && (
               <nav aria-label="Main">
-                <a href="#/findings" aria-current={current(['findings', 'finding'])}>
-                  Findings
+                <a href="#/vulnerabilities" aria-current={current(['findings', 'finding'])}>
+                  Vulnerabilities
                 </a>
                 <a href="#/scenarios" aria-current={current(['scenarios', 'scenario'])}>
                   Scenarios

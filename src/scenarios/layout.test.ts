@@ -13,7 +13,7 @@ const findings = new Map<string, Finding>(
   Array.from({ length: 20 }, (_, i) => {
     const f = {
       ...newFinding(`f${i}`, 'p', i + 1, 0),
-      title: `Finding ${i + 1}`,
+      title: `Vulnerability ${i + 1}`,
       cvss: { ...high },
     };
     return [f.id, f];
@@ -107,11 +107,11 @@ describe('layoutScenario', () => {
     const s = out.slides[0] as Slide;
     expect(textOf(texts(s, 'step-tag')[0])).toBe('1. VLN.01 · High · Chain breaker');
     expect(textOf(texts(s, 'step-tag')[1])).toBe('2. Technique · T1110.003');
-    expect(textOf(texts(s, 'step-title')[0])).toBe('Finding 1');
+    expect(textOf(texts(s, 'step-title')[0])).toBe('Vulnerability 1');
     expect(textOf(texts(s, 'step-gains')[0])).toBe('→ Foothold');
     const sections = texts(s, 'section').map(textOf);
     expect(sections).toContain('Internal test, two days.');
-    expect(sections.some((t) => t.startsWith('VLN.01 Finding 1'))).toBe(true);
+    expect(sections.some((t) => t.startsWith('VLN.01 Vulnerability 1'))).toBe(true);
     expect(textOf(texts(s, 'start')[0])).toBe('Starting position: Guest Wi-Fi');
     expect(s.warnings).toEqual([]);
   });
@@ -166,7 +166,7 @@ describe('layoutScenario', () => {
     expect(Math.min(...sizes)).toBe(14);
   });
 
-  it('shows a deleted finding as a dashed “missing” placeholder and warns', () => {
+  it('shows a deleted vulnerability as a dashed “missing” placeholder and warns', () => {
     const s = scenario(3);
     const out = layoutScenario(
       { ...s, steps: s.steps.map((st, i) => (i === 2 ? { ...st, findingId: 'gone' } : st)) },
@@ -176,8 +176,8 @@ describe('layoutScenario', () => {
     );
     const slide = out.slides[0] as Slide;
     expect(nodes(slide)[2]?.dashed).toBe(true);
-    expect(textOf(texts(slide, 'step-tag')[2])).toBe('3. Missing finding');
-    expect(slide.warnings).toContain('Step 3 points to a deleted finding.');
+    expect(textOf(texts(slide, 'step-tag')[2])).toBe('3. Missing vulnerability');
+    expect(slide.warnings).toContain('Step 3 points to a deleted vulnerability.');
   });
 
   it('warns when no step is a chain breaker, and handles an empty scenario', () => {
