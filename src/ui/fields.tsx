@@ -1,4 +1,6 @@
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
+import { ConfirmDialog } from './ConfirmDialog';
 import { MarkdownLite } from '../text/MarkdownLite';
 
 /** Lines of a textarea → list entries (trimmed, empty lines dropped). */
@@ -16,15 +18,27 @@ interface TextProps {
   onChange: (value: string) => void;
   hint?: string;
   rows?: number;
+  /** The label is read by screen readers only (an OptionalField switch above already names it). */
+  labelHidden?: boolean;
 }
 
 /** Markdown-lite text area with an Edit / Preview switch. */
-export function RichTextField({ id, label, value, onChange, hint, rows = 5 }: TextProps) {
+export function RichTextField({
+  id,
+  label,
+  value,
+  onChange,
+  hint,
+  rows = 5,
+  labelHidden,
+}: TextProps) {
   const [preview, setPreview] = useState(false);
   return (
     <div class="field">
       <div class="field-head">
-        <label for={id}>{label}</label>
+        <label for={id} class={labelHidden ? 'visually-hidden' : undefined}>
+          {label}
+        </label>
         <button
           type="button"
           class="link small"
@@ -62,11 +76,14 @@ export function LinesField(props: {
   hint: string;
   value: string[];
   onChange: (value: string[]) => void;
+  labelHidden?: boolean;
 }) {
   const [text, setText] = useState(props.value.join('\n'));
   return (
     <div class="field">
-      <label for={props.id}>{props.label}</label>
+      <label for={props.id} class={props.labelHidden ? 'visually-hidden' : undefined}>
+        {props.label}
+      </label>
       <textarea
         id={props.id}
         rows={3}
@@ -86,7 +103,11 @@ export function LinesField(props: {
 }
 
 /** Ordered list of Markdown-lite items with add, remove and keyboard-friendly reordering. */
-export function StepsField(props: { value: string[]; onChange: (value: string[]) => void }) {
+export function StepsField(props: {
+  value: string[];
+  onChange: (value: string[]) => void;
+  labelHidden?: boolean;
+}) {
   const steps = props.value;
   const set = (next: string[]) => props.onChange(next);
   const move = (from: number, to: number) => {
@@ -97,7 +118,7 @@ export function StepsField(props: { value: string[]; onChange: (value: string[])
   };
   return (
     <fieldset class="field">
-      <legend>Steps to reproduce</legend>
+      <legend class={props.labelHidden ? 'visually-hidden' : undefined}>Steps to reproduce</legend>
       <ol class="steps">
         {steps.map((step, i) => (
           <li key={i}>
@@ -142,5 +163,52 @@ export function StepsField(props: { value: string[]; onChange: (value: string[])
         + Add step
       </button>
     </fieldset>
+  );
+}
+
+/**
+ * An optional field behind a small switch, off by default to save space. A field with content
+ * opens switched on; switching it off asks first, then empties it, so "off" always means "not on
+ * the slide".
+ */
+export function OptionalField(props: {
+  label: string;
+  /** True when the field has content. */
+  filled: boolean;
+  onClear: () => void;
+  children: ComponentChildren;
+}) {
+  const [on, setOn] = useState(props.filled);
+  const [ask, setAsk] = useState(false);
+  const toggle = () => {
+    if (!on) setOn(true);
+    else if (props.filled) setAsk(true);
+    else setOn(false);
+  };
+  return (
+    <div class={on ? 'optional-field on' : 'optional-field'}>
+      <button type="button" role="switch" aria-checked={on} class="switch" onClick={toggle}>
+        <span class="switch-track" aria-hidden="true">
+          <span class="switch-thumb" />
+        </span>
+        {props.label}
+      </button>
+      {on && props.children}
+      {ask && (
+        <ConfirmDialog
+          title={`Remove the ${props.label.toLowerCase()}?`}
+          confirmLabel="Remove"
+          danger
+          onCancel={() => setAsk(false)}
+          onConfirm={() => {
+            props.onClear();
+            setAsk(false);
+            setOn(false);
+          }}
+        >
+          <p>Its content is deleted and no longer shown on the slide.</p>
+        </ConfirmDialog>
+      )}
+    </div>
   );
 }

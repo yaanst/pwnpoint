@@ -8,7 +8,7 @@ import { LinkedRecommendations } from '../recommendations/LinkedRecommendations'
 import { UsedInScenarios } from '../scenarios/UsedInScenarios';
 import { SlidePreview } from '../slides/SlidePreview';
 import type { Vault } from '../storage/vault';
-import { LinesField, RichTextField, StepsField } from '../ui/fields';
+import { LinesField, OptionalField, RichTextField, StepsField } from '../ui/fields';
 import {
   cvssSeverity,
   DEFAULT_CVSS,
@@ -137,51 +137,97 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
           </div>
         </div>
 
-        <LinesField
-          id="f-assets"
+        <OptionalField
           label="Affected assets"
-          hint="One per line: hosts, URLs, applications."
-          value={f.assets}
-          onChange={(assets) => update({ assets })}
-        />
-        <RichTextField
-          id="f-description"
+          filled={f.assets.length > 0}
+          onClear={() => update({ assets: [] })}
+        >
+          <LinesField
+            id="f-assets"
+            label="Affected assets"
+            labelHidden
+            hint="One per line: hosts, URLs, applications."
+            value={f.assets}
+            onChange={(assets) => update({ assets })}
+          />
+        </OptionalField>
+        <OptionalField
           label="Description"
-          value={f.description}
-          onChange={(description) => update({ description })}
-        />
-        <RichTextField
-          id="f-impact"
+          filled={!!f.description.trim()}
+          onClear={() => update({ description: '' })}
+        >
+          <RichTextField
+            id="f-description"
+            label="Description"
+            labelHidden
+            value={f.description}
+            onChange={(description) => update({ description })}
+          />
+        </OptionalField>
+        <OptionalField
           label="Impact"
-          value={f.impact}
-          onChange={(impact) => update({ impact })}
-        />
-        <StepsField value={f.steps} onChange={(steps) => update({ steps })} />
+          filled={!!f.impact.trim()}
+          onClear={() => update({ impact: '' })}
+        >
+          <RichTextField
+            id="f-impact"
+            label="Impact"
+            labelHidden
+            value={f.impact}
+            onChange={(impact) => update({ impact })}
+          />
+        </OptionalField>
+        <OptionalField
+          label="Steps to reproduce"
+          filled={f.steps.some((step) => step.trim())}
+          onClear={() => update({ steps: [] })}
+        >
+          <StepsField labelHidden value={f.steps} onChange={(steps) => update({ steps })} />
+        </OptionalField>
         <LinkedRecommendations vault={vault} finding={f} />
-        <LinesField
-          id="f-references"
+        <OptionalField
           label="References"
-          hint="One per line. Links are stored as text and never opened by PwnPoint."
-          value={f.references}
-          onChange={(references) => update({ references })}
-        />
+          filled={f.references.length > 0}
+          onClear={() => update({ references: [] })}
+        >
+          <LinesField
+            id="f-references"
+            label="References"
+            labelHidden
+            hint="One per line. Links are stored as text and never opened by PwnPoint."
+            value={f.references}
+            onChange={(references) => update({ references })}
+          />
+        </OptionalField>
 
         <EvidencePanel vault={vault} finding={f} />
-        <div class="field">
-          <label for="f-evidence-caption">Caption for all the evidence</label>
-          <input
-            id="f-evidence-caption"
-            type="text"
-            maxLength={1000}
-            value={f.evidenceCaption ?? ''}
-            aria-describedby="f-evidence-caption-hint"
-            onInput={(e) => update({ evidenceCaption: e.currentTarget.value })}
-          />
-          <p class="hint" id="f-evidence-caption-hint">
-            Optional. Shown under the screenshots on the slides, in addition to each image's own
-            caption.
-          </p>
-        </div>
+        <OptionalField
+          label="Caption for all the evidence"
+          filled={!!f.evidenceCaption?.trim()}
+          onClear={() =>
+            setF((prev) => {
+              const { evidenceCaption: _gone, ...rest } = prev;
+              return rest;
+            })
+          }
+        >
+          <div class="field">
+            <label for="f-evidence-caption" class="visually-hidden">
+              Caption for all the evidence
+            </label>
+            <input
+              id="f-evidence-caption"
+              type="text"
+              maxLength={1000}
+              value={f.evidenceCaption ?? ''}
+              aria-describedby="f-evidence-caption-hint"
+              onInput={(e) => update({ evidenceCaption: e.currentTarget.value })}
+            />
+            <p class="hint" id="f-evidence-caption-hint">
+              Shown under the screenshots on the slides, in addition to each image's own caption.
+            </p>
+          </div>
+        </OptionalField>
 
         <CvssCalculator
           value={f.cvss}
