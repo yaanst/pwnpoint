@@ -142,7 +142,7 @@ export function ReportExport(props: { vault: Vault; project: Project; scenarios:
       {drafts > 0 && (
         <p class="hint" data-testid="report-drafts">
           {drafts} draft finding{drafts > 1 ? 's are' : ' is'} not in the report: only validated
-          findings are.
+          vulnerabilities are.
         </p>
       )}
       {flagged.length > 0 && (

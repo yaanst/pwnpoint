@@ -123,7 +123,7 @@ export function ProjectExport({
             checked={validatedOnly}
             onChange={(e) => setValidatedOnly(e.currentTarget.checked)}
           />{' '}
-          Validated findings only
+          Validated vulnerabilities only
         </label>
         <label class="checkbox">
           <input

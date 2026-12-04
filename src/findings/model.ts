@@ -186,7 +186,7 @@ export function findingProblems(f: Finding): string[] {
   const problems: string[] = [];
   if (!f.title.trim()) problems.push('Add a title.');
   if (findingSeverity(f) === 'NotRated') {
-    problems.push('Score the finding with CVSS (all impacts None gives 0.0, Info).');
+    problems.push('Score the vulnerability with CVSS (all impacts None gives 0.0, Info).');
   }
   if (f.severityOverride && !f.severityOverride.justification.trim()) {
     problems.push('Explain why the severity differs from the CVSS score, or remove the override.');

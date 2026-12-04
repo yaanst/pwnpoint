@@ -9,10 +9,10 @@ export type SheetRole =
   'findings' | 'scenarios' | 'recommendations' | 'links' | 'summary' | 'ignore';
 
 export const ROLE_NAMES: Record<SheetRole, string> = {
-  findings: 'Findings',
+  findings: 'Vulnerabilities',
   scenarios: 'Attack scenarios',
   recommendations: 'Recommendations',
-  links: 'Links (scenario ↔ finding ↔ recommendation)',
+  links: 'Links (scenario ↔ vulnerability ↔ recommendation)',
   summary: 'Assessment details (Report page)',
   ignore: '— Ignore —',
 };
@@ -59,7 +59,7 @@ export const FIELDS = {
     priority: 'Priority (1–3)',
   },
   links: {
-    finding: 'Finding reference',
+    finding: 'Vulnerability reference',
     scenario: 'Scenario reference',
     recommendation: 'Recommendation reference',
   },

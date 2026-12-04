@@ -94,8 +94,12 @@ when behaviour changes.
   file (`ref` on findings, scenarios and recommendations, e.g. `VLN.05a`) is shown instead of the
   built one by `findingRef` / `recommendationRef` / `scenarioRef(s)`; changing the category then keeps
   the number, and a duplicate gets a new number without the `ref`.
-- `src/findings/FindingsPage.tsx`, `FindingEditor.tsx`: project picker, list, editor (autosave via
-  `useAutosave`). Shared form fields live in `src/ui/fields.tsx`.
+- `src/findings/FindingsPage.tsx`, `FindingEditor.tsx`: list (column sort: `sortFindings`, kept while
+  the app is open) and editor (autosave via `useAutosave`). Shared form fields live in
+  `src/ui/fields.tsx`; optional fields sit in `OptionalField` (switch, off by default, on when
+  filled, off empties after a confirmation). On screen a finding is a **vulnerability** (EN/FR, slides,
+  exports, docs); code keeps `Finding`. Routes `#/vulnerabilities`, `#/vulnerabilities/<id>`; old
+  `#/findings` links still match.
 - `src/evidence/`: screenshot import (`image.ts`: canvas re-encode, 2560 px cap), `png.ts` chunk
   whitelist (no metadata ever stored), repository (images are sealed vault bytes, metadata separate),
   `EvidencePanel.tsx`. Use `vault.put(…, bytes)` / `vault.getBytes` for binary content.
@@ -163,8 +167,8 @@ when behaviour changes.
   blocked. `EmptyState.tsx`, `OnboardingTip.tsx`.
 - Accessibility: `tests/e2e/a11y.spec.ts` runs axe-core (dev dependency, injected by the test, never
   shipped) on every page in light and dark mode. Add new pages and dialogs to it.
-- `src/settings/`: Settings panels. `src/ui/router.ts`: hash router (`matchRoute`: `#/findings`,
-  `#/findings/<id>`, `#/scenarios`, `#/scenarios/<id>`, `#/recommendations`,
+- `src/settings/`: Settings panels. `src/ui/router.ts`: hash router (`matchRoute`: `#/vulnerabilities`,
+  `#/vulnerabilities/<id>` (old `#/findings…` aliases), `#/scenarios`, `#/scenarios/<id>`, `#/recommendations`,
   `#/recommendations/<id>` (`?from=<findingId>`: back/Done/Delete return to that finding), `#/report`,
   `#/cvss`, `#/settings`).
 - Pure logic lives in plain `.ts` modules with colocated `*.test.ts` files; UI in `.tsx`.

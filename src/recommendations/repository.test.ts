@@ -51,7 +51,7 @@ describe('recommendation repository', () => {
     vault.close();
   });
 
-  it('links findings, and drops the link when the finding is deleted', async () => {
+  it('links vulnerabilities, and drops the link when the vulnerability is deleted', async () => {
     const vault = await readyVault();
     const p = await createProject(vault, 'P');
     const f1 = await createFinding(vault, p.id);
@@ -65,7 +65,7 @@ describe('recommendation repository', () => {
     vault.close();
   });
 
-  it('has its own categories, separate from the finding ones', async () => {
+  it('has its own categories, separate from the vulnerability ones', async () => {
     const vault = await readyVault();
     const p = await createProject(vault, 'P');
     // NET is a finding category, not a recommendation one: it can be added here.

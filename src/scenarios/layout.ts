@@ -638,7 +638,7 @@ function buildSlide(
     });
   }
   views.slice(offset, offset + stepsHere.length).forEach((v, i) => {
-    if (v.missing) warnings.push(`Step ${offset + i + 1} points to a deleted finding.`);
+    if (v.missing) warnings.push(`Step ${offset + i + 1} points to a deleted vulnerability.`);
   });
   return { width: SLIDE_W, height: SLIDE_H, background: c.background, elements, warnings };
 }

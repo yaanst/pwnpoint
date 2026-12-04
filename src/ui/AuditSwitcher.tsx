@@ -10,7 +10,7 @@ import type { Page } from './router';
 
 /** List page of each editor: switching audit while editing goes back to that list. */
 const LIST_OF: Partial<Record<Page['name'], string>> = {
-  finding: '#/findings',
+  finding: '#/vulnerabilities',
   scenario: '#/scenarios',
   recommendation: '#/recommendations',
 };
@@ -208,7 +208,7 @@ export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'
             upsertAudit(p);
             selectAudit(p.id);
             setDialog(null);
-            location.hash = '#/findings';
+            location.hash = '#/vulnerabilities';
           }}
         />
       )}

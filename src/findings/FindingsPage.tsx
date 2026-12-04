@@ -99,13 +99,13 @@ export function FindingsPage({ vault }: { vault: Vault }) {
     <>
       <OnboardingTip />
       <section class="panel" aria-labelledby="findings-title">
-        <h2 id="findings-title">Findings</h2>
+        <h2 id="findings-title">Vulnerabilities</h2>
         {!projectId ? (
           <EmptyState title="Start with an audit">
             <p>
-              Create an audit to start adding findings, start from an Excel workbook (findings,
-              scenarios, recommendations and audit details), or open an audit file saved earlier.
-              Switch audits later from the menu next to PwnPoint, at the top.
+              Create an audit to start adding vulnerabilities, start from an Excel workbook
+              (vulnerabilities, scenarios, recommendations and audit details), or open an audit file
+              saved earlier. Switch audits later from the menu next to PwnPoint, at the top.
             </p>
             <div class="row">
               <NewAudit
@@ -133,7 +133,7 @@ export function FindingsPage({ vault }: { vault: Vault }) {
               <div class="row">
                 <div class="split-button">
                   <button type="button" class="primary" onClick={() => void addFinding('')}>
-                    + New finding
+                    + New vulnerability
                   </button>
                   {categories.length > 0 && (
                     <CategoryMenu
@@ -153,9 +153,9 @@ export function FindingsPage({ vault }: { vault: Vault }) {
             </p>
 
             {findings.length === 0 ? (
-              <EmptyState title="No findings in this audit yet">
+              <EmptyState title="No vulnerabilities in this audit yet">
                 <p>
-                  Add the first one with <strong>+ New finding</strong>. In a finding, paste
+                  Add the first one with <strong>+ New vulnerability</strong>. In a finding, paste
                   screenshots with Ctrl/Cmd+V: their metadata is removed and you can redact them.
                 </p>
               </EmptyState>
@@ -163,12 +163,12 @@ export function FindingsPage({ vault }: { vault: Vault }) {
               <>
                 <p class="muted" data-testid="findings-count">
                   {filtered
-                    ? `Showing ${shown.length} of ${findings.length} findings`
-                    : `${findings.length} finding${findings.length > 1 ? 's' : ''}`}
+                    ? `Showing ${shown.length} of ${findings.length} vulnerabilities`
+                    : `${findings.length} ${findings.length > 1 ? 'vulnerabilities' : 'vulnerability'}`}
                 </p>
                 {shown.length === 0 ? (
                   <p>
-                    No finding matches these filters.{' '}
+                    No vulnerability matches these filters.{' '}
                     <button type="button" class="link" onClick={() => setFilter({})}>
                       Clear filters
                     </button>
@@ -242,7 +242,7 @@ function Filters({
     onChange(next);
   };
   return (
-    <div class="row filters" role="search" aria-label="Filter findings">
+    <div class="row filters" role="search" aria-label="Filter vulnerabilities">
       <label for="filter-text">Search</label>
       <input
         id="filter-text"
@@ -352,7 +352,7 @@ function FindingTable(props: {
             <tr key={f.id} class={`edge-${severity.toLowerCase()}`} data-testid={`row-${ref}`}>
               <td class="ref">{ref}</td>
               <td>
-                <a href={findingHref(f.id)}>{f.title || <em>Untitled finding</em>}</a>
+                <a href={findingHref(f.id)}>{f.title || <em>Untitled vulnerability</em>}</a>
               </td>
               <td>
                 <span class={`badge sev-${severity.toLowerCase()}`}>{severityLabel(severity)}</span>
@@ -433,7 +433,7 @@ function CategoryMenu(props: { categories: Category[]; onPick: (code: string) =>
         }
       }}
     >
-      <summary class="primary" aria-label="New finding in a category">
+      <summary class="primary" aria-label="New vulnerability in a category">
         ▾
       </summary>
       <ul role="list">

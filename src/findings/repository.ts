@@ -134,7 +134,7 @@ export async function removeCategory(
   const used = (await vault.list<{ category?: string }>(store, projectId)).some(
     (r) => r.value.category === code,
   );
-  const what = kind === 'finding' ? 'Findings' : 'Recommendations';
+  const what = kind === 'finding' ? 'Vulnerabilities' : 'Recommendations';
   if (used) throw new Error(`${what} use ${code}: move them to another category first.`);
   const next = { ...project, [field]: (project[field] ?? []).filter((c) => c.code !== code) };
   await vault.put('projects', { id: projectId }, next);

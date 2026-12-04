@@ -136,7 +136,7 @@ function RecommendationEditor(props: {
         <p class="row spread">
           <a href={back}>
             {origin
-              ? `← Back to ${findingRef(origin)} ${origin.title || 'Untitled finding'}`
+              ? `← Back to ${findingRef(origin)} ${origin.title || 'Untitled vulnerability'}`
               : '← Recommendations'}
           </a>
           <button type="button" class="small danger" onClick={() => setAskDelete(true)}>
@@ -231,9 +231,9 @@ function RecommendationEditor(props: {
       </fieldset>
 
       <fieldset class="field">
-        <legend>Findings addressed</legend>
+        <legend>Vulnerabilities addressed</legend>
         {findings.length === 0 ? (
-          <p class="muted">This audit has no findings yet.</p>
+          <p class="muted">This audit has no vulnerabilities yet.</p>
         ) : (
           <ul class="plain-list">
             {findings.map((f) => (
@@ -244,7 +244,7 @@ function RecommendationEditor(props: {
                     checked={r.findingIds.includes(f.id)}
                     onChange={(e) => toggle(f.id, e.currentTarget.checked)}
                   />
-                  <span class="ref">{findingRef(f)}</span> {f.title || 'Untitled finding'}
+                  <span class="ref">{findingRef(f)}</span> {f.title || 'Untitled vulnerability'}
                 </label>{' '}
                 <a href={findingHref(f.id)} class="small" aria-label={`Open ${findingRef(f)}`}>
                   Open

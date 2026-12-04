@@ -46,7 +46,7 @@ describe('buildFindingSlides', () => {
     const [unrated] = slides(finding({ cvss: { ...none } }));
     expect(cells(unrated)).toContain('Not rated');
     expect(cells(unrated)).not.toContain('0.0');
-    expect(unrated?.warnings).toContain('This finding has no CVSS score yet.');
+    expect(unrated?.warnings).toContain('This vulnerability has no CVSS score yet.');
   });
 
   it('shows the description alone without a heading', () => {

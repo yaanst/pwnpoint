@@ -169,9 +169,9 @@ describe('mission file', () => {
       f.status = 'published';
     });
     const e = errors(openMissionFile(bad));
-    expect(e).toContain('Finding 1 title must be text');
-    expect(e).toContain('Finding 1 CVSS AV must be one of: N, A, L, P.');
-    expect(e).toContain('Finding 1 status must be one of: draft, validated.');
+    expect(e).toContain('Vulnerability 1 title must be text');
+    expect(e).toContain('Vulnerability 1 CVSS AV must be one of: N, A, L, P.');
+    expect(e).toContain('Vulnerability 1 status must be one of: draft, validated.');
   });
 
   it('checks references between records and that every image is there', async () => {
@@ -179,7 +179,7 @@ describe('mission file', () => {
     const orphan = await tampered((d) => {
       first(d.findings as Record<string, unknown>[]).projectId = 'nope';
     });
-    expect(errors(openMissionFile(orphan))).toMatch(/Finding 1 belongs to no audit/);
+    expect(errors(openMissionFile(orphan))).toMatch(/Vulnerability 1 belongs to no audit/);
     const dup = await tampered((d) => {
       first(d.scenarios as Record<string, unknown>[]).id = 'f1';
     });
@@ -201,7 +201,7 @@ describe('mission file', () => {
     const bad = await tampered((d) => {
       first(d.findings as Record<string, unknown>[]).ref = ' x\n';
     });
-    expect(errors(openMissionFile(bad))).toMatch(/Finding 1 reference must be short text/);
+    expect(errors(openMissionFile(bad))).toMatch(/Vulnerability 1 reference must be short text/);
     const twice = await tampered((d) => {
       const f = first(d.findings as Record<string, unknown>[]);
       f.ref = 'VLN.05a';
@@ -223,7 +223,7 @@ describe('mission file', () => {
     expect(Object.keys(first(p.findings))).not.toContain('html');
   });
 
-  it('keeps finding categories and moves each category counter past its numbers', async () => {
+  it('keeps vulnerability categories and moves each category counter past its numbers', async () => {
     const file = await tampered((d) => {
       const p = first(d.projects as Record<string, unknown>[]);
       p.categories = [{ code: 'CLOUD', name: 'Cloud' }];
@@ -260,7 +260,7 @@ describe('mission file', () => {
     expect(text).toMatch(/Audit 1 category 1 has an invalid category code/);
     expect(text).toMatch(/uses the code NET twice/);
     expect(text).toMatch(/category counter has an invalid category code/);
-    expect(text).toMatch(/Finding 1 has an invalid category code/);
+    expect(text).toMatch(/Vulnerability 1 has an invalid category code/);
   });
 
   it('still reads version 1 files, plain and encrypted', async () => {
@@ -357,7 +357,7 @@ describe('mission file', () => {
     const text = errors(openMissionFile(bad));
     expect(text).toMatch(/Recommendation 1 cost must be 1, 2 or 3/);
     expect(text).toMatch(/category NET, which its audit does not have/);
-    expect(text).toMatch(/linked to a finding that is not in its audit/);
+    expect(text).toMatch(/linked to a vulnerability that is not in its audit/);
   });
 
   it('keeps mission details and refuses malformed ones', async () => {
@@ -406,7 +406,7 @@ describe('mission file', () => {
     const bad = await tampered((d) => {
       first(d.findings as Record<string, unknown>[]).cvssEnv = { CR: 'X', MZ: 'A' };
     });
-    expect(errors(openMissionFile(bad))).toContain('Finding 1 CVSS CR must be one of: H, M, L.');
+    expect(errors(openMissionFile(bad))).toContain('Vulnerability 1 CVSS CR must be one of: H, M, L.');
   });
 
   it('keeps whether the CVSS was set, and refuses anything but true or false', async () => {
@@ -419,7 +419,7 @@ describe('mission file', () => {
     const bad = await tampered((d) => {
       first(d.findings as Record<string, unknown>[]).cvssRated = 'yes';
     });
-    expect(errors(openMissionFile(bad))).toContain('Finding 1 CVSS set must be true or false.');
+    expect(errors(openMissionFile(bad))).toContain('Vulnerability 1 CVSS set must be true or false.');
   });
 
   it('refuses images that are not PNG', async () => {

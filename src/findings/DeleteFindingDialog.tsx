@@ -10,13 +10,13 @@ export function DeleteFindingDialog(props: {
   return (
     <ConfirmDialog
       title={`Delete ${ref}?`}
-      confirmLabel="Delete finding"
+      confirmLabel="Delete vulnerability"
       danger
       onConfirm={props.onConfirm}
       onCancel={props.onCancel}
     >
       <p>
-        <strong>{props.finding.title || 'Untitled finding'}</strong> will be deleted from this
+        <strong>{props.finding.title || 'Untitled vulnerability'}</strong> will be deleted from this
         browser. This cannot be undone.
       </p>
       <p>The number {ref} will not be reused, so references in reports already sent stay valid.</p>

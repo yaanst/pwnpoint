@@ -101,7 +101,7 @@ describe('evidence repository', () => {
     vault.close();
   });
 
-  it('copies evidence with a duplicated finding and deletes it with its finding', async () => {
+  it('copies evidence with a duplicated vulnerability and deletes it with its vulnerability', async () => {
     const { vault, finding, target } = await setup();
     await addEvidence(vault, target, image('IMG-A'), 'cap');
     const copy = await duplicateFinding(vault, finding);

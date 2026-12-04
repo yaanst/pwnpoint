@@ -90,7 +90,7 @@ describe('severity', () => {
 });
 
 describe('Not rated and Info', () => {
-  it('a new finding is not rated until its CVSS is set; 0.0 set on purpose is Info', () => {
+  it('a new vulnerability is not rated until its CVSS is set; 0.0 set on purpose is Info', () => {
     const fresh = finding(1);
     expect(isCvssRated(fresh)).toBe(false);
     expect(findingSeverity(fresh)).toBe('NotRated');
@@ -102,7 +102,7 @@ describe('Not rated and Info', () => {
     expect(severityLabel('High')).toBe('High');
   });
 
-  it('reads findings saved before the flag: rated when they score above 0', () => {
+  it('reads vulnerabilities saved before the flag: rated when they score above 0', () => {
     expect(isCvssRated(finding(1, { cvss: { ...medium } }))).toBe(true);
     expect(isCvssRated(finding(1))).toBe(false);
     // Cleared on purpose: not rated, whatever the metrics.
@@ -117,7 +117,7 @@ describe('Not rated and Info', () => {
 
   it('cannot be validated while not rated', () => {
     expect(findingProblems(finding(1, { title: 'x' }))).toEqual([
-      'Score the finding with CVSS (all impacts None gives 0.0, Info).',
+      'Score the vulnerability with CVSS (all impacts None gives 0.0, Info).',
     ]);
     expect(findingProblems(finding(1, { title: 'x', cvssRated: true }))).toEqual([]);
   });

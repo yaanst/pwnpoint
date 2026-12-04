@@ -37,14 +37,14 @@ export function ScenariosPage({ vault }: { vault: Vault }) {
     <section class="panel" aria-labelledby="scenarios-title">
       <h2 id="scenarios-title">Attack scenarios</h2>
       <p class="muted">
-        Chain findings and techniques into the path an attacker would follow, shown as a flow on one
-        slide.
+        Chain vulnerabilities and techniques into the path an attacker would follow, shown as a flow
+        on one slide.
       </p>
       {projects.length === 0 || !projectId ? (
         <EmptyState title="No audit yet">
           <p>
-            Create an audit on the <a href="#/findings">Findings</a> page first, then come back to
-            chain its findings.
+            Create an audit on the <a href="#/vulnerabilities">Vulnerabilities</a> page first, then
+            come back to chain its vulnerabilities.
           </p>
         </EmptyState>
       ) : (
@@ -57,9 +57,9 @@ export function ScenariosPage({ vault }: { vault: Vault }) {
           {scenarios.length === 0 ? (
             <EmptyState title="No scenarios in this audit yet">
               <p>
-                Start one with <strong>+ New scenario</strong>, then add its steps: findings of this
-                project or free techniques (with an optional MITRE ATT&amp;CK id). Mark the steps
-                whose fix breaks the chain.
+                Start one with <strong>+ New scenario</strong>, then add its steps: vulnerabilities
+                of this project or free techniques (with an optional MITRE ATT&amp;CK id). Mark the
+                steps whose fix breaks the chain.
               </p>
             </EmptyState>
           ) : (
@@ -135,8 +135,8 @@ export function DeleteScenarioDialog(props: {
       onCancel={props.onCancel}
     >
       <p>
-        <strong>{props.scenario.title || 'Untitled scenario'}</strong> will be deleted. Its findings
-        are kept. This cannot be undone.
+        <strong>{props.scenario.title || 'Untitled scenario'}</strong> will be deleted. Its
+        vulnerabilities are kept. This cannot be undone.
       </p>
     </ConfirmDialog>
   );

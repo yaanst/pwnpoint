@@ -50,7 +50,7 @@ export function AppearanceSettings() {
           Show the welcome tip again
         </button>
         <span role="status" class="muted">
-          {tipHidden ? '' : 'The tip is shown on the Findings page.'}
+          {tipHidden ? '' : 'The tip is shown on the Vulnerabilities page.'}
         </span>
       </p>
     </section>

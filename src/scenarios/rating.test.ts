@@ -30,7 +30,7 @@ describe('scenarioSeverity', () => {
   });
 });
 
-describe('finding exploitability and impact', () => {
+describe('vulnerability exploitability and impact', () => {
   it('bands the CVSS sub-scores into 5 levels', () => {
     const e = (v: string) => findingExploitability({ cvss: cvss(v) });
     expect(e('AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H')).toBe(5); // 3.9
@@ -75,7 +75,7 @@ describe('suggestRating', () => {
     expect(suggestRating(steps, all)).toEqual({ exploitability: 3, impact: 5 });
   });
 
-  it('suggests nothing without findings, and ignores deleted ones', () => {
+  it('suggests nothing without vulnerabilities, and ignores deleted ones', () => {
     expect(suggestRating([techniqueStep('t')], all)).toBeUndefined();
     expect(suggestRating([findingStep('x', 'gone')], all)).toBeUndefined();
     expect(suggestRating([findingStep('x', 'gone'), findingStep('m', 'mid')], all)).toEqual({

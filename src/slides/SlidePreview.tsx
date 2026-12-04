@@ -69,8 +69,8 @@ export function SlidePreview({ vault, finding }: { vault: Vault; finding: Findin
                 images={urls}
                 label={
                   i === 0
-                    ? `Slide preview of ${finding.title || 'this finding'}`
-                    : `Continuation slide ${i + 1} of ${finding.title || 'this finding'}`
+                    ? `Slide preview of ${finding.title || 'this vulnerability'}`
+                    : `Continuation slide ${i + 1} of ${finding.title || 'this vulnerability'}`
                 }
               />
             </div>

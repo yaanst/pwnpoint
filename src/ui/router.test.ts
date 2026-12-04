@@ -15,6 +15,9 @@ describe('routeFromHash', () => {
 describe('matchRoute', () => {
   it.each([
     ['/', { name: 'findings' }],
+    ['/vulnerabilities', { name: 'findings' }],
+    ['/vulnerabilities/abc-123', { name: 'finding', id: 'abc-123' }],
+    // Addresses from before the rename still work.
     ['/findings', { name: 'findings' }],
     ['/findings/abc-123', { name: 'finding', id: 'abc-123' }],
     ['/scenarios', { name: 'scenarios' }],
@@ -36,7 +39,7 @@ describe('matchRoute', () => {
     expect(matchRoute(route)).toEqual(page);
   });
 
-  it('round-trips finding links', () => {
+  it('round-trips vulnerability links', () => {
     const id = 'id with/slash';
     expect(matchRoute(routeFromHash(findingHref(id)))).toEqual({ name: 'finding', id });
     expect(matchRoute(routeFromHash(scenarioHref(id)))).toEqual({ name: 'scenario', id });

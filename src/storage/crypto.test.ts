@@ -97,7 +97,7 @@ describe('seal / open', () => {
 
   it('binds a ciphertext to its context, so records cannot be swapped', async () => {
     const { key } = await createKeyring('k', FAST);
-    const sealed = await seal(key, bytes('finding A'), 'findings/A');
+    const sealed = await seal(key, bytes('vulnerability A'), 'findings/A');
     await expect(open(key, sealed, 'findings/B')).rejects.toBeInstanceOf(DecryptionError);
   });
 

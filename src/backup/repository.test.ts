@@ -33,7 +33,7 @@ async function readyVault() {
   return vault;
 }
 
-/** A project with one finding, one image and a scenario using the finding. */
+/** A project with one vulnerability, one image and a scenario using the vulnerability. */
 async function seed(vault: Vault, name = 'ACME') {
   const p = await createProject(vault, name);
   const f = await createFinding(vault, p.id);
@@ -63,7 +63,7 @@ async function roundTrip(vault: Vault, scope: { projectId: string } | 'all') {
 const opts = { theme: false, reencode: fakeReencode };
 
 describe('backup repository', () => {
-  it('collects one project with its findings, images and scenarios', async () => {
+  it('collects one project with its vulnerabilities, images and scenarios', async () => {
     const vault = await readyVault();
     const { p } = await seed(vault);
     await seed(vault, 'Other');
@@ -114,7 +114,7 @@ describe('backup repository', () => {
     const findings = await listFindings(vault, p.id);
     expect(findings.map((x) => x.title)).toEqual(['SQL injection']);
     expect(await getFinding(vault, extra.id)).toBeUndefined();
-    // The counter is the file's: the deleted finding's number may come back (file is the truth).
+    // The counter is the file's: the deleted vulnerability's number may come back (file is the truth).
     expect((await listProjects(vault)).length).toBe(1);
   });
 

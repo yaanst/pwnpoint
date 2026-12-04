@@ -163,7 +163,7 @@ export function scenarioProblems(s: Scenario, findings: Map<string, Finding>): s
   s.steps.forEach((step, i) => {
     const v = stepView(step, findings);
     if (v.missing)
-      problems.push(`Step ${i + 1} points to a deleted finding. Replace or remove it.`);
+      problems.push(`Step ${i + 1} points to a deleted vulnerability. Replace or remove it.`);
     if (step.kind === 'technique' && !v.title)
       problems.push(`Step ${i + 1} has no technique name.`);
     if (step.chainBreaker && branching && canBypass(succ, i)) {

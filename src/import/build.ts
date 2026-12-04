@@ -360,7 +360,7 @@ export function buildPlan(
     mapping.keepRefs ? (fTable?.rows.map(([, v]) => text(v, 'category')) ?? []) : [],
     'finding',
   );
-  const findings = keyed('finding', fTable, (row, v, base): PlannedFinding => {
+  const findings = keyed('vulnerability', fTable, (row, v, base): PlannedFinding => {
     const label = base.ref ?? `row ${row}`;
     let cvss: BaseMetrics = { ...DEFAULT_CVSS };
     const vector = text(v, 'vector');
@@ -382,14 +382,14 @@ export function buildPlan(
     }
     if (missing.length) {
       problem(
-        `Finding ${label}: CVSS ${missing.join(', ')} missing or invalid. Set it in PwnPoint.`,
+        `Vulnerability ${label}: CVSS ${missing.join(', ')} missing or invalid. Set it in PwnPoint.`,
       );
     } else {
       const wanted = SEVERITY_WORDS[normalize(text(v, 'severity'))];
       const computed = calculateBaseScore(cvss).severity;
       if (wanted && wanted !== computed) {
         problem(
-          `Finding ${label}: the file says ${text(v, 'severity')}, the CVSS vector gives ${computed}.`,
+          `Vulnerability ${label}: the file says ${text(v, 'severity')}, the CVSS vector gives ${computed}.`,
         );
       }
     }
@@ -507,11 +507,11 @@ export function buildPlan(
       }
       return item;
     };
-    const f = look('finding', fByKey, 'finding');
+    const f = look('finding', fByKey, 'vulnerability');
     const s = look('scenario', sByKey, 'scenario');
     const r = look('recommendation', rByKey, 'recommendation');
     if (!f) {
-      if ((s || r) && !reported) problem(`${where}: no finding, so this link is skipped.`);
+      if ((s || r) && !reported) problem(`${where}: no vulnerability, so this link is skipped.`);
       continue;
     }
     if (s && !s.findingKeys.includes(f.key)) {

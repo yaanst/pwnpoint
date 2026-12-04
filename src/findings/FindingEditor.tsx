@@ -48,9 +48,9 @@ export function FindingEditorPage({ vault, id }: { vault: Vault; id: string }) {
   if (finding === null) {
     return (
       <div class="panel" role="alert">
-        <h2>Finding not found</h2>
+        <h2>Vulnerability not found</h2>
         <p>
-          It may have been deleted. <a href="#/findings">Back to findings</a>
+          It may have been deleted. <a href="#/vulnerabilities">Back to vulnerabilities</a>
         </p>
       </div>
     );
@@ -83,13 +83,13 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
       <article class="editor" aria-labelledby="finding-heading">
         <header class="editor-head">
           <p class="row spread">
-            <a href="#/findings">← Findings</a>
+            <a href="#/vulnerabilities">← Vulnerabilities</a>
             <button type="button" class="small danger" onClick={() => setAskDelete(true)}>
-              Delete finding
+              Delete vulnerability
             </button>
           </p>
           <h2 id="finding-heading">
-            <span class="ref">{findingRef(f)}</span> {f.title || 'Untitled finding'}
+            <span class="ref">{findingRef(f)}</span> {f.title || 'Untitled vulnerability'}
           </h2>
           <p class="row">
             <span class={`badge sev-${severity.toLowerCase()}`} data-testid="finding-severity">
@@ -316,7 +316,7 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
             onConfirm={() => {
               autosave.cancel(); // otherwise the pending save would bring it back
               void deleteFinding(vault, f.id).then(() => {
-                location.hash = '#/findings';
+                location.hash = '#/vulnerabilities';
               });
             }}
           />
@@ -402,7 +402,7 @@ function CategoryField(props: {
         )}
       </select>
       <p id="f-category-hint" class="hint">
-        Changing the category gives the finding the next number in that category.
+        Changing the category gives the vulnerability the next number in that category.
       </p>
       <p role="status" class="muted" data-testid="category-status">
         {message}
