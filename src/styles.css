@@ -1608,3 +1608,8 @@ th[aria-sort] .sort-mark {
     transition: none;
   }
 }
+
+/* The Edit / Preview switch stays on the right, also when the label is visually hidden. */
+.field-head > button {
+  margin-left: auto;
+}
