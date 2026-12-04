@@ -67,7 +67,7 @@ export async function openWithNewVault(page: import('@playwright/test').Page): P
 
 /** The first screen once the vault is ready. */
 export const appHome = (page: import('@playwright/test').Page) =>
-  page.getByRole('heading', { name: 'Findings', level: 2 });
+  page.getByRole('heading', { name: 'Vulnerabilities', level: 2 });
 
 /** Creates an audit from the menu next to "PwnPoint" (it becomes the current one). */
 export async function createAudit(page: import('@playwright/test').Page, name: string) {
@@ -77,4 +77,11 @@ export async function createAudit(page: import('@playwright/test').Page, name: s
   await dialog.getByLabel('Audit name').fill(name);
   await dialog.getByRole('button', { name: 'Create audit' }).click();
   await expect(page.getByRole('button', { name: `Audit: ${name}` })).toBeVisible();
+}
+
+/** Switches an optional vulnerability field on (its switch is off by default), once. */
+export async function showField(page: import('@playwright/test').Page, name: string) {
+  const sw = page.getByRole('switch', { name, exact: true });
+  if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
 }

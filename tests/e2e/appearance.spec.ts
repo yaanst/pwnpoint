@@ -32,7 +32,9 @@ test('the colour mode follows the system, and a choice in Settings sticks', asyn
 test('the welcome tip can be hidden and shown again', async ({ page }) => {
   await openWithNewVault(page);
   const tip = page.getByRole('complementary', { name: 'How PwnPoint works' });
-  await expect(tip).toContainText('How PwnPoint works: audit → findings → scenarios → report.');
+  await expect(tip).toContainText(
+    'How PwnPoint works: audit → vulnerabilities → scenarios → report.',
+  );
   // One line; the steps open on demand.
   await expect(tip.getByText('Create an audit from the menu next to PwnPoint')).toBeHidden();
   await tip.getByText('How PwnPoint works:').click();
@@ -44,11 +46,11 @@ test('the welcome tip can be hidden and shown again', async ({ page }) => {
   await page.reload();
   await page.getByLabel('Passphrase').fill(TEST_PASSPHRASE);
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.getByRole('heading', { name: 'Findings', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vulnerabilities', level: 2 })).toBeVisible();
   await expect(tip).toBeHidden();
 
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Show the welcome tip again' }).click();
-  await page.getByRole('link', { name: 'Findings' }).click();
+  await page.getByRole('link', { name: 'Vulnerabilities' }).click();
   await expect(tip).toBeVisible();
 });

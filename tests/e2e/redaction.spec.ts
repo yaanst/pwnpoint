@@ -5,7 +5,7 @@ import { expect, openWithNewVault, test, createAudit } from './fixtures';
 async function setup(page: Page) {
   await openWithNewVault(page);
   await createAudit(page, 'ACME');
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await expect(page.getByRole('heading', { name: /VLN\.01/ })).toBeVisible();
   await page.evaluate(async () => {
     const c = document.createElement('canvas');

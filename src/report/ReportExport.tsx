@@ -141,8 +141,8 @@ export function ReportExport(props: { vault: Vault; project: Project; scenarios:
       </p>
       {drafts > 0 && (
         <p class="hint" data-testid="report-drafts">
-          {drafts} draft finding{drafts > 1 ? 's are' : ' is'} not in the report: only validated
-          vulnerabilities are.
+          {drafts} draft {drafts > 1 ? 'vulnerabilities are' : 'vulnerability is'} not in the
+          report: only validated vulnerabilities are.
         </p>
       )}
       {flagged.length > 0 && (

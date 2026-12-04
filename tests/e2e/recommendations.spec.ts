@@ -2,10 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, openWithNewVault, test, createAudit } from './fixtures';
 
 async function addFinding(page: Page, title: string) {
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await page.getByLabel('Title', { exact: true }).fill(title);
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
 }
 
 const row = (page: Page, ref: string) => page.getByTestId(`row-${ref}`);
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
   await addFinding(page, 'Printer stores scans'); // VLN.02
 });
 
-test('creates a recommendation, rates it and links it to findings', async ({ page }) => {
+test('creates a recommendation, rates it and links it to vulnerabilities', async ({ page }) => {
   await page.getByRole('link', { name: 'Recommendations' }).click();
   await expect(page.getByText('No recommendations in this audit yet')).toBeVisible();
   await page.getByLabel('Category for new recommendations').selectOption('HAR');
@@ -45,12 +45,12 @@ test('creates a recommendation, rates it and links it to findings', async ({ pag
   await expect(r).toContainText('Heavy project');
 });
 
-test('links recommendations from the finding editor, and unlinks deleted findings', async ({
+test('links recommendations from the vulnerability editor, and unlinks deleted vulnerabilities', async ({
   page,
 }) => {
   await page.getByRole('link', { name: 'Printer stores scans' }).click();
   await expect(page.getByRole('heading', { name: /VLN\.02/ })).toBeVisible();
-  await page.getByRole('button', { name: '+ New recommendation for this finding' }).click();
+  await page.getByRole('button', { name: '+ New recommendation for this vulnerability' }).click();
   await expect(page.getByRole('heading', { name: /REC\.01/ })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /VLN\.02/ })).toBeChecked();
   await page.getByLabel('Title', { exact: true }).fill('Disable local storage on printers');
@@ -66,7 +66,7 @@ test('links recommendations from the finding editor, and unlinks deleted finding
   await page.getByRole('button', { name: '+ New recommendation' }).click();
   await page.getByLabel('Title', { exact: true }).fill('Awareness training');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: 'Findings', exact: true }).click();
+  await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
   await page.getByRole('link', { name: 'SMBv1 enabled' }).click();
   await expect(page.getByRole('heading', { name: /VLN\.01/ })).toBeVisible();
   await page
@@ -92,9 +92,9 @@ test('links recommendations from the finding editor, and unlinks deleted finding
   await expect(row(page, 'REC.ORG.01').locator('td').nth(2)).toHaveText('—');
 
   // Deleting VLN.02 removes it from the recommendation.
-  await page.getByRole('link', { name: 'Findings', exact: true }).click();
+  await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
   await page.getByRole('button', { name: 'Delete VLN.02' }).click();
-  await page.getByRole('button', { name: 'Delete finding' }).click();
+  await page.getByRole('button', { name: 'Delete vulnerability' }).click();
   await page.getByRole('link', { name: 'Recommendations' }).click();
   await expect(row(page, 'REC.HAR.01').locator('td').nth(2)).toHaveText('VLN.01');
 });
@@ -114,9 +114,9 @@ test('has its own categories', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /REC\.IAM\.01/ })).toBeVisible();
 });
 
-test('a recommendation created from a finding goes back to it', async ({ page }) => {
+test('a recommendation created from a vulnerability goes back to it', async ({ page }) => {
   await page.getByRole('link', { name: 'Printer stores scans' }).click();
-  await page.getByRole('button', { name: '+ New recommendation for this finding' }).click();
+  await page.getByRole('button', { name: '+ New recommendation for this vulnerability' }).click();
   await expect(page.getByRole('heading', { name: /REC\.01/ })).toBeVisible();
   await expect(
     page.getByRole('link', { name: '← Back to VLN.02 Printer stores scans' }),
@@ -138,7 +138,7 @@ test('a recommendation created from a finding goes back to it', async ({ page })
 
 test('switching audit from an editor goes to the list of the other audit', async ({ page }) => {
   await createAudit(page, 'Globex');
-  await expect(page.getByText('No findings in this audit yet')).toBeVisible();
+  await expect(page.getByText('No vulnerabilities in this audit yet')).toBeVisible();
   await page.getByRole('button', { name: /^Audit:/ }).click();
   await page.getByRole('button', { name: 'ACME' }).click();
   await page.getByRole('link', { name: 'SMBv1 enabled' }).click();
@@ -146,7 +146,7 @@ test('switching audit from an editor goes to the list of the other audit', async
 
   await page.getByRole('button', { name: /^Audit:/ }).click();
   await page.getByRole('button', { name: 'Globex' }).click();
-  await expect(page.getByText('No findings in this audit yet')).toBeVisible();
+  await expect(page.getByText('No vulnerabilities in this audit yet')).toBeVisible();
   await page.getByRole('link', { name: 'Scenarios' }).click();
   await expect(page.getByRole('button', { name: 'Audit: Globex' })).toBeVisible();
 });

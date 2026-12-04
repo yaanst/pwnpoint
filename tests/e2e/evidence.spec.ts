@@ -4,7 +4,7 @@ import { expect, openWithNewVault, test, TEST_PASSPHRASE, createAudit } from './
 async function openNewFinding(page: Page) {
   await openWithNewVault(page);
   await createAudit(page, 'ACME');
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await expect(page.getByRole('heading', { name: /VLN\.01/ })).toBeVisible();
 }
 

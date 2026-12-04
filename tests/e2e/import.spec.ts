@@ -34,19 +34,19 @@ test('starts an audit from an Excel workbook, with the file references', async (
   await dialog.getByRole('button', { name: 'Next: review' }).click();
 
   const counts = dialog.getByTestId('import-counts');
-  await expect(counts).toContainText('4 findings');
+  await expect(counts).toContainText('4 vulnerabilities');
   await expect(counts).toContainText('2 scenarios');
   await expect(counts).toContainText('3 recommendations');
   await expect(dialog.getByTestId('import-order-warning')).toContainText('1 scenario flagged');
   await expect(dialog.getByTestId('import-problems')).toContainText(
-    'Finding VLN.05a: the file says Low, the CVSS vector gives Medium.',
+    'Vulnerability VLN.05a: the file says Low, the CVSS vector gives Medium.',
   );
   await dialog.getByRole('button', { name: 'Import' }).click();
   await expect(dialog).toBeHidden();
 
   await expect(page.getByRole('button', { name: 'Audit: Example 2026' })).toBeVisible();
   await expect(
-    page.getByText(/Imported 4 findings, 2 scenarios and 3 recommendations/),
+    page.getByText(/Imported 4 vulnerabilities, 2 scenarios and 3 recommendations/),
   ).toBeVisible();
   await expect(refs(page)).toHaveCount(4);
   await expect(page.getByTestId('row-VLN.05a')).toContainText('Draft');

@@ -1,8 +1,15 @@
-import { expect, openWithNewVault, test, TEST_PASSPHRASE, createAudit } from './fixtures';
+import {
+  expect,
+  openWithNewVault,
+  test,
+  TEST_PASSPHRASE,
+  createAudit,
+  showField,
+} from './fixtures';
 
 const XSS = '<img src=x onerror="document.title=\'pwned\'">';
 
-test('creates an audit and a finding, edits every field, and keeps it after a reload', async ({
+test('creates an audit and a vulnerability, edits every field, and keeps it after a reload', async ({
   page,
 }) => {
   await openWithNewVault(page);
@@ -11,21 +18,26 @@ test('creates an audit and a finding, edits every field, and keeps it after a re
   await page.getByRole('button', { name: 'Create audit' }).click();
   await expect(page.getByRole('button', { name: 'Audit: ACME internal 2026' })).toBeVisible();
 
-  await page.getByRole('button', { name: '+ New finding' }).click();
-  await expect(page.getByRole('heading', { name: /VLN\.01 Untitled finding/ })).toBeVisible();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
+  await expect(page.getByRole('heading', { name: /VLN\.01 Untitled vulnerability/ })).toBeVisible();
 
   await page.getByLabel('Title', { exact: true }).fill('Kerberoastable service account');
+  await showField(page, 'Affected assets');
   await page.getByLabel('Affected assets').fill('dc01.acme.local\n\nsvc-sql');
+  await showField(page, 'Description');
   await page
     .getByLabel('Description', { exact: true })
     .fill(`Uses **RC4** and \`svc-sql\`.\n${XSS}`);
+  await showField(page, 'Impact');
   await page.getByLabel('Impact', { exact: true }).fill('- Domain compromise');
+  await showField(page, 'Steps to reproduce');
   await page.getByRole('button', { name: '+ Add step' }).click();
   await page.getByRole('button', { name: '+ Add step' }).click();
   await page.getByRole('textbox', { name: 'Step 1' }).fill('Request TGS');
   await page.getByRole('textbox', { name: 'Step 2' }).fill('Crack offline');
   await page.getByRole('button', { name: 'Move step 2 up' }).click();
   await expect(page.getByRole('textbox', { name: 'Step 1' })).toHaveValue('Crack offline');
+  await showField(page, 'References');
   await page.getByLabel('References').fill('https://attack.mitre.org/techniques/T1558/003/');
   for (const metric of ['Confidentiality', 'Integrity', 'Availability']) {
     await page
@@ -57,7 +69,7 @@ test('creates an audit and a finding, edits every field, and keeps it after a re
   await expect(page.getByRole('textbox', { name: 'Step 2' })).toHaveValue('Request TGS');
   await expect(page.getByTestId('cvss-score')).toHaveText('9.8');
 
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
   const item = page.getByTestId('row-VLN.01');
   await expect(item).toContainText('Kerberoastable service account');
   await expect(item).toContainText('Critical');
@@ -68,12 +80,12 @@ test('requires a title before validating, and a justification for a severity ove
 }) => {
   await openWithNewVault(page);
   await createAudit(page, 'P');
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
 
   await expect(page.getByRole('heading', { name: /VLN\.01/ })).toBeVisible(); // editor is open
   await page.getByLabel('Status', { exact: true }).selectOption('validated');
   await expect(page.getByRole('alert')).toContainText('Add a title.');
-  await expect(page.getByRole('alert')).toContainText('Score the finding with CVSS');
+  await expect(page.getByRole('alert')).toContainText('Score the vulnerability with CVSS');
   await expect(page.getByLabel('Status', { exact: true })).toHaveValue('draft');
 
   await page.getByLabel('Override the severity').check();
@@ -88,10 +100,10 @@ test('requires a title before validating, and a justification for a severity ove
   await expect(page.getByLabel('Status', { exact: true })).toHaveValue('validated');
 });
 
-test('a new finding is not rated until its CVSS is set; 0.0 is Info', async ({ page }) => {
+test('a new vulnerability is not rated until its CVSS is set; 0.0 is Info', async ({ page }) => {
   await openWithNewVault(page);
   await createAudit(page, 'P');
-  await page.getByRole('button', { name: '+ New finding' }).click();
+  await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await page.getByLabel('Title', { exact: true }).fill('Verbose banner');
 
   await expect(page.getByTestId('finding-severity')).toHaveText('Not rated');
@@ -107,7 +119,7 @@ test('a new finding is not rated until its CVSS is set; 0.0 is Info', async ({ p
   await expect(page.getByTestId('cvss-score')).toHaveText('0.0');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
   await expect(page.getByTestId('row-VLN.01')).toContainText('Info');
   await expect(page.getByTestId('row-VLN.01')).toContainText('0.0');
 
@@ -115,7 +127,7 @@ test('a new finding is not rated until its CVSS is set; 0.0 is Info', async ({ p
   await page.getByRole('button', { name: 'Clear score' }).click();
   await expect(page.getByTestId('finding-severity')).toHaveText('Not rated');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: '← Findings' }).click();
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
   await expect(page.getByTestId('row-VLN.01')).toContainText('Not rated');
   await expect(page.getByTestId('row-VLN.01')).toContainText('—');
 });

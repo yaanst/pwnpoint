@@ -134,8 +134,9 @@ export function ProjectExport({
           Include attack scenarios
         </label>
         <p class="muted small-text">
-          {selected.length} of {findings.length} finding{findings.length === 1 ? '' : 's'} will be
-          exported, ordered by severity.
+          {selected.length} of {findings.length}{' '}
+          {findings.length === 1 ? 'vulnerability' : 'vulnerabilities'} will be exported, ordered by
+          severity.
         </p>
         <div class="row">
           {button('pptx', 'Download deck (.pptx)')}

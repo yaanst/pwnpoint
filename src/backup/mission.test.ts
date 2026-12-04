@@ -406,7 +406,9 @@ describe('mission file', () => {
     const bad = await tampered((d) => {
       first(d.findings as Record<string, unknown>[]).cvssEnv = { CR: 'X', MZ: 'A' };
     });
-    expect(errors(openMissionFile(bad))).toContain('Vulnerability 1 CVSS CR must be one of: H, M, L.');
+    expect(errors(openMissionFile(bad))).toContain(
+      'Vulnerability 1 CVSS CR must be one of: H, M, L.',
+    );
   });
 
   it('keeps whether the CVSS was set, and refuses anything but true or false', async () => {
@@ -419,7 +421,9 @@ describe('mission file', () => {
     const bad = await tampered((d) => {
       first(d.findings as Record<string, unknown>[]).cvssRated = 'yes';
     });
-    expect(errors(openMissionFile(bad))).toContain('Vulnerability 1 CVSS set must be true or false.');
+    expect(errors(openMissionFile(bad))).toContain(
+      'Vulnerability 1 CVSS set must be true or false.',
+    );
   });
 
   it('refuses images that are not PNG', async () => {
