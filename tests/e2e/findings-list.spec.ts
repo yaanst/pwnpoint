@@ -144,10 +144,11 @@ test('optional fields: off by default, on when filled, off empties after asking'
   await dialog.getByRole('button', { name: 'Remove' }).click();
   await expect(assets).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByLabel('Affected assets')).toHaveCount(0);
-  await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.reload();
-  await page.getByLabel('Passphrase').fill('correct horse battery staple');
-  await page.getByRole('button', { name: 'Unlock' }).click();
+  // Back to the list (it waits for pending saves), then open it again: the field stays empty.
+  // A reload right away could beat the autosave, which reads "All changes saved" until it starts.
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
+  await expect(page.getByTestId('row-VLN.01')).toBeVisible();
+  await page.getByRole('link', { name: 'Weak TLS on VPN' }).click();
   await expect(page.getByRole('switch', { name: 'Affected assets', exact: true })).toHaveAttribute(
     'aria-checked',
     'false',
