@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { LineElement, RectElement, Slide } from '../slides/layout';
-import { fakeMeasure } from '../slides/testing';
-import { DEFAULT_THEME } from '../slides/theme';
 import { scenarioMarkdown } from '../export/markdown';
-import { layoutScenario } from './layout';
+import { scenarioSlidesOf, texts } from '../report/testing';
 import { newScenario, type Scenario, type ScenarioStep, techniqueStep } from './model';
 
 const flags = vi.hoisted(() => ({ scenarioBranches: true }));
@@ -20,9 +18,11 @@ const scenario = (steps: ScenarioStep[]): Scenario => ({
   title: 'Two ways in',
   steps,
 });
-// Node outlines are the rectangles with a stroke; arrows are lines with an arrowhead.
-const nodes = (s: Slide) =>
-  s.elements.filter((e): e is RectElement => e.kind === 'rect' && e.stroke !== undefined);
+// Step boxes are the outlined rectangles drawn after the title of the attack path.
+const nodes = (s: Slide) => {
+  const from = s.elements.findIndex((e) => e.kind === 'text' && e.role === 'main-scenario');
+  return s.elements.filter((e, i): e is RectElement => i > from && e.kind === 'rect' && !!e.stroke);
+};
 const arrows = (s: Slide) =>
   s.elements.filter((e): e is LineElement => e.kind === 'line' && !!e.arrowEnd);
 
@@ -38,10 +38,9 @@ const twoRoutes = () =>
 describe('branching scenario layout', () => {
   it('draws the steps in columns, left to right, with one arrow per link', () => {
     flags.scenarioBranches = true;
-    const layout = layoutScenario(twoRoutes(), new Map(), DEFAULT_THEME, fakeMeasure);
-    expect(layout.blocked).toBe(false);
-    expect(layout.slides).toHaveLength(1);
-    const slide = layout.slides[0] as Slide;
+    const slides = scenarioSlidesOf(twoRoutes());
+    expect(slides).toHaveLength(1);
+    const slide = slides[0] as Slide;
     const [phish, rdp, user, admin] = nodes(slide);
     expect(phish?.x).toBe(rdp?.x); // both are starting steps
     expect(user?.x).toBeGreaterThan(phish?.x ?? 0);
@@ -62,32 +61,39 @@ describe('branching scenario layout', () => {
 
   it('keeps the snake layout for a plain chain, and while the feature is off', () => {
     const chain = scenario([step('a', 'A'), step('b', 'B'), step('c', 'C')]);
-    expect(
-      arrows(layoutScenario(chain, new Map(), DEFAULT_THEME, fakeMeasure).slides[0] as Slide),
-    ).toHaveLength(2);
+    expect(arrows(scenarioSlidesOf(chain)[0] as Slide)).toHaveLength(2);
     flags.scenarioBranches = false;
-    const off = layoutScenario(twoRoutes(), new Map(), DEFAULT_THEME, fakeMeasure);
-    expect(arrows(off.slides[0] as Slide)).toHaveLength(3); // the 4 steps as a chain
+    const off = scenarioSlidesOf(twoRoutes());
+    expect(arrows(off[0] as Slide)).toHaveLength(3); // the 4 steps as a chain
     flags.scenarioBranches = true;
   });
 
-  it('reduces the text, then blocks export when the graph cannot fit on one slide', () => {
+  it('links the starting position to every first step and every last step to the goal', () => {
+    flags.scenarioBranches = true;
+    const [slide] = scenarioSlidesOf({ ...twoRoutes(), start: 'Internet', goal: 'Payroll' });
+    const [start, phish, rdp, , , goal] = nodes(slide as Slide);
+    expect(arrows(slide as Slide)).toHaveLength(3 + 2 + 1);
+    expect(start?.x).toBeLessThan(phish?.x ?? 0);
+    expect(phish?.x).toBe(rdp?.x);
+    expect(goal?.x).toBe(Math.max(...nodes(slide as Slide).map((n) => n.x)));
+  });
+
+  it('lists the steps with where they lead when the graph cannot fit', () => {
     flags.scenarioBranches = true;
     // Twelve alternative first steps stacked in one column cannot fit.
     const wide = scenario([
       ...Array.from({ length: 12 }, (_, i) => step(`s${i}`, `Way in ${i + 1}`, ['goal'])),
       step('goal', 'Domain admin', []),
     ]);
-    const layout = layoutScenario(wide, new Map(), DEFAULT_THEME, fakeMeasure);
-    expect(layout.blocked).toBe(true);
-    expect(layout.fontPt).toBe(DEFAULT_THEME.minFontPt);
-    expect(layout.slides[0]?.warnings[0]).toMatch(/does not fit on one slide/);
-    // Three ways in fit.
-    const three = scenario([
-      ...Array.from({ length: 3 }, (_, i) => step(`s${i}`, `Way in ${i + 1}`, ['goal'])),
-      step('goal', 'Domain admin', []),
-    ]);
-    expect(layoutScenario(three, new Map(), DEFAULT_THEME, fakeMeasure).blocked).toBe(false);
+    const slides = scenarioSlidesOf(wide);
+    expect(slides.flatMap(nodes)).toHaveLength(13);
+    expect(slides.flatMap(arrows)).toHaveLength(0);
+    expect(slides[0]?.warnings[0]).toMatch(/branches do not fit as a diagram/);
+    const gains = slides.flatMap((s) =>
+      texts(s, 'step-gains').map((e) => e.paragraphs[0]?.runs.map((r) => r.text).join('')),
+    );
+    expect(gains[0]).toBe('→ Access (leads to 13)');
+    expect(gains[12]).toBe('→ Access (leads to goal)');
   });
 
   it('says where each step leads in Markdown', () => {

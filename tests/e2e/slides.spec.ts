@@ -76,16 +76,32 @@ test('shows a live 16:9 slide preview with title, severity, CVSS and evidence', 
   await expect(preview(page)).toContainText('Lab, 12 May');
 });
 
-test('warns when text overflows instead of shrinking it', async ({ page }) => {
+test('continues a long text on the next slides, with the page numbers of the report', async ({
+  page,
+}) => {
   await newFinding(page);
   const long = Array.from(
-    { length: 40 },
+    { length: 90 },
     (_, i) => `Detail line ${i + 1} explaining the issue.`,
   ).join('\n');
   await showField(page, 'Description');
   await page.getByLabel('Description', { exact: true }).fill(long);
-  await expect(warnings(page)).toContainText('The description does not fit next to the evidence.');
-  await expect(preview(page).locator('rect.overflow-mark')).toHaveCount(1);
+  const position = page.getByTestId('slide-position');
+  await expect(position).toHaveText('Draft: not in the report (1 of 2)');
+  await expect(preview(page)).toContainText('Detail line 1 explaining');
+  await expect(preview(page)).not.toContainText('Detail line 90 explaining');
+  await page.getByRole('button', { name: 'Next slide' }).click();
+  await expect(preview(page)).toContainText('Detail line 90 explaining');
+  await expect(preview(page)).toContainText('Description (continued)');
+  await expect(warnings(page)).toHaveText('Everything fits on the slides.');
+
+  await page
+    .getByLabel('Set from a vector string')
+    .fill('CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H');
+  await page.getByRole('button', { name: 'Apply' }).click();
+  await page.getByLabel('Status').selectOption('validated');
+  // Cover, two agendas, details, summary, agenda and table of the vulnerabilities come first.
+  await expect(position).toHaveText(/^Slide \d+ in the report \(2 of 2\)$/);
 });
 
 test('applies the slide theme: French labels, footer, logo, and contrast warning', async ({

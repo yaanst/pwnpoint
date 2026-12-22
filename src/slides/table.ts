@@ -1,9 +1,11 @@
 import type { RecommendationRow } from '../recommendations/model';
 import {
+  countLines,
   LINE_HEIGHT,
   type Paragraph,
   ptToIn,
   type SlideElement,
+  splitParagraphs,
   textBox,
   toParagraphs,
 } from './layout';
@@ -17,6 +19,8 @@ export interface Cell {
   color?: string;
   bold?: boolean;
   align?: 'left' | 'center' | 'right';
+  /** Default: middle. */
+  valign?: 'top' | 'middle';
   sizePt?: number;
   colSpan?: number;
   rowSpan?: number;
@@ -31,6 +35,8 @@ export interface TableStyle {
   /** Default cell fill and text colour. */
   fill: string;
   color: string;
+  /** Default colour of the lines between cells: the slide's background. */
+  grid?: string;
 }
 
 export interface TableOpts {
@@ -54,6 +60,11 @@ const PAD_Y = 0.05;
 
 const para = (text: string, bold = false): Paragraph => ({ runs: [{ text, bold }] });
 
+const bolder = (ps: Paragraph[]): Paragraph[] =>
+  ps.map((p) => ({ ...p, runs: p.runs.map((r) => ({ ...r, bold: true })) }));
+const paragraphs = (cell: Cell): Paragraph[] =>
+  typeof cell.text === 'string' ? cell.text.split('\n').map((t) => para(t, cell.bold)) : cell.text;
+
 /**
  * A table of filled cells with white grid lines. Row heights follow the wrapped text (cells
  * spanning rows only grow the last row they cover). Cells list the slots left to right,
@@ -70,7 +81,7 @@ export function drawTable(
   const pt = (s: number) => Math.max(st.minFontPt, s);
   const size = pt(opts.sizePt ?? 11);
   const minRowH = opts.minRowH ?? 0.3;
-  const grid = opts.grid ?? '#ffffff';
+  const grid = opts.grid ?? st.grid ?? '#ffffff';
   const fonts = { family: st.family, monoFamily: st.monoFamily };
   // Place every cell in the grid.
   const taken = rows.map(() => widths.map(() => false));
@@ -94,28 +105,16 @@ export function drawTable(
   });
   const xs = widths.reduce<number[]>((acc, w) => [...acc, (acc.at(-1) ?? x) + w], [x]);
   const width = (c: number, cs: number) => (xs[c + cs] ?? 0) - (xs[c] ?? 0);
-  const paragraphs = (cell: Cell) =>
-    typeof cell.text === 'string'
-      ? cell.text.split('\n').map((t) => para(t, cell.bold))
-      : cell.text;
   const sizeOf = (cell: Cell) => (cell.sizePt ? pt(cell.sizePt) : size);
   const needed = (p: (typeof placed)[number]) => {
     const s = sizeOf(p.cell);
-    const box = textBox(
-      paragraphs(p.cell),
-      {
-        role: 'measure',
-        x: 0,
-        y: 0,
-        w: width(p.c, p.cs) - 2 * PAD_X,
-        h: 100,
-        sizePt: s,
-        color: '#000000',
-        ...fonts,
-      },
+    const lines = countLines(
+      p.cell.bold ? bolder(paragraphs(p.cell)) : paragraphs(p.cell),
+      width(p.c, p.cs) - 2 * PAD_X,
+      { ...fonts, sizePt: s },
       st.measure,
     );
-    return Math.max(1, box.lines.length) * ptToIn(s) * LINE_HEIGHT + 2 * PAD_Y;
+    return Math.max(1, lines) * ptToIn(s) * LINE_HEIGHT + 2 * PAD_Y;
   };
   const heights = rows.map(() => minRowH);
   for (const p of placed.filter((q) => q.rs === 1)) {
@@ -157,7 +156,7 @@ export function drawTable(
           color: p.cell.color ?? st.color,
           bold: !!p.cell.bold,
           align: p.cell.align ?? 'left',
-          valign: 'middle',
+          valign: p.cell.valign ?? 'middle',
           ...fonts,
         },
         st.measure,
@@ -168,26 +167,56 @@ export function drawTable(
   return { elements, bottom, overflow: bottom > opts.maxBottom + 1e-6 };
 }
 
+/** Cuts a row in two so that the first part is at most `h` inches high. */
+function splitRow(st: TableStyle, widths: number[], row: Cell[], h: number, sizePt: number) {
+  const first: Cell[] = [];
+  const rest: Cell[] = [];
+  let c = 0;
+  row.forEach((cell, i) => {
+    const span = cell.colSpan ?? 1;
+    const w = widths.slice(c, c + span).reduce((a, b) => a + b, 0) - 2 * PAD_X;
+    c += span;
+    const s = Math.max(st.minFontPt, cell.sizePt ?? sizePt);
+    const max = Math.max(1, Math.floor((h - 2 * PAD_Y + 1e-6) / (ptToIn(s) * LINE_HEIGHT)));
+    const font = { family: st.family, monoFamily: st.monoFamily, sizePt: s };
+    const ps = cell.bold ? bolder(paragraphs(cell)) : paragraphs(cell);
+    const cut = splitParagraphs(ps, max, w, font, st.measure, true);
+    first.push({ ...cell, text: cut.first });
+    // The first cell names the row: it is repeated.
+    rest.push({ ...cell, text: cut.rest.length ? cut.rest : i === 0 ? cell.text : '' });
+  });
+  return { first, rest };
+}
+
 /**
- * As many body rows as fit (at least one) under the header rows: the table drawn and the
- * number of body rows it holds. The rest goes on the next slide.
+ * As many body rows as fit under the header rows, and the rows left for the next slide. With
+ * `split`, a row taller than the space is cut, so that a fresh slide always takes something;
+ * without it, `table` is null when not even one row fits.
  */
-export function fitRows(
+export function takeRows(
   st: TableStyle,
   x: number,
   y: number,
   widths: number[],
   head: Cell[][],
   rows: Cell[][],
-  opts: TableOpts,
-): { first: TableResult; taken: number } {
-  let taken = rows.length;
-  let t = drawTable(st, x, y, widths, [...head, ...rows], opts);
-  while (t.overflow && taken > 1) {
-    taken--;
-    t = drawTable(st, x, y, widths, [...head, ...rows.slice(0, taken)], opts);
+  opts: TableOpts & { split: boolean },
+): { table: TableResult | null; rest: Cell[][] } {
+  const draw = (body: Cell[][]) => drawTable(st, x, y, widths, [...head, ...body], opts);
+  if (!rows.length) return { table: null, rest: [] };
+  let taken = 0;
+  let table: TableResult | null = null;
+  while (taken < rows.length) {
+    const next = draw(rows.slice(0, taken + 1));
+    if (next.overflow) break;
+    table = next;
+    taken++;
   }
-  return { first: t, taken };
+  const [row] = rows;
+  if (table || !opts.split || !row) return { table, rest: rows.slice(taken) };
+  const room = opts.maxBottom - drawTable(st, x, y, widths, head, opts).bottom;
+  const cut = splitRow(st, widths, row, room, opts.sizePt ?? 11);
+  return { table: draw([cut.first]), rest: [cut.rest, ...rows.slice(1)] };
 }
 
 /** Markdown-lite text → paragraphs, bullets written with "• " (table cells have no indent). */

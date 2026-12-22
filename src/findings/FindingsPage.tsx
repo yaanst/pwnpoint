@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OpenMissionButton } from '../backup/OpenMission';
 import { ImportExcelButton } from '../import/ImportDialog';
-import { ProjectExport } from '../export/ProjectExport';
 import type { Vault } from '../storage/vault';
 import { refreshAudits, selectAudit, setAuditMessage, upsertAudit, useAudits } from '../ui/audits';
 import { EmptyState } from '../ui/EmptyState';
@@ -189,7 +188,6 @@ export function FindingsPage({ vault }: { vault: Vault }) {
                     onDelete={setToDelete}
                   />
                 )}
-                {project && <ProjectExport vault={vault} project={project} findings={findings} />}
               </>
             )}
           </>

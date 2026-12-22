@@ -173,7 +173,7 @@ function ScenarioEditor({
         <RatingFields scenario={s} findings={byId} onChange={update} />
       </article>
       <aside class="editor-aside">
-        <ScenarioPreview vault={vault} scenario={s} findings={findings} />
+        <ScenarioPreview vault={vault} scenario={s} />
       </aside>
       {askDelete && (
         <DeleteScenarioDialog
