@@ -23,7 +23,7 @@ test('previews and exports the report deck with the report style', async ({ page
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
   const slides = page.getByRole('list', { name: 'Report slides' }).getByRole('img');
-  await expect(slides).toHaveCount(13);
+  await expect(slides).toHaveCount(12);
   await expect(slides.nth(0)).toContainText('ACME Corp - Customer portal');
   await expect(slides.nth(4)).toContainText('MFA on every account');
   await expect(slides.nth(2)).toContainText('Restricted');
@@ -38,7 +38,7 @@ test('previews and exports the report deck with the report style', async ({ page
   await (await download).saveAs(file);
   const entries = unzipStored(new Uint8Array(readFileSync(file)));
   const slideFiles = [...entries.keys()].filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
-  expect(slideFiles).toHaveLength(13);
+  expect(slideFiles).toHaveLength(12);
   const modalities = new TextDecoder().decode(entries.get('ppt/slides/slide3.xml'));
   expect(modalities).toContain('ACME Corp');
   expect(modalities).toContain('451DC7');
@@ -78,11 +78,11 @@ test('adds the scenario, vulnerability and action plan slides', async ({ page })
 
   await nav.getByRole('link', { name: 'Report', exact: true }).click();
   const slides = page.getByRole('list', { name: 'Report slides' }).getByRole('img');
-  // + agenda, matrix and detail; + agenda and vulnerability; + agenda and action plan.
+  // + agenda, matrix and detail; + agenda, table of vulnerabilities and vulnerability; + agenda and action plan.
   await expect(slides).toHaveCount(20);
   await expect(slides.nth(6)).toContainText('Identified attack scenarios');
   await expect(slides.nth(7)).toContainText('SCN.01 – Ransomware');
-  await expect(slides.nth(9)).toContainText('VLN.NET.01 – SMBv1 enabled');
-  await expect(slides.nth(9)).toContainText('REC.01');
-  await expect(slides.nth(11)).toContainText('Proposed action plan');
+  await expect(slides.nth(10)).toContainText('VLN.NET.01 – SMBv1 enabled');
+  await expect(slides.nth(10)).toContainText('REC.01');
+  await expect(slides.nth(12)).toContainText('Proposed action plan');
 });

@@ -190,7 +190,7 @@ function ScenarioEditor({
           </FormSection>
         </article>
         <aside class="editor-aside">
-          <ScenarioPreview vault={vault} scenario={s} findings={findings} />
+          <ScenarioPreview vault={vault} scenario={s} />
         </aside>
         {askDelete && (
           <DeleteScenarioDialog

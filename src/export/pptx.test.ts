@@ -1,15 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { newFinding } from '../findings/model';
-import { buildFindingSlides } from '../report/deck';
-import {
-  buildCoverSlide,
-  SLIDE_H,
-  SLIDE_W,
-  type Slide,
-  textBox,
-  toParagraphs,
-} from '../slides/layout';
-import { SAMPLE_FINDING, SAMPLE_PROJECT } from '../slides/sample';
+import { findingSlidesOf } from '../report/testing';
+import { SLIDE_H, SLIDE_W, type Slide, textBox, toParagraphs } from '../slides/layout';
+import { SAMPLE_FINDING } from '../slides/sample';
 import { fakeMeasure } from '../slides/testing';
 import { DEFAULT_THEME, type SlideTheme } from '../slides/theme';
 import { base64ToBytes } from '../util/base64';
@@ -29,11 +22,7 @@ const opts: PptxOptions = {
 const theme = { ...DEFAULT_THEME, logo: { bytes: TINY_PNG, width: 4, height: 1 } };
 const evidence = [{ id: 'ev1', width: 800, height: 600, caption: 'Login page' }];
 const slideOf = (finding = SAMPLE_FINDING, ev = evidence, t: SlideTheme = theme): Slide => {
-  const [s] = buildFindingSlides(
-    { project: SAMPLE_PROJECT, finding, evidence: ev, recommendations: [] },
-    t,
-    fakeMeasure,
-  );
+  const [s] = findingSlidesOf(finding, { evidence: ev, theme: t });
   if (!s) throw new Error('no slide');
   return s;
 };
@@ -72,7 +61,7 @@ const text = (files: Map<string, Uint8Array>, name: string) => {
 
 describe('buildPptx', () => {
   it('writes every required part, with one entry per slide in each index', () => {
-    const slides = [buildCoverSlide('Acme', '2026-01-02', 1, theme, fakeMeasure), findingSlide()];
+    const slides = [formattingSlide(), findingSlide()];
     const files = unzipStored(buildPptx(slides, { ev1: TINY_PNG, logo: TINY_PNG }, opts));
     for (const part of [
       '[Content_Types].xml',

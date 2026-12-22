@@ -6,11 +6,12 @@ import {
   SLIDE_H,
   SLIDE_W,
   type SlideElement,
+  type TextElement,
   textBox,
 } from '../slides/layout';
 import { DEFAULT_REPORT_STYLE, type ReportStyle, type SlideTheme } from '../slides/theme';
 import type { Measure } from '../slides/wrap';
-import { type Cell, drawTable, type TableResult, type TableStyle } from '../slides/table';
+import { type Cell, drawTable, takeRows, type TableResult, type TableStyle } from '../slides/table';
 import { type ReportLabels, REPORT_LABELS } from './labels';
 
 /** Drawing helpers shared by the report deck slides. Pure: no DOM. */
@@ -28,6 +29,8 @@ export interface Ctx {
   measure: Measure;
   /** Never below the theme's minimum font size. */
   pt: (size: number) => number;
+  /** The theme's background: slides, and boxes that must not stand out. */
+  background: string;
   heading: { family: string; monoFamily: string };
   body: { family: string; monoFamily: string };
 }
@@ -39,6 +42,7 @@ export function makeCtx(theme: SlideTheme, measure: Measure): Ctx {
     L: REPORT_LABELS[theme.language],
     measure,
     pt: (size) => Math.max(theme.minFontPt, size),
+    background: theme.colors.background,
     heading: { family: theme.headingFont, monoFamily: theme.monoFont },
     body: { family: theme.bodyFont, monoFamily: theme.monoFont },
   };
@@ -46,8 +50,32 @@ export function makeCtx(theme: SlideTheme, measure: Measure): Ctx {
 
 export const para = (text: string, bold = false): Paragraph => ({ runs: [{ text, bold }] });
 
-export function newSlide(elements: SlideElement[] = [], background = '#ffffff'): Slide {
+export function newSlide(elements: SlideElement[], background: string): Slide {
   return { width: SLIDE_W, height: SLIDE_H, background, elements, warnings: [] };
+}
+
+/** The slide title: smaller, then on two lines, before it is cut. */
+export function titleBox(ctx: Ctx, title: string): TextElement {
+  const at = (size: number, lines: number) =>
+    textBox(
+      [para(title)],
+      {
+        role: 'title',
+        x: MARGIN,
+        y: 0.42,
+        w: CONTENT_W,
+        h: ptToIn(ctx.pt(size)) * LINE_HEIGHT * lines,
+        sizePt: ctx.pt(size),
+        color: ctx.style.primary,
+        ...ctx.heading,
+      },
+      ctx.measure,
+    );
+  for (const size of [24, 20]) {
+    const box = at(size, 1);
+    if (!box.hiddenLines) return box;
+  }
+  return at(16, 2);
 }
 
 /** Small running header, section name and slide title. */
@@ -84,20 +112,7 @@ export function header(ctx: Ctx, section: string, title: string, running: string
       },
       ctx.measure,
     ),
-    textBox(
-      [para(title)],
-      {
-        role: 'title',
-        x: MARGIN,
-        y: 0.42,
-        w: CONTENT_W,
-        h: ptToIn(ctx.pt(24)) * LINE_HEIGHT,
-        sizePt: ctx.pt(24),
-        color: style.primary,
-        ...ctx.heading,
-      },
-      ctx.measure,
-    ),
+    titleBox(ctx, title),
   ];
 }
 
@@ -157,6 +172,24 @@ export function footer(ctx: Ctx, page: number): SlideElement[] {
 
 export type { Cell, TableResult } from '../slides/table';
 
+type DrawOpts = { sizePt?: number; minRowH?: number; maxBottom?: number; grid?: string };
+
+/** `takeRows` with the report fonts and colours: the rows that fit, and the ones left. */
+export function fitTable(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  widths: number[],
+  head: Cell[][],
+  rows: Cell[][],
+  opts: DrawOpts & { split: boolean },
+) {
+  return takeRows(tableStyle(ctx), x, y, widths, head, rows, {
+    ...opts,
+    maxBottom: opts.maxBottom ?? CONTENT_BOTTOM,
+  });
+}
+
 /** The report's table: `drawTable` with the report fonts and colours. */
 export function table(
   ctx: Ctx,
@@ -164,7 +197,7 @@ export function table(
   y: number,
   widths: number[],
   rows: Cell[][],
-  opts: { sizePt?: number; minRowH?: number; maxBottom?: number; grid?: string } = {},
+  opts: DrawOpts = {},
 ): TableResult {
   return drawTable(tableStyle(ctx), x, y, widths, rows, {
     ...opts,
@@ -178,6 +211,7 @@ export const tableStyle = (ctx: Ctx): TableStyle => ({
   minFontPt: ctx.theme.minFontPt,
   fill: ctx.style.light,
   color: ctx.theme.colors.text,
+  grid: ctx.background,
 });
 
 /** A dark title bar cell spanning the whole table. */

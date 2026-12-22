@@ -4,11 +4,11 @@ import { contrastRatio } from '../util/contrast';
 import { DEFAULT_REPORT_STYLE, type ReportStyle, type SlideTheme } from './theme';
 
 const COLOURS: [keyof Omit<ReportStyle, 'cover' | 'coverLogo'>, string][] = [
-  ['primary', 'Primary (titles, table headers)'],
-  ['dark', 'Dark (table titles, cover)'],
-  ['accent', 'Accent (agenda, highlights)'],
-  ['light', 'Light (table cells)'],
-  ['onPrimary', 'Text on primary and dark'],
+  ['primary', 'Titles and table headers'],
+  ['dark', 'Table titles and cover'],
+  ['accent', 'Agenda and highlights'],
+  ['light', 'Table cells'],
+  ['onPrimary', 'Text on headers and cover'],
 ];
 
 /** Settings for the full report deck: colours, cover background and cover logo. */

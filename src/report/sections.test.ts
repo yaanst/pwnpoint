@@ -160,7 +160,7 @@ describe('report sections', () => {
     const t = texts(slide);
     for (const letter of ['P', 'L', 'N', 'R', 'H', 'C']) expect(t).toContain(` ${letter} `);
     expect(t).toContain('High');
-    expect(t).toContain('•  door open');
+    expect(t).toContain(' / door open / ');
     expect(t).toContain('REC.PHY.01');
     expect(t).toContain('Lock the server room');
     expect(t).toContain('Organizational');
@@ -172,7 +172,10 @@ describe('report sections', () => {
     const quads = slide?.elements.filter(
       (e): e is TextElement => e.kind === 'text' && e.role === 'quadrant-refs',
     );
-    expect(quads?.map((q) => q.paragraphs[0]?.runs[0]?.text)).toEqual(['REC.PHY.01']);
+    expect(quads?.map((q) => q.paragraphs[0]?.runs.map((r) => r.text).join(''))).toEqual([
+      'REC.PHY.01  Lock the server room',
+    ]);
+    expect(texts(slide)).toContain('Not classified yet: REC.ORG.01.');
     expect(texts(slide)).toContain('should be challenged by ACME Corp’s stakeholders');
     expect(slide?.warnings).toEqual([
       '1 recommendation(s) are not rated and are left out of the quadrants.',
@@ -188,12 +191,41 @@ describe('report sections', () => {
     }));
     const long = deckWith({ recommendations: many });
     const t = long.slides.map(titleOf);
-    expect(t).toContain('VLN.PHY.01 – Unlocked server room (continued)');
+    expect(t).toContain('VLN.PHY.01 – Unlocked server room (2/2)');
     const all = long.slides
       .filter((s) => titleOf(s).startsWith('VLN.PHY.01'))
       .map(texts)
       .join(' ');
     for (let i = 1; i <= 14; i++) expect(all).toContain(`REC.HAR.${String(i).padStart(2, '0')}`);
+  });
+
+  it('starts the vulnerabilities with a table of them all, and a retest column when needed', () => {
+    const overview = (d: ReturnType<typeof deckWith>) =>
+      d.slides.find((s) => s.section === 'vulnerabilities' && s.source?.kind === 'overview');
+    expect(texts(overview(deck))).toContain('VLN.PHY.01 | Unlocked server room | High | 7.3');
+    expect(texts(overview(deck))).not.toContain('Retest');
+    const retest = { result: 'fixed' as const, date: '', note: '' };
+    const again = overview(deckWith({ findings: [{ ...f1, retest }] }));
+    expect(texts(again)).toContain('| 7.3 | Fixed');
+    const many = Array.from({ length: 60 }, (_, i) => ({ ...f1, id: `m${i}`, number: i + 1 }));
+    const long = deckWith({ findings: many }).slides.filter(
+      (s) => s.section === 'vulnerabilities' && s.source?.kind === 'overview',
+    );
+    expect(long.length).toBeGreaterThan(1);
+    for (const f of many) {
+      const ref = `VLN.PHY.${String(f.number).padStart(2, '0')}`;
+      expect(long.map(texts).join(' | ')).toContain(ref);
+    }
+  });
+
+  it('writes the built-in categories in French in a French report', () => {
+    const fr = deckWith({
+      project: { ...project, mission: { ...EMPTY_MISSION, language: 'fr' } },
+    });
+    const slide = fr.slides.find((s) => s.source?.kind === 'finding');
+    expect(texts(slide)).toContain('Sécurité physique');
+    expect(texts(slide)).toContain('Organisation');
+    expect(texts(slide)).not.toContain('Organizational');
   });
 
   it('leaves out sections with nothing to show', () => {

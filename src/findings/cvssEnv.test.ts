@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { findingMarkdown } from '../export/markdown';
-import { buildFindingSlides } from '../report/deck';
-import { SAMPLE_PROJECT } from '../slides/sample';
-import { fakeMeasure } from '../slides/testing';
-import { DEFAULT_THEME } from '../slides/theme';
+import { findingSlidesOf } from '../report/testing';
 import {
   cvssSeverity,
   effectiveSeverity,
@@ -25,13 +22,7 @@ const lowered = (f: Finding): Finding => ({ ...f, cvssEnv: { CR: 'L', IR: 'L', A
 
 /** Every text run on the vulnerability's first slide. */
 const slideTexts = (f: Finding) =>
-  (
-    buildFindingSlides(
-      { project: SAMPLE_PROJECT, finding: f, evidence: [], recommendations: [] },
-      DEFAULT_THEME,
-      fakeMeasure,
-    )[0]?.elements ?? []
-  ).flatMap((e) =>
+  (findingSlidesOf(f)[0]?.elements ?? []).flatMap((e) =>
     e.kind === 'text' ? e.paragraphs.flatMap((p) => p.runs.map((r) => r.text)) : [],
   );
 

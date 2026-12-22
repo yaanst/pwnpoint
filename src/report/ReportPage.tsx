@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { CheckList } from '../audit/CheckList';
 import { StartScreen } from '../audit/StartScreen';
-import { useAuditData } from '../audit/useAuditData';
-import { copyText, downloadBlob, PPTX_TYPE, safeFileName } from '../export/collect';
+import { copyText, downloadBlob } from '../export/collect';
 import type { Project } from '../findings/model';
 import type { Slide } from '../slides/layout';
 import { SlideSvg } from '../slides/SlideSvg';
@@ -12,6 +11,7 @@ import { PageHeader } from '../ui/PageHeader';
 import { plural } from '../ui/plural';
 import { findingHref, scenarioHref } from '../ui/router';
 import { reportMarkdown, reportPptx } from './exportReport';
+import { reportChecks } from './checks';
 import { type ReportData, useReportDeck } from './useReportDeck';
 
 /** The report of the current audit: what is left to do, every slide as exported, the export. */
@@ -24,16 +24,23 @@ export function ReportPage({ vault }: { vault: Vault }) {
 
 function Report({ vault, project }: { vault: Vault; project: Project }) {
   const report = useReportDeck(vault, project);
-  const { checks } = useAuditData(vault, project);
   const [at, setAt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const slides = report?.deck.slides ?? [];
   const index = Math.min(at, Math.max(0, slides.length - 1));
-  // Slides whose text did not fit are only known once they are laid out.
-  const overflow = slides.flatMap((s, i) => s.warnings.map((text) => ({ i, text })));
+  // Only this page lays the slides out, so only it knows what does not fit.
+  const checks = report
+    ? reportChecks({
+        project,
+        findings: report.findings,
+        scenarios: report.scenarios,
+        recommendations: report.recommendations,
+        evidenceCounts: new Map([...report.evidence].map(([id, list]) => [id, list.length])),
+        deck: report.deck,
+      })
+    : [];
   const drafts = report?.findings.filter((f) => f.status === 'draft').length ?? 0;
-  const fileName = `${safeFileName(project.name, 'audit')}-report`;
 
   const run = (action: (r: ReportData) => Promise<void> | void) => async () => {
     if (!report) return;
@@ -48,9 +55,10 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
     }
   };
   const exportPptx = run((r) => {
-    downloadBlob(new Blob([reportPptx(r, project)], { type: PPTX_TYPE }), `${fileName}.pptx`);
+    const file = reportPptx(r, project);
+    downloadBlob(file.blob, file.fileName);
     setAuditMessage(
-      `Report exported: ${plural(slides.length, 'slide')}.` +
+      `Report exported: ${plural(file.slides, 'slide')}.` +
         (drafts
           ? ` ${plural(drafts, 'draft vulnerability was', 'draft vulnerabilities were')} left out.`
           : ''),
@@ -74,7 +82,7 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
               class="quiet"
               disabled={!report || busy}
               onClick={run(async (r) => {
-                await copyText(reportMarkdown(r, project));
+                await copyText(reportMarkdown(r, project).text);
                 setAuditMessage('Report copied as Markdown.');
               })}
             >
@@ -83,12 +91,10 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
             <button
               type="button"
               disabled={!report || busy}
-              onClick={run((r) =>
-                downloadBlob(
-                  new Blob([reportMarkdown(r, project)], { type: 'text/markdown' }),
-                  `${fileName}.md`,
-                ),
-              )}
+              onClick={run((r) => {
+                const file = reportMarkdown(r, project);
+                downloadBlob(new Blob([file.text], { type: 'text/markdown' }), file.fileName);
+              })}
             >
               Download Markdown
             </button>
@@ -100,29 +106,26 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
       />
       <div role="alert">{error && <p class="notice error">{error}</p>}</div>
 
-      {(checks.length > 0 || overflow.length > 0) && (
+      {checks.length > 0 && (
         <details class="notice" open data-testid="report-problems">
           <summary>
-            <strong>
-              {plural(checks.length + overflow.length, 'point')} to check before you export
-            </strong>
+            <strong>{plural(checks.length, 'point')} to check before you export</strong>
           </summary>
-          <CheckList checks={checks} />
-          {overflow.length > 0 && (
-            <ul class="check-list" data-testid="report-warnings">
-              {overflow.map(({ i, text }) => (
-                <li key={`${i}-${text}`}>
-                  <span class="level">To do</span>
-                  <span class="text">
-                    Slide {i + 1}: {text}
-                  </span>
-                  <button type="button" class="link" onClick={() => setAt(i)}>
-                    Show slide {i + 1}
+          <CheckList
+            checks={checks.map(({ href, ...c }) =>
+              href && href !== '#/report' ? { ...c, href } : c,
+            )}
+            action={(c) => {
+              const n = /^slide:(\d+):/.exec(c.id)?.[1];
+              return (
+                n && (
+                  <button type="button" class="link" onClick={() => setAt(Number(n) - 1)}>
+                    Show slide {n}
                   </button>
-                </li>
-              ))}
-            </ul>
-          )}
+                )
+              );
+            }}
+          />
         </details>
       )}
 

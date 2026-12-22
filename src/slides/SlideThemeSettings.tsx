@@ -6,9 +6,9 @@ import type { Vault } from '../storage/vault';
 import { contrastRatio } from '../util/contrast';
 import { createDebouncer } from '../ui/debounce';
 import { emit } from '../ui/events';
-import { buildFindingSlides } from '../report/deck';
+import { slidesOf } from '../report/deck';
 import { canvasMeasure } from './measure';
-import { SAMPLE_FINDING, SAMPLE_PROJECT, SAMPLE_RECOMMENDATIONS } from './sample';
+import { buildSampleDeck } from './sample';
 import { SlideSvg } from './SlideSvg';
 import { DEFAULT_THEME, LABELS, safeFontName, type SlideTheme } from './theme';
 import { canvasReencode } from '../backup/files';
@@ -17,6 +17,14 @@ import { isEnabled } from '../flags';
 import { ReportStyleFields } from './ReportStyleFields';
 import { exportTheme, importTheme, loadTheme, saveTheme } from './themeStore';
 import { useSlideImages } from './useSlideImages';
+
+/** Slides of the sample report: one of each design. */
+const SAMPLES = [
+  ['finding', 'Vulnerability'],
+  ['cover', 'Cover'],
+  ['scenario', 'Attack scenario'],
+  ['plan', 'Action plan'],
+] as const;
 
 const SEVERITIES: Severity[] = ['Critical', 'High', 'Medium', 'Low', 'None'];
 const FONT_SUGGESTIONS = [
@@ -58,23 +66,15 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
   }, [vault, saver]);
 
   const urls = useSlideImages(vault, [], theme);
-  const slide = useMemo(
-    () =>
-      theme
-        ? (buildFindingSlides(
-            {
-              project: SAMPLE_PROJECT,
-              finding: SAMPLE_FINDING,
-              evidence: [],
-              recommendations: SAMPLE_RECOMMENDATIONS,
-            },
-            theme,
-            canvasMeasure,
-          )[0] ?? null)
-        : null,
-    [theme],
-  );
-  if (!theme || !slide) return <p aria-busy="true">Loading…</p>;
+  const slides = useMemo(() => {
+    if (!theme) return [];
+    const deck = buildSampleDeck(theme, canvasMeasure);
+    return SAMPLES.flatMap(([kind, name]) => {
+      const slide = slidesOf(deck, kind)[0]?.slide;
+      return slide ? [{ name, slide }] : [];
+    });
+  }, [theme]);
+  if (!theme || !slides.length) return <p aria-busy="true">Loading…</p>;
 
   const update = (next: SlideTheme, now = false) => {
     // The saver reads `latest`: set it now, or an immediate save would store the previous theme.
@@ -358,15 +358,19 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
           </p>
         </div>
         <div>
-          <span class="field-label">Sample slide</span>
-          <div class="slide-frame">
-            <SlideSvg
-              slide={slide}
-              images={urls}
-              label="Sample slide with this theme"
-              showOverflow={false}
-            />
-          </div>
+          {slides.map(({ name, slide }) => (
+            <div key={name} class="sample">
+              <span class="field-label">{name}</span>
+              <div class="slide-frame">
+                <SlideSvg
+                  slide={slide}
+                  images={urls}
+                  label={`Sample slide: ${name}`}
+                  showOverflow={false}
+                />
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </section>

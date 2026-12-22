@@ -3,7 +3,12 @@ import {
   type Criterion,
   QUADRANT_NAMES,
   type Quadrant,
+  type Recommendation,
+  recommendationRef,
+  type RecommendationRow,
+  recommendationRows,
 } from '../recommendations/model';
+import type { Project, RetestResult } from '../findings/model';
 import type { SlideLanguage } from '../slides/theme';
 import type { SecurityLevel } from './mission';
 
@@ -21,6 +26,8 @@ export type Section = (typeof SECTIONS)[number];
 export interface ReportLabels {
   title: string;
   agenda: string;
+  /** Name of the closing slide (not drawn). */
+  closing: string;
   page: string;
   sections: Record<Section, string>;
   modalities: {
@@ -43,8 +50,17 @@ export interface ReportLabels {
     strengths: string;
     weaknesses: string;
     footnote: string;
+    /** The same without the mention of the appendix, when the report has none. */
+    footnoteAlone: string;
     none: string;
+    /** "<product>'s security level is " */
+    statusOf: (product: string) => string;
+    /** Between the level and the reason: ", as ". */
+    because: string;
   };
+  /** Stands for the product while it is not filled in. */
+  assessedScope: string;
+  retest: { title: string; on: (date: string) => string; results: Record<RetestResult, string> };
   levels: Record<SecurityLevel, { name: string; rule: string }>;
   appendix: {
     statusScale: string;
@@ -84,11 +100,15 @@ export interface ReportLabels {
     description: string;
     rationale: string;
     main: string;
+    fixes: string;
     exploitabilityAxis: string;
     impactAxis: string;
   };
   vulns: {
-    vector: string;
+    /** Title of the table of every vulnerability. */
+    overview: string;
+    vulnerability: string;
+    score: string;
     baseScore: string;
     envScore: string;
     severity: string;
@@ -103,14 +123,50 @@ export interface ReportLabels {
     ref: string;
     name: string;
     priority: string;
+    /** Recommendations without the ratings needed to place them. */
+    unclassified: (refs: string) => string;
+    /** An empty client reads "the client". */
     footnote: (client: string) => string;
   };
+}
+
+const ASSESSED_SCOPE_FR = 'Le périmètre évalué';
+const deFr = (product: string) =>
+  product === ASSESSED_SCOPE_FR ? 'du périmètre évalué' : `de ${product}`;
+
+/** Built-in recommendation categories in French (the app shows them in English). */
+const CATEGORIES_FR: Record<string, string> = {
+  ACC: 'Contrôle d’accès',
+  ARC: 'Architecture',
+  HAR: 'Durcissement',
+  MON: 'Surveillance et détection',
+  ORG: 'Organisation',
+  PAT: 'Gestion des correctifs',
+  PHY: 'Sécurité physique',
+};
+
+/** The recommendations linked to a vulnerability, with category names in the report language. */
+export function reportRecommendationRows(
+  findingId: string,
+  recs: Recommendation[],
+  project: Pick<Project, 'recommendationCategories'> | undefined,
+  language: SlideLanguage,
+): RecommendationRow[] {
+  if (language !== 'fr') return recommendationRows(findingId, recs, project);
+  // Built-in codes cannot be used by the audit's own categories, so the code is enough.
+  const french = recs.map((r) => r.category && CATEGORIES_FR[r.category]);
+  const names = new Map(recs.map((r, i) => [recommendationRef(r), french[i]]));
+  return recommendationRows(findingId, recs, project).map((row) => ({
+    ...row,
+    category: names.get(row.ref) || row.category,
+  }));
 }
 
 export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
   en: {
     title: 'Assessment report',
     agenda: 'Agenda',
+    closing: 'Closing',
     page: 'Page',
     sections: {
       introduction: 'Introduction',
@@ -140,7 +196,21 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
       strengths: 'Strengths',
       weaknesses: 'Areas of improvement',
       footnote: '*Based on the attack scenario severity scale described in the appendix.',
+      footnoteAlone: '*Based on the severity of the attack scenarios.',
       none: 'None listed.',
+      statusOf: (p) => `${p}${p.endsWith('s') ? '’' : '’s'} security level is `,
+      because: ', as ',
+    },
+    assessedScope: 'The assessed scope',
+    retest: {
+      title: 'Retest',
+      on: (date) => `Retest on ${date}`,
+      results: {
+        fixed: 'Fixed',
+        partial: 'Partially fixed',
+        'not-fixed': 'Not fixed',
+        'not-tested': 'Not retested',
+      },
     },
     levels: {
       Satisfactory: {
@@ -208,11 +278,14 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
       description: 'Description',
       rationale: 'Rationale',
       main: 'Main scenario',
+      fixes: 'Break the chain',
       exploitabilityAxis: '↑ Exploitability',
       impactAxis: 'Impact →',
     },
     vulns: {
-      vector: 'CVSS 3.1 vector (AV-AC-PR-UI-C-I-A-S)',
+      overview: 'Identified vulnerabilities',
+      vulnerability: 'Vulnerability',
+      score: 'CVSS 3.1',
       baseScore: 'Base score',
       envScore: 'Env. score',
       severity: 'Severity',
@@ -227,13 +300,17 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
       ref: 'Ref.',
       name: 'Name',
       priority: 'Priority',
-      footnote: (client) =>
-        `*Remediation actions are classified by the auditors from their understanding of ${client}’s organisational and technical context. This classification is not definitive and should be challenged by ${client}’s stakeholders.`,
+      unclassified: (refs) => `Not classified yet: ${refs}.`,
+      footnote: (client) => {
+        const whose = client ? `${client}${client.endsWith('s') ? '’' : '’s'}` : 'the client’s';
+        return `*Remediation actions are classified by the auditors from their understanding of ${whose} organisational and technical context. This classification is not definitive and should be challenged by ${whose} stakeholders.`;
+      },
     },
   },
   fr: {
     title: 'Rapport d’audit',
     agenda: 'Sommaire',
+    closing: 'Fin',
     page: 'Page',
     sections: {
       introduction: 'Introduction',
@@ -263,7 +340,21 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
       strengths: 'Points forts',
       weaknesses: 'Axes d’amélioration',
       footnote: '*Selon l’échelle de sévérité des scénarios d’attaque décrite en annexe.',
+      footnoteAlone: '*Selon la sévérité des scénarios d’attaque.',
       none: 'Aucun.',
+      statusOf: (p) => `Le niveau de sécurité ${deFr(p)} est `,
+      because: ', car ',
+    },
+    assessedScope: ASSESSED_SCOPE_FR,
+    retest: {
+      title: 'Contre-audit',
+      on: (date) => `Contre-audit du ${date}`,
+      results: {
+        fixed: 'Corrigée',
+        partial: 'Partiellement corrigée',
+        'not-fixed': 'Non corrigée',
+        'not-tested': 'Non retestée',
+      },
     },
     levels: {
       Satisfactory: {
@@ -350,11 +441,14 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
       description: 'Description',
       rationale: 'Justification',
       main: 'Scénario principal',
+      fixes: 'Briser la chaîne',
       exploitabilityAxis: '↑ Exploitabilité',
       impactAxis: 'Impact →',
     },
     vulns: {
-      vector: 'Vecteur CVSS 3.1 (AV-AC-PR-UI-C-I-A-S)',
+      overview: 'Vulnérabilités identifiées',
+      vulnerability: 'Vulnérabilité',
+      score: 'CVSS 3.1',
       baseScore: 'Score de base',
       envScore: 'Score env.',
       severity: 'Sévérité',
@@ -369,8 +463,11 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
       ref: 'Réf.',
       name: 'Intitulé',
       priority: 'Priorité',
-      footnote: (client) =>
-        `*Le classement des actions est proposé par les auditeurs selon leur compréhension du contexte organisationnel et technique de ${client}. Il n’est pas définitif et doit être discuté avec les équipes de ${client}.`,
+      unclassified: (refs) => `Pas encore classées : ${refs}.`,
+      footnote: (client) => {
+        const of = client ? `de ${client}` : 'du client';
+        return `*Le classement des actions est proposé par les auditeurs selon leur compréhension du contexte organisationnel et technique ${of}. Il n’est pas définitif et doit être discuté avec les équipes ${of}.`;
+      },
     },
   },
 };

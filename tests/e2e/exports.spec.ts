@@ -110,35 +110,3 @@ test('exports one vulnerability as .pptx, PNG and Markdown', async ({ page }) =>
   expect(clip[1]).toContain('text:## VLN.01 Kerberoastable service account');
   expect(clip[1]).toContain('- Figure 1: Hash cracked');
 });
-
-test('exports a project deck with a cover and vulnerabilities ordered by severity', async ({
-  page,
-}) => {
-  await createProject(page);
-  await addFinding(page, 'Weak TLS', 'Low');
-  await page.getByLabel('Status', { exact: true }).selectOption('validated');
-  await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
-  await addFinding(page, 'SQL injection', 'High');
-  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
-
-  await page.getByText('Export audit').click();
-  await expect(page.getByText('1 of 2 vulnerabilities will be exported')).toBeVisible();
-  await page.getByLabel('Validated vulnerabilities only').uncheck();
-  await expect(page.getByText('2 of 2 vulnerabilities will be exported')).toBeVisible();
-
-  const deck = await download(page, 'Download deck (.pptx)');
-  expect(deck.d.suggestedFilename()).toBe('ACME-2026.pptx');
-  const files = unzipStored(deck.bytes);
-  expect(slideXml(files, 1)).toContain('<a:t>ACME 2026</a:t>');
-  expect(slideXml(files, 1)).toContain('2 vulnerabilities');
-  expect(slideXml(files, 2)).toContain('– SQL injection</a:t>'); // High first
-  expect(slideXml(files, 3)).toContain('– Weak TLS</a:t>');
-  expect(files.has('ppt/slides/slide4.xml')).toBe(false);
-  await expect(page.getByTestId('project-export-status')).toHaveText('Deck downloaded: 3 slides.');
-
-  const md = await download(page, 'Download Markdown');
-  expect(md.d.suggestedFilename()).toBe('ACME-2026.md');
-  const text = md.bytes.toString('utf8');
-  expect(text.indexOf('## VLN.02 SQL injection')).toBeLessThan(text.indexOf('## VLN.01 Weak TLS'));
-});

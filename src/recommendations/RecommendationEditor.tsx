@@ -10,6 +10,7 @@ import { RichTextField } from '../ui/fields';
 import { FormSection } from '../ui/FormSection';
 import { PageHeader } from '../ui/PageHeader';
 import { SAVE_TEXT } from '../ui/saveText';
+import { EntityPreview } from '../report/EntityPreview';
 import { PlanGrid } from './PlanGrid';
 import { findingHref } from '../ui/router';
 import {
@@ -39,7 +40,14 @@ export function RecommendationEditorPage(props: {
 }) {
   const { vault, id, from } = props;
   const [data, setData] = useState<
-    { r: Recommendation; findings: Finding[]; categories: Category[] } | null | undefined
+    | {
+        r: Recommendation;
+        project: Project | undefined;
+        findings: Finding[];
+        categories: Category[];
+      }
+    | null
+    | undefined
   >(undefined);
   useEffect(() => {
     void (async () => {
@@ -52,6 +60,7 @@ export function RecommendationEditorPage(props: {
       );
       setData({
         r,
+        project,
         findings,
         categories: allCategories(project?.recommendationCategories, 'recommendation'),
       });
@@ -84,12 +93,13 @@ export function RecommendationEditorPage(props: {
 function RecommendationEditor(props: {
   vault: Vault;
   initial: Recommendation;
+  project: Project | undefined;
   findings: Finding[];
   categories: Category[];
   /** The finding the editor was opened from: back, Done and Delete return to it. */
   origin?: Finding | undefined;
 }) {
-  const { vault, initial, findings, categories, origin } = props;
+  const { vault, initial, project, findings, categories, origin } = props;
   const back = origin ? findingHref(origin.id) : '#/recommendations';
   const [r, setR] = useState(initial);
   const [askDelete, setAskDelete] = useState(false);
@@ -279,6 +289,13 @@ function RecommendationEditor(props: {
         </article>
         <aside class="editor-aside">
           <PlanGrid quadrant={quadrant} reference={recommendationRef(r)} />
+          <EntityPreview
+            vault={vault}
+            project={project}
+            kind="recommendation"
+            id={r.id}
+            edited={r}
+          />
         </aside>
       </div>
 

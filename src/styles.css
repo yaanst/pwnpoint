@@ -1536,10 +1536,11 @@ th[aria-sort] .sort-mark {
 .theme-grid > :last-child {
   position: sticky;
   top: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
 }
 
-.theme-grid .slide-frame + .field-label {
-  display: block;
+.sample + .sample {
   margin-top: 1rem;
 }
 
@@ -1549,6 +1550,7 @@ th[aria-sort] .sort-mark {
   }
   .theme-grid > :last-child {
     position: static;
+    max-height: none;
   }
 }
 
