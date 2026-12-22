@@ -3,6 +3,7 @@ import type { Finding, Project } from '../findings/model';
 import { listFindings, listProjects } from '../findings/repository';
 import type { Recommendation } from '../recommendations/model';
 import { listRecommendations } from '../recommendations/repository';
+import { listEntries, type MergeResult, mergeEntries } from '../library/repository';
 import { listScenarios } from '../scenarios/repository';
 import type { Scenario } from '../scenarios/model';
 import type { SlideTheme } from '../slides/theme';
@@ -31,14 +32,16 @@ async function projectContent(vault: Vault, project: Project): Promise<ProjectCo
   };
 }
 
-/** Everything to save: one project, or every project plus the slide theme. */
+/** Everything to save: one project, or every project plus the slide theme and the library. */
 export async function collectMission(
   vault: Vault,
   scope: { projectId: string } | 'all',
 ): Promise<MissionContent> {
   const all = await listProjects(vault);
   const projects = scope === 'all' ? all : all.filter((p) => p.id === scope.projectId);
-  if (projects.length === 0) throw new Error('There is nothing to save yet.');
+  const library = scope === 'all' ? await listEntries(vault) : [];
+  if (projects.length === 0 && library.length === 0)
+    throw new Error('There is nothing to save yet.');
   const content: MissionContent = {
     scope: scope === 'all' ? 'all' : 'project',
     exportedAt: Date.now(),
@@ -49,6 +52,7 @@ export async function collectMission(
     content.projects.push(await projectContent(vault, p));
   }
   if (scope === 'all') content.theme = await loadTheme(vault);
+  if (library.length) content.library = library;
   return content;
 }
 
@@ -85,6 +89,8 @@ export interface RestoreResult {
   replaced: number;
   copied: number;
   themeRestored: boolean;
+  /** What happened to the file's library entries, when it has some. */
+  library?: MergeResult;
 }
 
 /** Gives every record of a project a fresh id, keeping the links between them. */
@@ -190,7 +196,8 @@ export async function reencodeTheme(theme: SlideTheme, reencode: Reencode): Prom
 /**
  * Restores a validated mission into the vault. Every image is re-encoded first, so a bad image
  * stops the import before anything is written. A replaced project gets the file's records
- * written over it first, and only then loses the records the file does not have.
+ * written over it first, and only then loses the records the file does not have. Library entries
+ * are merged by id: the most recently changed version is kept.
  */
 export async function restoreMission(
   vault: Vault,
@@ -236,5 +243,6 @@ export async function restoreMission(
     await saveTheme(vault, theme);
     result.themeRestored = true;
   }
+  if (content.library) result.library = await mergeEntries(vault, content.library);
   return result;
 }

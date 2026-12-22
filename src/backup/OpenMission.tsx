@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ImageImportError } from '../evidence/image';
 import type { Project } from '../findings/model';
 import { Errors } from '../storage/PassphraseFields';
+import { mergeMessage } from '../library/model';
 import type { Vault } from '../storage/vault';
 import { canvasReencode } from './files';
 import {
@@ -136,7 +137,8 @@ export function OpenMissionDialog(props: {
         `Imported ${plural(c.projects, 'audit')} (${plural(c.findings, 'vulnerability', 'vulnerabilities')}, ` +
           `${plural(c.images, 'image')}, ${plural(c.scenarios, 'scenario')}` +
           (c.recommendations ? `, ${plural(c.recommendations, 'recommendation')})` : ')') +
-          (result.themeRestored ? ' and the slide theme.' : '.'),
+          (result.themeRestored ? ' and the slide theme.' : '.') +
+          (result.library ? ` ${mergeMessage(result.library)}` : ''),
       );
     } catch (e) {
       setErrors([
@@ -245,6 +247,12 @@ function Review(p: {
           </li>
         ))}
         {content.theme && <li>The slide theme “{content.theme.name}”</li>}
+        {content.library && (
+          <li>
+            The library: {plural(content.library.length, 'entry', 'entries')}, added to this
+            browser's library (the most recent version of each entry is kept)
+          </li>
+        )}
       </ul>
 
       {existing.length > 0 && (

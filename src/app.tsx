@@ -4,6 +4,8 @@ import { CvssCalculator } from './cvss/CvssCalculator';
 import type { EnvMetrics } from './cvss/environmental';
 import { FindingEditorPage } from './findings/FindingEditor';
 import { FindingsPage } from './findings/FindingsPage';
+import { LibraryEntryPage } from './library/LibraryEntryPage';
+import { LibraryPage } from './library/LibraryPage';
 import { ScenarioEditorPage } from './scenarios/ScenarioEditor';
 import { ScenariosPage } from './scenarios/ScenariosPage';
 import { RecommendationEditorPage } from './recommendations/RecommendationEditor';
@@ -43,6 +45,10 @@ export function App() {
         return <RecommendationsPage vault={vault} />;
       case 'recommendation':
         return <RecommendationEditorPage vault={vault} id={page.id} from={page.from} />;
+      case 'library':
+        return <LibraryPage vault={vault} />;
+      case 'library-entry':
+        return <LibraryEntryPage vault={vault} id={page.id} />;
       case 'report':
         return <ReportPage vault={vault} />;
       case 'cvss':

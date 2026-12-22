@@ -19,6 +19,8 @@ export type Page =
   | { name: 'recommendations' }
   /** `from`: the finding it was opened from, to go back to. */
   | { name: 'recommendation'; id: string; from?: string }
+  | { name: 'library' }
+  | { name: 'library-entry'; id: string }
   | { name: 'report' }
   | { name: 'cvss' }
   | { name: 'settings'; section: SettingsSection }
@@ -34,10 +36,12 @@ export function matchRoute(route: string): Page {
   if (parts.length === 1 && parts[0] === 'vulnerabilities') return { name: 'findings' };
   if (parts.length === 1 && parts[0] === 'scenarios') return { name: 'scenarios' };
   if (parts.length === 1 && parts[0] === 'recommendations') return { name: 'recommendations' };
+  if (parts.length === 1 && parts[0] === 'library') return { name: 'library' };
   const one = {
     vulnerabilities: 'finding',
     scenarios: 'scenario',
     recommendations: 'recommendation',
+    library: 'library-entry',
   };
   if (parts.length === 2 && parts[0] && Object.hasOwn(one, parts[0]) && parts[1]) {
     try {
@@ -71,6 +75,9 @@ export const scenarioHref = (id: string) => `#/scenarios/${encodeURIComponent(id
 export const recommendationHref = (id: string, fromFinding?: string) =>
   `#/recommendations/${encodeURIComponent(id)}` +
   (fromFinding ? `?from=${encodeURIComponent(fromFinding)}` : '');
+
+export const LIBRARY_HREF = '#/library';
+export const libraryEntryHref = (id: string) => `#/library/${encodeURIComponent(id)}`;
 
 export function useHashRoute(): string {
   const [route, setRoute] = useState(() => routeFromHash(location.hash));

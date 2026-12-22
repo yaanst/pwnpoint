@@ -65,6 +65,22 @@ its own, and vulnerabilities without a category keep `VLN.NN`. Categories can be
 - Numbers are never reused, even after a delete or a change of category, so references in
   reports already sent stay valid.
 
+## Library
+
+The **library** (`#/library`) keeps write-ups you reuse from one audit to the next. It belongs to no audit.
+
+- **An entry** holds a title, category, language, description, impact, steps, references, CVSS 3.1
+  base score and a recommendation. It never holds assets, screenshots, captions, private notes,
+  retest results, environmental metrics, severity overrides or imported references.
+- **Saving a vulnerability to the library** shows its text for review first and points out what may
+  identify the client: the audit's assets, name, client and product, IP addresses, e-mail
+  addresses, internal host names. The check can miss some, so read the text too.
+- **New vulnerability from the library** creates one draft per entry picked, and its recommendation
+  if you want it. A recommendation with the same title in the audit is linked instead of duplicated.
+- **Add starter entries**, on an empty library, adds 12 common write-ups in English.
+- **Export…** and **Import…** share the library as a JSON file (not encrypted). When an entry is
+  already there, the most recently changed version is kept.
+
 ## Recommendations
 
 **Recommendations** (Recommendations page) are remediation actions, separate from vulnerabilities:
@@ -265,8 +281,8 @@ bypassed by another route.
 Browser storage is not a backup. Save your work to `.pwnp` files:
 
 - **Save audit file…** (audit menu at the top) saves the current audit: vulnerabilities, screenshots,
-  scenarios and recommendations. **Back up everything…** (Settings) saves every audit and the
-  slide theme.
+  scenarios and recommendations. **Back up everything…** (Settings) saves every audit, the
+  library and the slide theme. The library is never in a single audit's file.
 - Files are **encrypted by default** with a passphrase you choose (AES-GCM 256, key derived
   with PBKDF2-SHA256, 600,000 iterations). Unticking the box saves a plain file, with a warning.
 - Chrome and Edge open the native save dialog; Firefox downloads the file.
