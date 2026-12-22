@@ -116,9 +116,8 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
               ` · ${plural(drafts, 'draft vulnerability is', 'draft vulnerabilities are')} not in the report`}
           </summary>
           <CheckList
-            checks={checks.map(({ href, ...c }) =>
-              href && href !== '#/report' ? { ...c, href } : c,
-            )}
+            checks={checks}
+            here="#/report"
             action={(c) => {
               const n = /^slide:(\d+):/.exec(c.id)?.[1];
               return (
@@ -191,16 +190,13 @@ function Viewer(props: {
         <ol aria-label="Report slides">
           {slides.map((s, i) => (
             <li key={i}>
+              {thumbs[i]}
               <button
                 type="button"
                 aria-current={i === index ? 'true' : undefined}
-                aria-label={`Slide ${i + 1}: ${s.title}`}
                 onClick={() => go(i)}
               >
-                {thumbs[i]}
-                <span class="name">
-                  {i + 1}. {s.title}
-                </span>
+                {i + 1}. {s.title}
               </button>
             </li>
           ))}

@@ -47,7 +47,7 @@ test('creates an audit and a vulnerability, edits every field, and keeps it afte
       .getByRole('radio', { name: /High/ })
       .click();
   }
-  await expect(page.getByTestId('finding-severity')).toHaveText('Critical');
+  await expect(page.getByTestId('finding-severity')).toHaveText('Critical 9.8');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
   // Preview renders formatting as elements and the payload as plain text.

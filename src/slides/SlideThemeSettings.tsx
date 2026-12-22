@@ -357,7 +357,7 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
             {message}
           </p>
         </div>
-        <div>
+        <div role="region" aria-label="Sample report" tabIndex={0}>
           {slides.map(({ name, slide }) => (
             <div key={name} class="sample">
               <span class="field-label">{name}</span>

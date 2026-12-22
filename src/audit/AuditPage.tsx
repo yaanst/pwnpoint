@@ -42,6 +42,15 @@ export function AuditPage({ vault }: { vault: Vault }) {
   return <AuditDetails key={project.id} vault={vault} project={project} />;
 }
 
+/** The field of this page that settles a check. */
+const FIELDS: Record<string, string | undefined> = {
+  'no-client': 'm-client',
+  'no-product': 'm-product',
+  'no-dates': 'm-from',
+  'date-order': 'm-from',
+  'no-reason': 'm-reason',
+};
+
 function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
   const [m, setM] = useState<MissionDetails>({ ...EMPTY_MISSION, ...project.mission });
   const [saving, setSaving] = useState(false);
@@ -114,7 +123,24 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
           {!data ? (
             <p aria-busy="true">Checking…</p>
           ) : checks.length ? (
-            <CheckList checks={checks} />
+            <CheckList
+              checks={checks}
+              here="#/audit"
+              action={(c) => {
+                const field = FIELDS[c.id];
+                return (
+                  field && (
+                    <button
+                      type="button"
+                      class="link"
+                      onClick={() => document.getElementById(field)?.focus()}
+                    >
+                      Fill in
+                    </button>
+                  )
+                );
+              }}
+            />
           ) : (
             <p>
               Nothing left to do. <a href="#/report">Go to the report</a>

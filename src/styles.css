@@ -1358,36 +1358,47 @@ th[aria-sort] .sort-mark {
 }
 
 .report-rail li {
+  position: relative;
   content-visibility: auto;
   contain-intrinsic-size: auto 7.5rem;
   margin-bottom: 0.4rem;
+  padding: 0.25rem;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+}
+
+.report-rail li:hover {
+  background: var(--sunken);
+}
+
+.report-rail li:has([aria-current='true']) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .report-rail button {
   display: block;
   width: 100%;
-  padding: 0.25rem;
-  border: 2px solid transparent;
+  overflow: hidden;
+  padding: 0.2rem 0 0;
+  border: 0;
   background: none;
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.75rem;
   font-weight: 500;
 }
 
-.report-rail button[aria-current='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+/* The whole thumbnail is the button. */
+.report-rail button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .report-rail .slide-svg {
   border: 1px solid var(--border);
-}
-
-.report-rail .name {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .report-stage {

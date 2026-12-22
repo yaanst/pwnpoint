@@ -138,7 +138,7 @@ export function StepList({
                   <button
                     type="button"
                     class="small"
-                    aria-label={`Edit step ${n}`}
+                    aria-label={`${isOpen ? 'Close' : 'Edit'} step ${n}`}
                     aria-expanded={isOpen}
                     onClick={() =>
                       setOpen((prev) => {
