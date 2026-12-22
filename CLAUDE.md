@@ -139,6 +139,13 @@ when behaviour changes.
   the only finding slide: the finding preview, single-finding and project exports use it too. Look: `SlideTheme.report`
   (`ReportStyle`: colours, cover image and cover logo stored as their own `themes` records), edited
   in `slides/ReportStyleFields.tsx`. Branded themes are local files: never commit one.
+- `src/library/`: vulnerability library, tied to no audit (IndexedDB store added by migration 2 → 3; in
+  full backups only). `model.ts` (pure: `entryFromFinding` copies field by field and must never carry
+  client data, `findingContent`, search, `findClientData` hints), `repository.ts` (`mergeEntries`: newer
+  `updatedAt` wins; `createFromLibrary`), `file.ts` (JSON; records checked by `libraryEntries` in
+  `backup/validate.ts`), `starter.ts` (fixed ids and date, so edited versions win a merge),
+  `LibraryPage.tsx`, `LibraryEntryPage.tsx`, `LibraryPicker.tsx`, `SaveToLibraryDialog.tsx`. Routes
+  `#/library`, `#/library/<id>`.
 - `src/import/`: reading files the user imports (issue #43). `xlsx.ts` (`readXlsx`: every
   sheet as rows of typed cells; formulas never evaluated, the saved value is used; dates as ISO text;
   size, row, column and cell limits), `unzip.ts` (stored + deflate via `DecompressionStream`, CRC and

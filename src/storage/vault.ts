@@ -189,7 +189,7 @@ export class Vault {
   async list<T>(store: ContentStore, projectId?: string): Promise<(RecordMeta & { value: T })[]> {
     const key = this.activeKey();
     const stored =
-      projectId !== undefined && store !== 'projects' && store !== 'themes'
+      projectId !== undefined && store !== 'projects' && store !== 'themes' && store !== 'library'
         ? await this.db.getAllFromIndex(store, 'projectId', projectId)
         : await this.db.getAll(store);
     const decoded = await Promise.all(stored.map((s) => decode(key, store, s)));

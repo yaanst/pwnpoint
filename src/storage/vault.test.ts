@@ -18,9 +18,18 @@ describe('schema', () => {
     const name = freshName();
     (await Vault.open({ name })).close();
     const db = await raw(name);
-    expect(db.version).toBe(2);
+    expect(db.version).toBe(3);
     expect([...db.objectStoreNames].sort()).toEqual(
-      ['evidence', 'findings', 'meta', 'projects', 'recommendations', 'scenarios', 'themes'].sort(),
+      [
+        'evidence',
+        'findings',
+        'library',
+        'meta',
+        'projects',
+        'recommendations',
+        'scenarios',
+        'themes',
+      ].sort(),
     );
     const tx = db.transaction(['findings', 'evidence', 'scenarios', 'recommendations']);
     expect([...tx.objectStore('findings').indexNames]).toEqual(['projectId']);
@@ -43,6 +52,22 @@ describe('schema', () => {
     expect(vault.state).toBe('ready');
     expect(await vault.get('projects', 'p1')).toEqual({ name: 'Old' });
     expect(await vault.list('recommendations')).toEqual([]);
+    vault.close();
+  });
+
+  it('upgrades a version 2 database: adds an empty library and keeps the data', async () => {
+    const name = freshName();
+    const v2 = await openDB<PwnPointDB>(name, 2, {
+      upgrade: (db, oldVersion, _n, tx) =>
+        runMigrations(db, oldVersion, tx, MIGRATIONS.slice(0, 2)),
+    });
+    expect([...v2.objectStoreNames]).not.toContain('library');
+    await v2.put('meta', 'plain', 'mode');
+    await v2.put('projects', { id: 'p1', updatedAt: 1, payload: { plain: { name: 'Old' } } });
+    v2.close();
+    const vault = await Vault.open({ name });
+    expect(await vault.get('projects', 'p1')).toEqual({ name: 'Old' });
+    expect(await vault.list('library')).toEqual([]);
     vault.close();
   });
 

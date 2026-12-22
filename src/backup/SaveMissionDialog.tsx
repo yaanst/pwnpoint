@@ -53,7 +53,10 @@ export function SaveMissionDialog({ vault, project, onClose }: Props) {
       const what = project
         ? `${plural(c.findings, 'vulnerability', 'vulnerabilities')}, ${plural(c.images, 'image')}, ${plural(c.scenarios, 'scenario')}` +
           (c.recommendations ? `, ${plural(c.recommendations, 'recommendation')}` : '')
-        : `${plural(c.projects, 'audit')}, ${plural(c.findings, 'vulnerability', 'vulnerabilities')}`;
+        : `${plural(c.projects, 'audit')}, ${plural(c.findings, 'vulnerability', 'vulnerabilities')}` +
+          (content.library
+            ? `, ${plural(content.library.length, 'library entry', 'library entries')}`
+            : '');
       const verb = target.kind === 'download' ? 'downloaded' : 'saved';
       onClose(
         `${encrypt ? 'Encrypted file' : 'File'} ${verb}: ${target.name} (${what}).` +
@@ -86,8 +89,9 @@ export function SaveMissionDialog({ vault, project, onClose }: Props) {
             </>
           ) : (
             <>
-              Saves every audit and the slide theme to one <code>{MISSION_EXTENSION}</code> file.
-              Use it to move PwnPoint to another browser or to keep a copy.
+              Saves every audit, the library and the slide theme to one{' '}
+              <code>{MISSION_EXTENSION}</code> file. Use it to move PwnPoint to another browser or
+              to keep a copy.
             </>
           )}
         </p>

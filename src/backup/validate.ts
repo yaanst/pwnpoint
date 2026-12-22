@@ -20,6 +20,7 @@ import {
   STATUSES,
 } from '../findings/model';
 import { isScale3, type Recommendation, type Scale3 } from '../recommendations/model';
+import type { LibraryEntry } from '../library/model';
 import { DATE, type MissionDetails } from '../report/mission';
 import { type Scenario, type ScenarioStep } from '../scenarios/model';
 import { isRating, LEGACY_LEVELS, type Rating } from '../scenarios/rating';
@@ -38,7 +39,7 @@ export const MISSION_FORMAT = 'pwnpoint-mission';
  * recommendations, 5 mission details, 6 dropped the finding's free-text recommendation (older
  * files may still carry it: it is ignored), 7 added the evidence group caption, 8 references kept
  * from an imported file (`ref` on findings, scenarios and recommendations), 9 step titles, retest
- * results, private notes and per-audit report options. Older versions are still read.
+ * results, private notes, per-audit report options and the library in full backups. Older versions are still read.
  */
 export const MISSION_VERSION = 9;
 export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -49,6 +50,7 @@ export const LIMITS = {
   evidence: 20_000,
   scenarios: 5_000,
   recommendations: 10_000,
+  library: 5_000,
   categories: 100,
   steps: 200,
   listItems: 1_000,
@@ -75,6 +77,8 @@ export interface MissionContent {
   appVersion: string;
   projects: ProjectContent[];
   theme?: SlideTheme;
+  /** The vulnerability library: full backups only. */
+  library?: LibraryEntry[];
 }
 
 export type ValidationResult =
@@ -86,7 +90,7 @@ const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 export const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-class Checker {
+export class Checker {
   errors: string[] = [];
 
   fail(message: string): void {
@@ -407,6 +411,45 @@ function recommendation(c: Checker, v: unknown, i: number): Recommendation {
   return r;
 }
 
+/** The entries of the vulnerability library, in a full backup or a library file. */
+export function libraryEntries(c: Checker, v: unknown): LibraryEntry[] {
+  const seen = new Set<string>();
+  return c.list(v, 'Library', LIMITS.library).map((item, i) => {
+    const entry = libraryEntry(c, item, `Library entry ${i + 1}`);
+    if (entry.id && seen.has(entry.id)) {
+      c.fail(`Library entry ${i + 1} uses an id that appears twice.`);
+    }
+    seen.add(entry.id);
+    return entry;
+  });
+}
+
+function libraryEntry(c: Checker, v: unknown, where: string): LibraryEntry {
+  const o = c.obj(v, where);
+  const e: LibraryEntry = {
+    id: c.id(o.id, where),
+    title: c.str(o.title, `${where} title`),
+    description: c.str(o.description, `${where} description`, LIMITS.longText),
+    impact: c.str(o.impact, `${where} impact`, LIMITS.longText),
+    steps: c.texts(o.steps, `${where} step`),
+    references: c.texts(o.references, `${where} reference`),
+    cvss: cvss(c, o.cvss, where),
+    language: c.oneOf(o.language, ['en', 'fr'], `${where} language`),
+    createdAt: c.time(o.createdAt, where),
+    updatedAt: c.time(o.updatedAt, where),
+  };
+  if (o.category !== undefined) e.category = categoryCode(c, o.category, where);
+  if (o.cvssRated !== undefined) e.cvssRated = c.bool(o.cvssRated, `${where} CVSS set`);
+  if (o.recommendation !== undefined) {
+    const r = c.obj(o.recommendation, `${where} recommendation`);
+    e.recommendation = {
+      title: c.str(r.title, `${where} recommendation title`),
+      description: c.str(r.description, `${where} recommendation description`, LIMITS.longText),
+    };
+  }
+  return e;
+}
+
 /** A 1–5 rating; files before version 3 used Critical, High, Medium, Low (5 to 2). */
 function rating(c: Checker, v: unknown, version: unknown, where: string): Rating | undefined {
   if (v === undefined) return undefined;
@@ -497,7 +540,10 @@ export function validateMission(
   const recommendations = c
     .list(data.recommendations ?? [], 'Recommendations', LIMITS.recommendations)
     .map((v, i) => recommendation(c, v, i));
-  if (projects.length === 0) c.fail('The file contains no audit.');
+  // Only full backups carry the library; anywhere else it is dropped like any unknown field.
+  const library =
+    scope === 'all' && data.library !== undefined ? libraryEntries(c, data.library) : [];
+  if (projects.length === 0 && library.length === 0) c.fail('The file contains no audit.');
 
   // Ids must be unique, and every record must point at something in the file.
   const seen = new Set<string>();
@@ -619,5 +665,6 @@ export function validateMission(
     }),
   };
   if (theme) content.theme = theme;
+  if (library.length) content.library = library;
   return { ok: true, content };
 }
