@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { OpenMissionButton } from '../backup/OpenMission';
-import { ImportExcelButton } from '../import/ImportDialog';
-import { ProjectExport } from '../export/ProjectExport';
 import type { Vault } from '../storage/vault';
-import { refreshAudits, selectAudit, setAuditMessage, upsertAudit, useAudits } from '../ui/audits';
+import { StartScreen } from '../audit/StartScreen';
+import { LibraryPicker } from '../library/LibraryPicker';
+import { upsertAudit, useAudits } from '../ui/audits';
+import { CategoryMenu } from '../ui/CategoryMenu';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState } from '../ui/EmptyState';
-import { OnboardingTip } from '../ui/OnboardingTip';
+import { PageHeader } from '../ui/PageHeader';
+import { plural } from '../ui/plural';
+import { SeverityBadge } from '../ui/SeverityBadge';
 import { on } from '../ui/events';
 import { findingHref } from '../ui/router';
 import { allCategories, type Category } from './categories';
@@ -17,9 +20,11 @@ import {
   filterFindings,
   type Finding,
   type FindingFilter,
+  findingProblems,
   findingRef,
   type FindingStatus,
   NO_CATEGORY,
+  RETEST_LABELS,
   type SeverityView,
   severityLabel,
   SEVERITY_VIEWS,
@@ -33,10 +38,10 @@ import {
 } from './model';
 import {
   createFinding,
-  createProject,
   deleteFinding,
   duplicateFinding,
   listFindings,
+  saveFinding,
 } from './repository';
 
 /** The column the list was last sorted by, kept while the app is open (back from the editor). */
@@ -51,6 +56,9 @@ export function FindingsPage({ vault }: { vault: Vault }) {
   const [toDelete, setToDelete] = useState<Finding | null>(null);
   const [message, setMessage] = useState('');
   const [editCategories, setEditCategories] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [bulkDelete, setBulkDelete] = useState(false);
+  const [pickLibrary, setPickLibrary] = useState(false);
 
   const reload = async (id: string | null = projectId) => {
     await whenSaved(); // e.g. the editor's last autosave when coming back to the list
@@ -66,11 +74,13 @@ export function FindingsPage({ vault }: { vault: Vault }) {
       shownAudit.current = projectId;
       setMessage('');
       setFilter({});
+      setSelected(new Set());
     }
     void reload(projectId);
   }, [vault, projectId]);
 
   if (!projects) return <p aria-busy="true">Loading…</p>;
+  if (!project) return <StartScreen vault={vault} />;
   const filteredList = filterFindings(findings, filter);
   const shown = sort ? sortFindings(filteredList, sort) : filteredList;
   const filtered = !!(filter.severity || filter.status || filter.category || filter.text?.trim());
@@ -95,131 +105,193 @@ export function FindingsPage({ vault }: { vault: Vault }) {
     setMessage(`${findingRef(f)} deleted.`);
   };
 
+  const drafts = findings.filter((f) => f.status === 'draft').length;
+  const picked = shown.filter((f) => selected.has(f.id));
+
+  /** Changes every picked vulnerability; those that are not ready stay as they are, and why. */
+  const bulkStatus = async (status: FindingStatus) => {
+    const refused: string[] = [];
+    let changed = 0;
+    for (const f of picked) {
+      if (f.status === status) continue;
+      if (status === 'validated' && findingProblems(f).length) refused.push(findingRef(f));
+      else {
+        await saveFinding(vault, { ...f, status });
+        changed++;
+      }
+    }
+    await reload();
+    setSelected(new Set());
+    const done = `${plural(changed, 'vulnerability', 'vulnerabilities')} ${status === 'draft' ? 'back to draft' : 'validated'}.`;
+    setMessage(
+      refused.length
+        ? `${done} Not ready to validate (title or CVSS missing): ${refused.join(', ')}.`
+        : done,
+    );
+  };
+
   return (
-    <>
-      <OnboardingTip />
-      <section class="panel" aria-labelledby="findings-title">
-        <h2 id="findings-title">Vulnerabilities</h2>
-        {!projectId ? (
-          <EmptyState title="Start with an audit">
-            <p>
-              Create an audit to start adding vulnerabilities, start from an Excel workbook
-              (vulnerabilities, scenarios, recommendations and audit details), or open an audit file
-              saved earlier. Switch audits later from the menu next to PwnPoint, at the top.
-            </p>
-            <div class="row">
-              <NewAudit
-                onCreate={async (name) => {
-                  const p = await createProject(vault, name);
-                  upsertAudit(p);
-                  selectAudit(p.id);
-                }}
-              />
-              <ImportExcelButton vault={vault} current={null} label="Start from an Excel file…" />
-              <OpenMissionButton
-                vault={vault}
-                label="Open audit file…"
-                onImported={(result, text) => {
-                  void refreshAudits(vault, result.projects[0]?.id).then(() =>
-                    setAuditMessage(text),
-                  );
-                }}
-              />
-            </div>
-          </EmptyState>
-        ) : (
+    <section aria-labelledby="findings-title">
+      <PageHeader
+        id="findings-title"
+        title="Vulnerabilities"
+        summary={
+          findings.length
+            ? `${findings.length - drafts} of ${findings.length} validated. Only validated vulnerabilities go in the report.`
+            : 'The weaknesses found during the audit, each with its CVSS score and evidence.'
+        }
+        actions={
           <>
-            <div class="row toolbar">
-              <div class="row">
-                <div class="split-button">
-                  <button type="button" class="primary" onClick={() => void addFinding('')}>
-                    + New vulnerability
-                  </button>
-                  {categories.length > 0 && (
-                    <CategoryMenu
-                      categories={categories}
-                      onPick={(code) => void addFinding(code)}
-                    />
-                  )}
-                </div>
-                <button type="button" class="small" onClick={() => setEditCategories(true)}>
-                  Categories…
-                </button>
-              </div>
-              <Filters filter={filter} categories={categories} onChange={setFilter} />
+            <button type="button" class="quiet" onClick={() => setEditCategories(true)}>
+              Categories…
+            </button>
+            <button type="button" onClick={() => setPickLibrary(true)}>
+              From the library…
+            </button>
+            <div class="split-button">
+              <button type="button" class="primary" onClick={() => void addFinding('')}>
+                + New vulnerability
+              </button>
+              {categories.length > 0 && (
+                <CategoryMenu
+                  label="New vulnerability in a category"
+                  prefix="VLN"
+                  categories={categories}
+                  onPick={(code) => void addFinding(code)}
+                />
+              )}
             </div>
-            <p role="status" class="muted">
-              {message}
-            </p>
-
-            {findings.length === 0 ? (
-              <EmptyState title="No vulnerabilities in this audit yet">
-                <p>
-                  Add the first one with <strong>+ New vulnerability</strong>. In a finding, paste
-                  screenshots with Ctrl/Cmd+V: their metadata is removed and you can redact them.
-                </p>
-              </EmptyState>
-            ) : (
-              <>
-                <p class="muted" data-testid="findings-count">
-                  {filtered
-                    ? `Showing ${shown.length} of ${findings.length} vulnerabilities`
-                    : `${findings.length} ${findings.length > 1 ? 'vulnerabilities' : 'vulnerability'}`}
-                </p>
-                {shown.length === 0 ? (
-                  <p>
-                    No vulnerability matches these filters.{' '}
-                    <button type="button" class="link" onClick={() => setFilter({})}>
-                      Clear filters
-                    </button>
-                  </p>
-                ) : (
-                  <FindingTable
-                    findings={shown}
-                    sort={sort}
-                    onSort={(key) => {
-                      const next: ListSort = {
-                        key,
-                        reversed: sort?.key === key ? !sort.reversed : false,
-                      };
-                      lastSort = next;
-                      setSort(next);
-                    }}
-                    onDuplicate={(f) => void duplicate(f)}
-                    onDelete={setToDelete}
-                  />
-                )}
-                {project && <ProjectExport vault={vault} project={project} findings={findings} />}
-              </>
-            )}
           </>
-        )}
+        }
+      />
+      <p role="status" class="muted">
+        {message}
+      </p>
 
-        {editCategories && project && (
-          <CategoriesDialog
-            vault={vault}
-            project={project}
-            items={findings}
-            onChange={(next) => {
-              upsertAudit(next);
-              const codes = allCategories(next.categories).map((c) => c.code);
-              if (filter.category && filter.category !== NO_CATEGORY) {
-                if (!codes.includes(filter.category)) setFilter({ ...filter, category: '' });
-              }
-            }}
-            onClose={() => setEditCategories(false)}
-          />
-        )}
+      {findings.length === 0 ? (
+        <EmptyState title="No vulnerabilities in this audit yet">
+          <p>
+            Add the first one with <strong>+ New vulnerability</strong>, or start from a write-up
+            saved in the library. Paste screenshots with Ctrl/Cmd+V: their metadata is removed and
+            you can redact them.
+          </p>
+        </EmptyState>
+      ) : (
+        <>
+          <div class="row toolbar">
+            <Filters filter={filter} categories={categories} onChange={setFilter} />
+            {filtered && (
+              <button type="button" class="small quiet" onClick={() => setFilter({})}>
+                Clear filters
+              </button>
+            )}
+          </div>
+          <p class={filtered ? 'muted' : 'visually-hidden'} data-testid="findings-count">
+            {filtered
+              ? `Showing ${shown.length} of ${findings.length} vulnerabilities`
+              : plural(findings.length, 'vulnerability', 'vulnerabilities')}
+          </p>
+          {picked.length > 0 && (
+            <div class="row bulk-bar" role="group" aria-label="Change the selected vulnerabilities">
+              <strong>{picked.length} selected</strong>
+              <button type="button" class="small" onClick={() => void bulkStatus('validated')}>
+                Validate
+              </button>
+              <button type="button" class="small" onClick={() => void bulkStatus('draft')}>
+                Back to draft
+              </button>
+              <button type="button" class="small danger" onClick={() => setBulkDelete(true)}>
+                Delete…
+              </button>
+              <button type="button" class="small quiet" onClick={() => setSelected(new Set())}>
+                Clear selection
+              </button>
+            </div>
+          )}
+          {shown.length === 0 ? (
+            <p>No vulnerability matches these filters.</p>
+          ) : (
+            <FindingTable
+              findings={shown}
+              selected={selected}
+              onSelect={setSelected}
+              sort={sort}
+              onSort={(key) => {
+                const next: ListSort = {
+                  key,
+                  reversed: sort?.key === key ? !sort.reversed : false,
+                };
+                lastSort = next;
+                setSort(next);
+              }}
+              onDuplicate={(f) => void duplicate(f)}
+              onDelete={setToDelete}
+            />
+          )}
+        </>
+      )}
 
-        {toDelete && (
-          <DeleteFindingDialog
-            finding={toDelete}
-            onCancel={() => setToDelete(null)}
-            onConfirm={() => void remove(toDelete)}
-          />
-        )}
-      </section>
-    </>
+      {pickLibrary && (
+        <LibraryPicker
+          vault={vault}
+          project={project}
+          onClose={(created) => {
+            setPickLibrary(false);
+            if (!created?.length) return;
+            void reload().then(() =>
+              setMessage(
+                `${plural(created.length, 'vulnerability', 'vulnerabilities')} added from the library as drafts.`,
+              ),
+            );
+          }}
+        />
+      )}
+      {bulkDelete && (
+        <ConfirmDialog
+          title={`Delete ${plural(picked.length, 'vulnerability', 'vulnerabilities')}?`}
+          confirmLabel="Delete"
+          danger
+          onCancel={() => setBulkDelete(false)}
+          onConfirm={() => {
+            void (async () => {
+              for (const f of picked) await deleteFinding(vault, f.id);
+              setBulkDelete(false);
+              setSelected(new Set());
+              await reload();
+              setMessage(`${plural(picked.length, 'vulnerability', 'vulnerabilities')} deleted.`);
+            })();
+          }}
+        >
+          <p>
+            {picked.map(findingRef).join(', ')} will be deleted with their screenshots. This cannot
+            be undone.
+          </p>
+        </ConfirmDialog>
+      )}
+      {editCategories && project && (
+        <CategoriesDialog
+          vault={vault}
+          project={project}
+          items={findings}
+          onChange={(next) => {
+            upsertAudit(next);
+            const codes = allCategories(next.categories).map((c) => c.code);
+            if (filter.category && filter.category !== NO_CATEGORY) {
+              if (!codes.includes(filter.category)) setFilter({ ...filter, category: '' });
+            }
+          }}
+          onClose={() => setEditCategories(false)}
+        />
+      )}
+
+      {toDelete && (
+        <DeleteFindingDialog
+          finding={toDelete}
+          onCancel={() => setToDelete(null)}
+          onConfirm={() => void remove(toDelete)}
+        />
+      )}
+    </section>
   );
 }
 
@@ -325,126 +397,108 @@ function SortHeader(props: {
 
 function FindingTable(props: {
   findings: Finding[];
+  selected: ReadonlySet<string>;
+  onSelect: (ids: ReadonlySet<string>) => void;
   sort: ListSort | null;
   onSort: (key: SortKey) => void;
   onDuplicate: (f: Finding) => void;
   onDelete: (f: Finding) => void;
 }) {
+  const all = props.findings.every((f) => props.selected.has(f.id));
+  const some = props.findings.some((f) => props.selected.has(f.id));
   return (
-    <table class="findings-table">
-      <thead>
-        <tr>
-          <SortHeader label="Ref" column="ref" {...props} />
-          <th scope="col">Title</th>
-          <SortHeader label="Severity" column="severity" {...props} />
-          <SortHeader label="CVSS" column="cvss" class="num" {...props} />
-          <SortHeader label="Status" column="status" {...props} />
-          <th scope="col">
-            <span class="visually-hidden">Actions</span>
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {props.findings.map((f) => {
-          const severity = findingSeverity(f);
-          const ref = findingRef(f);
-          return (
-            <tr key={f.id} class={`edge-${severity.toLowerCase()}`} data-testid={`row-${ref}`}>
-              <td class="ref">{ref}</td>
-              <td>
-                <a href={findingHref(f.id)}>{f.title || <em>Untitled vulnerability</em>}</a>
-              </td>
-              <td>
-                <span class={`badge sev-${severity.toLowerCase()}`}>{severityLabel(severity)}</span>
-              </td>
-              <td class="num">{isCvssRated(f) ? findingCvss(f).score.toFixed(1) : '—'}</td>
-              <td>{f.status === 'draft' ? 'Draft' : 'Validated'}</td>
-              <td class="actions">
-                <button
-                  type="button"
-                  class="small"
-                  aria-label={`Duplicate ${ref}`}
-                  onClick={() => props.onDuplicate(f)}
-                >
-                  Duplicate
-                </button>
-                <button
-                  type="button"
-                  class="small danger"
-                  aria-label={`Delete ${ref}`}
-                  onClick={() => props.onDelete(f)}
-                >
-                  Delete
-                </button>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
-
-function NewAudit({ onCreate }: { onCreate: (name: string) => Promise<void> }) {
-  const [name, setName] = useState('');
-  return (
-    <form
-      class="row"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (name.trim()) void onCreate(name).then(() => setName(''));
-      }}
-    >
-      <label for="new-project">Audit name</label>
-      <input
-        id="new-project"
-        type="text"
-        placeholder="e.g. ACME internal pentest 2026"
-        value={name}
-        onInput={(e) => setName(e.currentTarget.value)}
-      />
-      <button type="submit" class="primary" disabled={!name.trim()}>
-        Create audit
-      </button>
-    </form>
-  );
-}
-
-/** The "▾" next to "+ New finding": a finding numbered in a category. Escape or a click outside closes it. */
-function CategoryMenu(props: { categories: Category[]; onPick: (code: string) => void }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    const close = (e: Event) => {
-      const menu = ref.current;
-      if (menu?.open && !menu.contains(e.target as Node)) menu.open = false;
-    };
-    document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
-  }, []);
-  return (
-    <details
-      class="split-menu"
-      ref={ref}
-      onKeyDown={(e) => {
-        const menu = ref.current;
-        if (e.key === 'Escape' && menu?.open) {
-          menu.open = false;
-          menu.querySelector('summary')?.focus();
-        }
-      }}
-    >
-      <summary class="primary" aria-label="New vulnerability in a category">
-        ▾
-      </summary>
-      <ul role="list">
-        {props.categories.map((c) => (
-          <li key={c.code}>
-            <button type="button" onClick={() => props.onPick(c.code)}>
-              <span class="ref">VLN.{c.code}</span> {c.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <div class="table-wrap">
+      <table class="findings-table">
+        <thead>
+          <tr>
+            <th scope="col" class="pick">
+              <input
+                type="checkbox"
+                aria-label="Select every vulnerability shown"
+                checked={all}
+                indeterminate={some && !all}
+                onChange={(e) =>
+                  props.onSelect(
+                    new Set(e.currentTarget.checked ? props.findings.map((f) => f.id) : []),
+                  )
+                }
+              />
+            </th>
+            <SortHeader label="Ref" column="ref" {...props} />
+            <th scope="col">Title</th>
+            <SortHeader label="Severity" column="severity" {...props} />
+            <SortHeader label="CVSS" column="cvss" class="num" {...props} />
+            <SortHeader label="Status" column="status" {...props} />
+            <th scope="col">
+              <span class="visually-hidden">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {props.findings.map((f) => {
+            const severity = findingSeverity(f);
+            const ref = findingRef(f);
+            return (
+              <tr key={f.id} class={`edge-${severity.toLowerCase()}`} data-testid={`row-${ref}`}>
+                <td class="pick">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${ref}`}
+                    checked={props.selected.has(f.id)}
+                    onChange={(e) => {
+                      const next = new Set(props.selected);
+                      if (e.currentTarget.checked) next.add(f.id);
+                      else next.delete(f.id);
+                      props.onSelect(next);
+                    }}
+                  />
+                </td>
+                <td class="ref">{ref}</td>
+                <td>
+                  <a href={findingHref(f.id)}>{f.title || <em>Untitled vulnerability</em>}</a>
+                </td>
+                <td>
+                  <SeverityBadge severity={severity} />
+                </td>
+                <td class="num">{isCvssRated(f) ? findingCvss(f).score.toFixed(1) : '—'}</td>
+                <td>
+                  {f.status === 'draft' ? (
+                    <span class="badge state needs-action">Draft</span>
+                  ) : (
+                    'Validated'
+                  )}
+                  {f.retest && (
+                    <>
+                      {' '}
+                      <span class={`badge state${f.retest.result === 'fixed' ? ' good' : ''}`}>
+                        {RETEST_LABELS[f.retest.result]}
+                      </span>
+                    </>
+                  )}
+                </td>
+                <td class="actions">
+                  <button
+                    type="button"
+                    class="small quiet"
+                    aria-label={`Duplicate ${ref}`}
+                    onClick={() => props.onDuplicate(f)}
+                  >
+                    Duplicate
+                  </button>
+                  <button
+                    type="button"
+                    class="small quiet danger"
+                    aria-label={`Delete ${ref}`}
+                    onClick={() => props.onDelete(f)}
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

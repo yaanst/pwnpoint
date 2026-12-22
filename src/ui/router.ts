@@ -6,7 +6,12 @@ export function routeFromHash(hash: string): string {
   return path.startsWith('/') ? path : '/';
 }
 
+export const SETTINGS_SECTIONS = ['appearance', 'template', 'backup', 'security'] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
 export type Page =
+  /** Details and state of the current audit: the app's home. */
+  | { name: 'audit' }
   | { name: 'findings' }
   | { name: 'finding'; id: string }
   | { name: 'scenarios' }
@@ -16,7 +21,7 @@ export type Page =
   | { name: 'recommendation'; id: string; from?: string }
   | { name: 'report' }
   | { name: 'cvss' }
-  | { name: 'settings' }
+  | { name: 'settings'; section: SettingsSection }
   | { name: 'not-found' };
 
 /** Maps a route to a page. Ids are opaque and URL-decoded. */
@@ -25,9 +30,8 @@ export function matchRoute(route: string): Page {
   const parts = path.split('/').filter(Boolean);
   // "findings" is the address used before vulnerabilities were called so: old links still work.
   if (parts[0] === 'findings') parts[0] = 'vulnerabilities';
-  if (parts.length === 0 || (parts.length === 1 && parts[0] === 'vulnerabilities')) {
-    return { name: 'findings' };
-  }
+  if (parts.length === 0 || (parts.length === 1 && parts[0] === 'audit')) return { name: 'audit' };
+  if (parts.length === 1 && parts[0] === 'vulnerabilities') return { name: 'findings' };
   if (parts.length === 1 && parts[0] === 'scenarios') return { name: 'scenarios' };
   if (parts.length === 1 && parts[0] === 'recommendations') return { name: 'recommendations' };
   const one = {
@@ -48,10 +52,17 @@ export function matchRoute(route: string): Page {
   }
   if (parts.length === 1 && parts[0] === 'report') return { name: 'report' };
   if (parts.length === 1 && parts[0] === 'cvss') return { name: 'cvss' };
-  if (parts.length === 1 && parts[0] === 'settings') return { name: 'settings' };
+  if (parts[0] === 'settings' && parts.length <= 2) {
+    const section = SETTINGS_SECTIONS.find((s) => s === (parts[1] ?? 'appearance'));
+    if (section) return { name: 'settings', section };
+  }
   return { name: 'not-found' };
 }
 
+/** The current audit's details: the app's home. */
+export const AUDIT_HREF = '#/audit';
+export const settingsHref = (section: SettingsSection) =>
+  section === 'appearance' ? '#/settings' : `#/settings/${section}`;
 export const findingHref = (id: string) => `#/vulnerabilities/${encodeURIComponent(id)}`;
 /** The vulnerabilities list. */
 export const VULNERABILITIES_HREF = '#/vulnerabilities';

@@ -1,11 +1,5 @@
 import { useState } from 'preact/hooks';
-import {
-  type ColorScheme,
-  dismissOnboarding,
-  loadColorScheme,
-  onboardingDismissed,
-  saveColorScheme,
-} from '../ui/prefs';
+import { type ColorScheme, loadColorScheme, saveColorScheme } from '../ui/prefs';
 
 const LABELS: Record<ColorScheme, string> = {
   system: 'Same as the system',
@@ -16,7 +10,6 @@ const LABELS: Record<ColorScheme, string> = {
 /** Light / dark mode for the app (slides keep their own theme colours). */
 export function AppearanceSettings() {
   const [scheme, setScheme] = useState<ColorScheme>(loadColorScheme());
-  const [tipHidden, setTipHidden] = useState(onboardingDismissed());
   return (
     <section class="panel" aria-labelledby="appearance-title">
       <h2 id="appearance-title">Appearance</h2>
@@ -37,22 +30,7 @@ export function AppearanceSettings() {
           </label>
         ))}
       </fieldset>
-      <p class="muted">Slides always use the slide theme's colours, whatever the mode.</p>
-      <p class="row">
-        <button
-          type="button"
-          disabled={!tipHidden}
-          onClick={() => {
-            dismissOnboarding(false);
-            setTipHidden(false);
-          }}
-        >
-          Show the welcome tip again
-        </button>
-        <span role="status" class="muted">
-          {tipHidden ? '' : 'The tip is shown on the Vulnerabilities page.'}
-        </span>
-      </p>
+      <p class="muted">Slides always use the report template’s colours, whatever the mode.</p>
     </section>
   );
 }

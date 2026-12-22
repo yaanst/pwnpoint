@@ -217,8 +217,9 @@ export function findingProblems(f: Finding): string[] {
 
 /** Copy of a finding with a new id and number (same category), back to draft. */
 export function duplicateOf(f: Finding, id: string, number: number, now: number): Finding {
-  // A copy gets its own number: a reference kept from an imported file belongs to the original.
-  const { ref: _ref, ...rest } = structuredClone(f);
+  // A copy gets its own number: a reference kept from an imported file belongs to the original,
+  // and so does its retest.
+  const { ref: _ref, retest: _retest, ...rest } = structuredClone(f);
   return {
     ...rest,
     id,

@@ -25,14 +25,14 @@ import {
 import { allCategories, type Category } from './categories';
 import { DeleteFindingDialog } from './DeleteFindingDialog';
 import { deleteFinding, getFinding, recategorize, saveFinding } from './repository';
-import { type SaveStatus, useAutosave } from './useAutosave';
-
-const SAVE_TEXT: Record<SaveStatus, string> = {
-  saved: 'All changes saved',
-  unsaved: 'Unsaved changes…',
-  saving: 'Saving…',
-  error: 'Could not save. Your changes are still on screen; try again.',
-};
+import { useAutosave } from './useAutosave';
+import { FormSection } from '../ui/FormSection';
+import { PageHeader } from '../ui/PageHeader';
+import { SAVE_TEXT } from '../ui/saveText';
+import { SeverityBadge } from '../ui/SeverityBadge';
+import { SaveToLibraryButton } from './SaveToLibraryButton';
+import { FindingNavigation } from './FindingNavigation';
+import { RetestFields } from './RetestFields';
 
 /** Loads a finding, then shows the editor. */
 export function FindingEditorPage({ vault, id }: { vault: Vault; id: string }) {
@@ -79,261 +79,296 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
   };
 
   return (
-    <div class="editor-layout">
-      <article class="editor" aria-labelledby="finding-heading">
-        <header class="editor-head">
-          <p class="row spread">
-            <a href="#/vulnerabilities">← Vulnerabilities</a>
-            <button type="button" class="small danger" onClick={() => setAskDelete(true)}>
-              Delete vulnerability
-            </button>
-          </p>
-          <h2 id="finding-heading">
-            <span class="ref">{findingRef(f)}</span> {f.title || 'Untitled vulnerability'}
-          </h2>
-          <p class="row">
-            <span class={`badge sev-${severity.toLowerCase()}`} data-testid="finding-severity">
-              {severityLabel(severity)}
-            </span>
-            {rated && <span>CVSS {score.toFixed(1)}</span>}
+    <>
+      <PageHeader
+        id="finding-heading"
+        reference={findingRef(f)}
+        title={f.title || 'Untitled vulnerability'}
+        back={{ href: '#/vulnerabilities', label: 'Vulnerabilities' }}
+        meta={
+          <>
+            <SeverityBadge
+              severity={severity}
+              score={rated ? score.toFixed(1) : undefined}
+              testId="finding-severity"
+            />
+            {override?.justification.trim() && <span class="muted">Severity overridden</span>}
             <span class="muted" role="status" data-testid="save-status">
               {SAVE_TEXT[status]}
             </span>
-          </p>
-          <UsedInScenarios vault={vault} projectId={f.projectId} findingId={f.id} />
-        </header>
+            <UsedInScenarios vault={vault} projectId={f.projectId} findingId={f.id} />
+          </>
+        }
+        actions={
+          <>
+            <FindingNavigation vault={vault} finding={f} />
+            <SaveToLibraryButton vault={vault} finding={f} />
+            <button type="button" class="quiet danger" onClick={() => setAskDelete(true)}>
+              Delete vulnerability
+            </button>
+          </>
+        }
+      />
+      <div class="editor-layout">
+        <article class="editor" aria-labelledby="finding-heading">
+          <FormSection title="Vulnerability">
+            <div class="field">
+              <label for="f-title">Title</label>
+              <input
+                id="f-title"
+                type="text"
+                value={f.title}
+                onInput={(e) => update({ title: e.currentTarget.value })}
+              />
+            </div>
+            <div class="fields-2">
+              <CategoryField vault={vault} finding={f} original={initial} onChange={setF} />
 
-        <div class="field">
-          <label for="f-title">Title</label>
-          <input
-            id="f-title"
-            type="text"
-            value={f.title}
-            onInput={(e) => update({ title: e.currentTarget.value })}
-          />
-        </div>
+              <div class="field">
+                <label for="f-status">Status</label>
+                <select
+                  id="f-status"
+                  value={f.status}
+                  aria-describedby="f-status-errors"
+                  onChange={(e) => setStatus(e.currentTarget.value as Finding['status'])}
+                >
+                  <option value="draft">Draft</option>
+                  <option value="validated">Validated</option>
+                </select>
+                <div id="f-status-errors" role="alert">
+                  {statusProblems.length > 0 && (
+                    <ul class="errors">
+                      {statusProblems.map((p) => (
+                        <li key={p}>{p}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+            <OptionalField
+              label="Affected assets"
+              filled={f.assets.length > 0}
+              onClear={() => update({ assets: [] })}
+            >
+              <LinesField
+                id="f-assets"
+                label="Affected assets"
+                labelHidden
+                hint="One per line: hosts, URLs, applications."
+                value={f.assets}
+                onChange={(assets) => update({ assets })}
+              />
+            </OptionalField>
+            <OptionalField
+              label="Description"
+              filled={!!f.description.trim()}
+              onClear={() => update({ description: '' })}
+            >
+              <RichTextField
+                id="f-description"
+                label="Description"
+                labelHidden
+                value={f.description}
+                onChange={(description) => update({ description })}
+              />
+            </OptionalField>
+            <OptionalField
+              label="Impact"
+              filled={!!f.impact.trim()}
+              onClear={() => update({ impact: '' })}
+            >
+              <RichTextField
+                id="f-impact"
+                label="Impact"
+                labelHidden
+                value={f.impact}
+                onChange={(impact) => update({ impact })}
+              />
+            </OptionalField>
+            <OptionalField
+              label="Steps to reproduce"
+              filled={f.steps.some((step) => step.trim())}
+              onClear={() => update({ steps: [] })}
+            >
+              <StepsField labelHidden value={f.steps} onChange={(steps) => update({ steps })} />
+            </OptionalField>
+            <OptionalField
+              label="References"
+              filled={f.references.length > 0}
+              onClear={() => update({ references: [] })}
+            >
+              <LinesField
+                id="f-references"
+                label="References"
+                labelHidden
+                hint="One per line. Links are stored as text and never opened by PwnPoint."
+                value={f.references}
+                onChange={(references) => update({ references })}
+              />
+            </OptionalField>
+          </FormSection>
 
-        <CategoryField vault={vault} finding={f} original={initial} onChange={setF} />
-
-        <div class="field">
-          <label for="f-status">Status</label>
-          <select
-            id="f-status"
-            value={f.status}
-            aria-describedby="f-status-errors"
-            onChange={(e) => setStatus(e.currentTarget.value as Finding['status'])}
-          >
-            <option value="draft">Draft</option>
-            <option value="validated">Validated</option>
-          </select>
-          <div id="f-status-errors" role="alert">
-            {statusProblems.length > 0 && (
-              <ul class="errors">
-                {statusProblems.map((p) => (
-                  <li key={p}>{p}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-
-        <OptionalField
-          label="Affected assets"
-          filled={f.assets.length > 0}
-          onClear={() => update({ assets: [] })}
-        >
-          <LinesField
-            id="f-assets"
-            label="Affected assets"
-            labelHidden
-            hint="One per line: hosts, URLs, applications."
-            value={f.assets}
-            onChange={(assets) => update({ assets })}
-          />
-        </OptionalField>
-        <OptionalField
-          label="Description"
-          filled={!!f.description.trim()}
-          onClear={() => update({ description: '' })}
-        >
-          <RichTextField
-            id="f-description"
-            label="Description"
-            labelHidden
-            value={f.description}
-            onChange={(description) => update({ description })}
-          />
-        </OptionalField>
-        <OptionalField
-          label="Impact"
-          filled={!!f.impact.trim()}
-          onClear={() => update({ impact: '' })}
-        >
-          <RichTextField
-            id="f-impact"
-            label="Impact"
-            labelHidden
-            value={f.impact}
-            onChange={(impact) => update({ impact })}
-          />
-        </OptionalField>
-        <OptionalField
-          label="Steps to reproduce"
-          filled={f.steps.some((step) => step.trim())}
-          onClear={() => update({ steps: [] })}
-        >
-          <StepsField labelHidden value={f.steps} onChange={(steps) => update({ steps })} />
-        </OptionalField>
-        <LinkedRecommendations vault={vault} finding={f} />
-        <OptionalField
-          label="References"
-          filled={f.references.length > 0}
-          onClear={() => update({ references: [] })}
-        >
-          <LinesField
-            id="f-references"
-            label="References"
-            labelHidden
-            hint="One per line. Links are stored as text and never opened by PwnPoint."
-            value={f.references}
-            onChange={(references) => update({ references })}
-          />
-        </OptionalField>
-
-        <EvidencePanel vault={vault} finding={f} />
-        <OptionalField
-          label="Caption for all the evidence"
-          filled={!!f.evidenceCaption?.trim()}
-          onClear={() =>
-            setF((prev) => {
-              const { evidenceCaption: _gone, ...rest } = prev;
-              return rest;
-            })
-          }
-        >
-          <div class="field">
-            <label for="f-evidence-caption" class="visually-hidden">
-              Caption for all the evidence
-            </label>
-            <input
-              id="f-evidence-caption"
-              type="text"
-              maxLength={1000}
-              value={f.evidenceCaption ?? ''}
-              aria-describedby="f-evidence-caption-hint"
-              onInput={(e) => update({ evidenceCaption: e.currentTarget.value })}
+          <FormSection title="Severity">
+            <CvssCalculator
+              value={f.cvss}
+              rated={rated}
+              onChange={(cvss) => update({ cvss, cvssRated: true })}
+              onClear={() => update({ cvss: { ...DEFAULT_CVSS }, cvssRated: false })}
+              env={f.cvssEnv}
+              onEnvChange={(env) =>
+                setF((prev) => {
+                  const next = { ...prev };
+                  if (hasEnvironmental(env)) next.cvssEnv = env;
+                  else delete next.cvssEnv;
+                  return next;
+                })
+              }
             />
-            <p class="hint" id="f-evidence-caption-hint">
-              Shown under the screenshots on the slides, in addition to each image's own caption.
-            </p>
-          </div>
-        </OptionalField>
 
-        <CvssCalculator
-          value={f.cvss}
-          rated={rated}
-          onChange={(cvss) => update({ cvss, cvssRated: true })}
-          onClear={() => update({ cvss: { ...DEFAULT_CVSS }, cvssRated: false })}
-          env={f.cvssEnv}
-          onEnvChange={(env) =>
-            setF((prev) => {
-              const next = { ...prev };
-              if (hasEnvironmental(env)) next.cvssEnv = env;
-              else delete next.cvssEnv;
-              return next;
-            })
-          }
-        />
+            <div class="field">
+              <label class="checkbox">
+                <input
+                  type="checkbox"
+                  checked={!!override}
+                  onChange={(e) => {
+                    const next = { ...f };
+                    if (e.currentTarget.checked) {
+                      next.severityOverride = { severity: cvssSeverity(f), justification: '' };
+                    } else {
+                      delete next.severityOverride;
+                    }
+                    setF(next);
+                  }}
+                />
+                Override the severity
+                {override && rated ? ` (CVSS says ${severityLabel(cvssSeverity(f))})` : ''}
+              </label>
+              {override && (
+                <div class="stack narrow">
+                  <label for="f-override-severity">Severity shown on slides</label>
+                  <select
+                    id="f-override-severity"
+                    value={override.severity}
+                    onChange={(e) =>
+                      update({
+                        severityOverride: {
+                          ...override,
+                          severity: e.currentTarget.value as Severity,
+                        },
+                      })
+                    }
+                  >
+                    {SEVERITIES.map((s) => (
+                      <option key={s} value={s}>
+                        {severityLabel(s)}
+                      </option>
+                    ))}
+                  </select>
+                  <label for="f-override-why">Justification (required)</label>
+                  <textarea
+                    id="f-override-why"
+                    rows={2}
+                    value={override.justification}
+                    aria-invalid={!override.justification.trim()}
+                    aria-describedby="f-override-why-hint"
+                    onInput={(e) =>
+                      update({
+                        severityOverride: { ...override, justification: e.currentTarget.value },
+                      })
+                    }
+                  />
+                  <p
+                    id="f-override-why-hint"
+                    class={override.justification.trim() ? 'hint' : 'hint warning'}
+                  >
+                    {override.justification.trim()
+                      ? 'The override is applied.'
+                      : 'The override is ignored until you explain it.'}
+                  </p>
+                </div>
+              )}
+            </div>
+          </FormSection>
 
-        <fieldset class="field">
-          <legend>Severity</legend>
-          <p>
-            From CVSS: <strong>{severityLabel(rated ? cvssSeverity(f) : 'NotRated')}</strong>
-          </p>
-          <label class="checkbox">
-            <input
-              type="checkbox"
-              checked={!!override}
-              onChange={(e) => {
-                const next = { ...f };
-                if (e.currentTarget.checked) {
-                  next.severityOverride = { severity: cvssSeverity(f), justification: '' };
-                } else {
-                  delete next.severityOverride;
-                }
-                setF(next);
+          <FormSection title="Evidence">
+            <EvidencePanel vault={vault} finding={f} />
+            <OptionalField
+              label="Caption for all the evidence"
+              filled={!!f.evidenceCaption?.trim()}
+              onClear={() =>
+                setF((prev) => {
+                  const { evidenceCaption: _gone, ...rest } = prev;
+                  return rest;
+                })
+              }
+            >
+              <div class="field">
+                <label for="f-evidence-caption" class="visually-hidden">
+                  Caption for all the evidence
+                </label>
+                <input
+                  id="f-evidence-caption"
+                  type="text"
+                  maxLength={1000}
+                  value={f.evidenceCaption ?? ''}
+                  aria-describedby="f-evidence-caption-hint"
+                  onInput={(e) => update({ evidenceCaption: e.currentTarget.value })}
+                />
+                <p class="hint" id="f-evidence-caption-hint">
+                  Shown under the screenshots on the slides, in addition to each image's own
+                  caption.
+                </p>
+              </div>
+            </OptionalField>
+          </FormSection>
+
+          <FormSection title="Remediation">
+            <LinkedRecommendations vault={vault} finding={f} />
+            <RetestFields finding={f} onChange={setF} />
+          </FormSection>
+
+          <FormSection
+            title="Private notes"
+            hint="For you and your team: never on slides or in exports."
+          >
+            <div class="field">
+              <label for="f-notes" class="visually-hidden">
+                Private notes
+              </label>
+              <textarea
+                id="f-notes"
+                rows={3}
+                value={f.notes ?? ''}
+                onInput={(e) => {
+                  const notes = e.currentTarget.value;
+                  setF((prev) => {
+                    const { notes: _old, ...rest } = prev;
+                    return notes ? { ...rest, notes } : rest;
+                  });
+                }}
+              />
+            </div>
+          </FormSection>
+
+          {askDelete && (
+            <DeleteFindingDialog
+              finding={f}
+              onCancel={() => setAskDelete(false)}
+              onConfirm={() => {
+                autosave.cancel(); // otherwise the pending save would bring it back
+                void deleteFinding(vault, f.id).then(() => {
+                  location.hash = '#/vulnerabilities';
+                });
               }}
             />
-            Override the severity
-          </label>
-          {override && (
-            <div class="stack narrow">
-              <label for="f-override-severity">Severity shown on slides</label>
-              <select
-                id="f-override-severity"
-                value={override.severity}
-                onChange={(e) =>
-                  update({
-                    severityOverride: { ...override, severity: e.currentTarget.value as Severity },
-                  })
-                }
-              >
-                {SEVERITIES.map((s) => (
-                  <option key={s} value={s}>
-                    {severityLabel(s)}
-                  </option>
-                ))}
-              </select>
-              <label for="f-override-why">Justification (required)</label>
-              <textarea
-                id="f-override-why"
-                rows={2}
-                value={override.justification}
-                aria-invalid={!override.justification.trim()}
-                aria-describedby="f-override-why-hint"
-                onInput={(e) =>
-                  update({
-                    severityOverride: { ...override, justification: e.currentTarget.value },
-                  })
-                }
-              />
-              <p
-                id="f-override-why-hint"
-                class={override.justification.trim() ? 'hint' : 'hint warning'}
-              >
-                {override.justification.trim()
-                  ? 'The override is applied.'
-                  : 'The override is ignored until you explain it.'}
-              </p>
-            </div>
           )}
-        </fieldset>
-
-        {askDelete && (
-          <DeleteFindingDialog
-            finding={f}
-            onCancel={() => setAskDelete(false)}
-            onConfirm={() => {
-              autosave.cancel(); // otherwise the pending save would bring it back
-              void deleteFinding(vault, f.id).then(() => {
-                location.hash = '#/vulnerabilities';
-              });
-            }}
-          />
-        )}
-      </article>
-      <aside class="editor-aside">
-        <div class={`score-card sev-${severity.toLowerCase()}`}>
-          <span class="score-num">{rated ? score.toFixed(1) : '—'}</span>
-          <span class="score-label">
-            {severityLabel(severity)}
-            {override?.justification.trim() ? ' (overridden)' : ''}
-          </span>
-          <code class="score-vector">{rated ? cvss.vector : 'Set the CVSS below'}</code>
-        </div>
-        <SlidePreview vault={vault} finding={f} />
-      </aside>
-    </div>
+        </article>
+        <aside class="editor-aside">
+          <SlidePreview vault={vault} finding={f} />
+        </aside>
+      </div>
+    </>
   );
 }
 

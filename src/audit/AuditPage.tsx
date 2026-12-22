@@ -1,0 +1,310 @@
+import { useEffect, useState } from 'preact/hooks';
+import { SaveMissionDialog } from '../backup/SaveMissionDialog';
+import { findingSeverity, type Project, SEVERITY_VIEWS } from '../findings/model';
+import { useAutosave } from '../findings/useAutosave';
+import {
+  EMPTY_MISSION,
+  type MissionDetails,
+  type SecurityLevel,
+  SECURITY_LEVEL_RULES,
+  securitySentence,
+  securityStatus,
+} from '../report/mission';
+import { saveMission } from '../report/repository';
+import { scenarioRef } from '../scenarios/model';
+import { scenarioSeverity } from '../scenarios/rating';
+import type { SlideTheme } from '../slides/theme';
+import { loadTheme } from '../slides/themeStore';
+import type { Vault } from '../storage/vault';
+import { setAuditMessage, upsertAudit, useAudits } from '../ui/audits';
+import { LinesField, RichTextField } from '../ui/fields';
+import { FormSection } from '../ui/FormSection';
+import { PageHeader } from '../ui/PageHeader';
+import { SAVE_TEXT } from '../ui/saveText';
+import { scenarioHref } from '../ui/router';
+import { SeverityBadge } from '../ui/SeverityBadge';
+import { CheckList } from './CheckList';
+import { StartScreen } from './StartScreen';
+import { type AuditData, useAuditData } from './useAuditData';
+
+const LEVEL_CLASS: Record<SecurityLevel, string> = {
+  Satisfactory: 'sev-low',
+  Pass: 'sev-medium',
+  'Improvements required': 'sev-high',
+  Unsatisfactory: 'sev-critical',
+};
+
+/** The current audit: where it stands, then everything the report says about the engagement. */
+export function AuditPage({ vault }: { vault: Vault }) {
+  const { projects, project } = useAudits(vault);
+  if (!projects) return <p aria-busy="true">Loading…</p>;
+  if (!project) return <StartScreen vault={vault} />;
+  return <AuditDetails key={project.id} vault={vault} project={project} />;
+}
+
+function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
+  const [m, setM] = useState<MissionDetails>({ ...EMPTY_MISSION, ...project.mission });
+  const [saving, setSaving] = useState(false);
+  const [theme, setTheme] = useState<SlideTheme | null>(null);
+  useEffect(() => void loadTheme(vault).then(setTheme), [vault]);
+  const autosave = useAutosave(m, async (value) =>
+    upsertAudit(await saveMission(vault, project.id, value)),
+  );
+  const update = (patch: Partial<MissionDetails>) => setM((prev) => ({ ...prev, ...patch }));
+  /** Sets an option, or removes it to follow the report template again. */
+  const option = (key: 'language' | 'footerText', value: string) =>
+    setM((prev) => {
+      const next = { ...prev, [key]: value } as MissionDetails;
+      if (!value) delete next[key];
+      return next;
+    });
+  const { data, checks } = useAuditData(vault, { ...project, mission: m });
+  const status = securityStatus(data?.scenarios ?? []);
+
+  const text = (key: keyof MissionDetails, label: string, placeholder = '') => (
+    <div class="field">
+      <label for={`m-${key}`}>{label}</label>
+      <input
+        id={`m-${key}`}
+        type="text"
+        placeholder={placeholder}
+        value={m[key] as string}
+        onInput={(e) => update({ [key]: e.currentTarget.value })}
+      />
+    </div>
+  );
+  const date = (key: 'from' | 'to', label: string) => (
+    <div class="field">
+      <label for={`m-${key}`}>{label}</label>
+      <input
+        id={`m-${key}`}
+        type="date"
+        value={m[key]}
+        onInput={(e) => update({ [key]: e.currentTarget.value })}
+      />
+    </div>
+  );
+  const templateLanguage = theme?.language === 'fr' ? 'French' : 'English';
+
+  return (
+    <section aria-labelledby="audit-title">
+      <PageHeader
+        id="audit-title"
+        title="Audit details"
+        summary="What this audit is, for whom, and what it concludes. It fills the first slides of the report."
+        meta={
+          <span class="muted" role="status" data-testid="save-status">
+            {SAVE_TEXT[autosave.status]}
+          </span>
+        }
+        actions={
+          <button
+            type="button"
+            title="Browser storage is not a backup: keep a copy of the audit in a file"
+            onClick={() => setSaving(true)}
+          >
+            Save audit file…
+          </button>
+        }
+      />
+
+      <div class="panel audit-result">
+        <Result data={data} status={status} />
+        <div>
+          <h3>Before the report</h3>
+          {!data ? (
+            <p aria-busy="true">Checking…</p>
+          ) : checks.length ? (
+            <CheckList checks={checks} />
+          ) : (
+            <p>
+              Nothing left to do. <a href="#/report">Go to the report</a>
+            </p>
+          )}
+        </div>
+      </div>
+
+      <FormSection title="Engagement" hint="Shown on the cover and the first slides.">
+        <div class="fields-2">
+          {text('client', 'Client')}
+          {text('product', 'Product or system', 'e.g. Customer portal')}
+          {text('auditType', 'Assessment type', 'e.g. Internal penetration test')}
+          {text('infraType', 'Infrastructure type', 'e.g. On-premises, cloud, hybrid')}
+          {date('from', 'First day')}
+          {date('to', 'Last day')}
+          {text('leadAuditor', 'Lead auditor')}
+        </div>
+        <LinesField
+          id="m-auditors"
+          label="Auditors"
+          hint="One per line."
+          value={m.auditors}
+          onChange={(auditors) => update({ auditors })}
+        />
+        <div class="field">
+          <label for="m-scope">Scope</label>
+          <textarea
+            id="m-scope"
+            rows={2}
+            value={m.scope}
+            onInput={(e) => update({ scope: e.currentTarget.value })}
+          />
+        </div>
+        <RichTextField
+          id="m-comments"
+          label="Comments"
+          rows={3}
+          value={m.comments}
+          onChange={(comments) => update({ comments })}
+        />
+      </FormSection>
+
+      <FormSection title="Conclusion" hint="The executive summary: one slide.">
+        <p data-testid="security-sentence">
+          <em>{securitySentence(m, status.level)}</em>
+        </p>
+        <div class="field">
+          <label for="m-reason">Why (completes the sentence above)</label>
+          <textarea
+            id="m-reason"
+            rows={2}
+            placeholder="e.g. an attacker on the guest Wi-Fi can become domain admin"
+            value={m.securityLevelReason}
+            onInput={(e) => update({ securityLevelReason: e.currentTarget.value })}
+          />
+        </div>
+        <LinesField
+          id="m-strengths"
+          label="Strengths"
+          hint="One per line."
+          value={m.strengths}
+          onChange={(strengths) => update({ strengths })}
+        />
+        <LinesField
+          id="m-weaknesses"
+          label="Areas of improvement"
+          hint="One per line."
+          value={m.weaknesses}
+          onChange={(weaknesses) => update({ weaknesses })}
+        />
+      </FormSection>
+
+      <FormSection
+        title="Report options"
+        hint="For this audit only. Fonts, colours and logos are in the report template."
+      >
+        <div class="fields-2">
+          <div class="field">
+            <label for="m-language">Report language</label>
+            <select
+              id="m-language"
+              value={m.language ?? ''}
+              onChange={(e) => option('language', e.currentTarget.value)}
+            >
+              <option value="">Report template’s ({templateLanguage})</option>
+              <option value="en">English</option>
+              <option value="fr">Français</option>
+            </select>
+          </div>
+          {text('version', 'Report version', '1.0')}
+          <div class="field full">
+            <label for="m-footer">Footer text</label>
+            <input
+              id="m-footer"
+              type="text"
+              maxLength={200}
+              placeholder={theme?.footerText ?? ''}
+              value={m.footerText ?? ''}
+              aria-describedby="m-footer-hint"
+              onInput={(e) => option('footerText', e.currentTarget.value)}
+            />
+            <p class="hint" id="m-footer-hint">
+              Empty: the report template’s footer.
+            </p>
+          </div>
+        </div>
+        <label class="checkbox">
+          <input
+            type="checkbox"
+            checked={m.sectionAgendas !== false}
+            onChange={(e) => update({ sectionAgendas: e.currentTarget.checked })}
+          />
+          Repeat the agenda before each section
+        </label>
+        <label class="checkbox">
+          <input
+            type="checkbox"
+            checked={m.appendix !== false}
+            onChange={(e) => update({ appendix: e.currentTarget.checked })}
+          />
+          Add the appendix with the rating scales
+        </label>
+      </FormSection>
+
+      {saving && (
+        <SaveMissionDialog
+          vault={vault}
+          project={project}
+          onClose={(result) => {
+            setSaving(false);
+            if (result) setAuditMessage(result);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function Result(props: { data: AuditData | null; status: ReturnType<typeof securityStatus> }) {
+  const { data, status } = props;
+  const counts = SEVERITY_VIEWS.map((s) => ({
+    s,
+    n: (data?.findings ?? []).filter((f) => findingSeverity(f) === s).length,
+  })).filter((c) => c.n);
+  return (
+    <div>
+      <h3>Security level</h3>
+      {status.level ? (
+        <>
+          <span
+            class={`badge level-badge ${LEVEL_CLASS[status.level]}`}
+            data-testid="security-level"
+          >
+            {status.level}
+          </span>
+          <p class="hint" data-testid="security-basis">
+            {SECURITY_LEVEL_RULES[status.level]}. Set by{' '}
+            {status.worst.map((s, i) => (
+              <span key={s.id}>
+                {i > 0 && ', '}
+                <a href={scenarioHref(s.id)}>{scenarioRef(s)}</a>
+                {s.exploitability && s.impact
+                  ? ` (${scenarioSeverity(s.exploitability, s.impact)})`
+                  : ''}
+              </span>
+            ))}
+            .
+          </p>
+        </>
+      ) : (
+        <>
+          <span class="badge level-badge not-rated" data-testid="security-level">
+            Not rated
+          </span>
+          <p class="hint" data-testid="security-basis">
+            No rated attack scenario yet: the worst one sets the level.
+          </p>
+        </>
+      )}
+      {counts.length > 0 && (
+        <ul class="severity-counts" aria-label="Vulnerabilities by severity">
+          {counts.map(({ s, n }) => (
+            <li key={s}>
+              <SeverityBadge severity={s} score={String(n)} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

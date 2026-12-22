@@ -3,9 +3,13 @@ import { selectAudit } from '../ui/audits';
 import { allCategories, type Category } from '../findings/categories';
 import { type Finding, findingRef, type Project } from '../findings/model';
 import { listFindings } from '../findings/repository';
-import { type SaveStatus, useAutosave } from '../findings/useAutosave';
+import { useAutosave } from '../findings/useAutosave';
 import type { Vault } from '../storage/vault';
 import { RichTextField } from '../ui/fields';
+import { FormSection } from '../ui/FormSection';
+import { PageHeader } from '../ui/PageHeader';
+import { SAVE_TEXT } from '../ui/saveText';
+import { PlanGrid } from './PlanGrid';
 import { findingHref } from '../ui/router';
 import {
   CRITERIA,
@@ -25,13 +29,6 @@ import {
   recategorizeRecommendation,
   saveRecommendation,
 } from './repository';
-
-const SAVE_TEXT: Record<SaveStatus, string> = {
-  saved: 'All changes saved',
-  unsaved: 'Unsaved changes…',
-  saving: 'Saving…',
-  error: 'Could not save. Your changes are still on screen; try again.',
-};
 
 /** Loads a recommendation and its project's findings, then shows the editor. */
 export function RecommendationEditorPage(props: {
@@ -131,148 +128,158 @@ function RecommendationEditor(props: {
     });
 
   return (
-    <article class="panel editor" aria-labelledby="recommendation-heading">
-      <header class="editor-head">
-        <p class="row spread">
-          <a href={back}>
-            {origin
-              ? `← Back to ${findingRef(origin)} ${origin.title || 'Untitled vulnerability'}`
-              : '← Recommendations'}
-          </a>
-          <button type="button" class="small danger" onClick={() => setAskDelete(true)}>
-            Delete recommendation
-          </button>
-        </p>
-        <h2 id="recommendation-heading">
-          <span class="ref">{recommendationRef(r)}</span> {r.title || 'Untitled recommendation'}
-        </h2>
-        <p class="muted" role="status" data-testid="save-status">
-          {SAVE_TEXT[autosave.status]}
-        </p>
-      </header>
-
-      <div class="field">
-        <label for="r-title">Title</label>
-        <input
-          id="r-title"
-          type="text"
-          placeholder="e.g. Disable SMBv1 on every server"
-          value={r.title}
-          onInput={(e) => update({ title: e.currentTarget.value })}
-        />
-      </div>
-
-      <div class="field">
-        <label for="r-category">Category</label>
-        <select
-          id="r-category"
-          value={r.category ?? ''}
-          disabled={busy}
-          aria-describedby="r-category-hint"
-          onChange={(e) => void changeCategory(e.currentTarget.value)}
-        >
-          <option value="">None (REC.NN)</option>
-          {categories.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.code}: {c.name}
-            </option>
-          ))}
-        </select>
-        <p id="r-category-hint" class="hint">
-          Changing the category gives the recommendation the next number in that category.
-        </p>
-        <p role="status" class="muted" data-testid="category-status">
-          {categoryMessage}
-        </p>
-      </div>
-
-      <RichTextField
-        id="r-description"
-        label="Description"
-        rows={3}
-        value={r.description}
-        onChange={(description) => update({ description })}
+    <>
+      <PageHeader
+        id="recommendation-heading"
+        reference={recommendationRef(r)}
+        title={r.title || 'Untitled recommendation'}
+        back={
+          origin
+            ? {
+                href: back,
+                label: `Back to ${findingRef(origin)} ${origin.title || 'Untitled vulnerability'}`,
+              }
+            : { href: back, label: 'Recommendations' }
+        }
+        meta={
+          <span class="muted" role="status" data-testid="save-status">
+            {SAVE_TEXT[autosave.status]}
+          </span>
+        }
+        actions={
+          <>
+            <button type="button" class="quiet danger" onClick={() => setAskDelete(true)}>
+              Delete recommendation
+            </button>
+            {origin && (
+              <button type="button" class="primary" onClick={() => (location.hash = back)}>
+                Done, back to {findingRef(origin)}
+              </button>
+            )}
+          </>
+        }
       />
+      <div class="editor-layout">
+        <article class="editor" aria-labelledby="recommendation-heading">
+          <FormSection title="Recommendation">
+            <div class="field">
+              <label for="r-title">Title</label>
+              <input
+                id="r-title"
+                type="text"
+                placeholder="e.g. Disable SMBv1 on every server"
+                value={r.title}
+                onInput={(e) => update({ title: e.currentTarget.value })}
+              />
+            </div>
 
-      <fieldset class="field">
-        <legend>Action plan</legend>
-        <div class="row">
-          {CRITERIA.map((key) => (
-            <div class="field" key={key}>
-              <label for={`r-${key}`}>{CRITERION_INFO[key].name}</label>
+            <div class="field">
+              <label for="r-category">Category</label>
               <select
-                id={`r-${key}`}
-                value={r[key] ?? ''}
-                onChange={(e) => {
-                  const v = Number(e.currentTarget.value);
-                  update({ [key]: isScale3(v) ? v : undefined });
-                }}
+                id="r-category"
+                value={r.category ?? ''}
+                disabled={busy}
+                aria-describedby="r-category-hint"
+                onChange={(e) => void changeCategory(e.currentTarget.value)}
               >
-                <option value="">Not rated</option>
-                {SCALE3.map((v) => (
-                  <option key={v} value={v}>
-                    {v} – {CRITERION_INFO[key].levels[v]}
+                <option value="">None (REC.NN)</option>
+                {categories.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.code}: {c.name}
                   </option>
                 ))}
               </select>
+              <p id="r-category-hint" class="hint">
+                Changing the category gives the recommendation the next number in that category.
+              </p>
+              <p role="status" class="muted" data-testid="category-status">
+                {categoryMessage}
+              </p>
             </div>
-          ))}
-        </div>
-        <p>
-          Classification:{' '}
-          <strong data-testid="quadrant">
-            {quadrant ? QUADRANT_NAMES[quadrant] : 'Not rated'}
-          </strong>
-        </p>
-        <p class="hint">
-          Effort is complexity + workload + cost: below 6 it is a quick win (priority 3) or a side
-          action; from 6 it is a heavy project (priority 3) or can be delayed.
-        </p>
-      </fieldset>
 
-      <fieldset class="field">
-        <legend>Vulnerabilities addressed</legend>
-        {findings.length === 0 ? (
-          <p class="muted">This audit has no vulnerabilities yet.</p>
-        ) : (
-          <ul class="plain-list">
-            {findings.map((f) => (
-              <li key={f.id} class="row">
-                <label class="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={r.findingIds.includes(f.id)}
-                    onChange={(e) => toggle(f.id, e.currentTarget.checked)}
-                  />
-                  <span class="ref">{findingRef(f)}</span> {f.title || 'Untitled vulnerability'}
-                </label>{' '}
-                <a href={findingHref(f.id)} class="small" aria-label={`Open ${findingRef(f)}`}>
-                  Open
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </fieldset>
+            <RichTextField
+              id="r-description"
+              label="Description"
+              rows={3}
+              value={r.description}
+              onChange={(description) => update({ description })}
+            />
+          </FormSection>
 
-      {problems.length > 0 && (
-        <div class="todo" data-testid="recommendation-problems">
-          <p>Before the report:</p>
-          <ul>
-            {problems.map((p) => (
-              <li key={p}>{p}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+          <FormSection title="Action plan">
+            <div class="fields-2">
+              {CRITERIA.map((key) => (
+                <div class="field" key={key}>
+                  <label for={`r-${key}`}>{CRITERION_INFO[key].name}</label>
+                  <select
+                    id={`r-${key}`}
+                    value={r[key] ?? ''}
+                    onChange={(e) => {
+                      const v = Number(e.currentTarget.value);
+                      update({ [key]: isScale3(v) ? v : undefined });
+                    }}
+                  >
+                    <option value="">Not rated</option>
+                    {SCALE3.map((v) => (
+                      <option key={v} value={v}>
+                        {v} – {CRITERION_INFO[key].levels[v]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+            <p>
+              Classification:{' '}
+              <strong data-testid="quadrant">
+                {quadrant ? QUADRANT_NAMES[quadrant] : 'Not rated'}
+              </strong>
+            </p>
+            <p class="hint">
+              Effort is complexity + workload + cost: below 6 it is a quick win (priority 3) or a
+              side action; from 6 it is a heavy project (priority 3) or can be delayed.
+            </p>
+          </FormSection>
 
-      {origin && (
-        <p class="row">
-          <button type="button" class="primary" onClick={() => (location.hash = back)}>
-            Done, back to {findingRef(origin)}
-          </button>
-        </p>
-      )}
+          <FormSection title="Vulnerabilities addressed">
+            {findings.length === 0 ? (
+              <p class="muted">This audit has no vulnerabilities yet.</p>
+            ) : (
+              <ul class="plain-list">
+                {findings.map((f) => (
+                  <li key={f.id} class="row">
+                    <label class="checkbox">
+                      <input
+                        type="checkbox"
+                        checked={r.findingIds.includes(f.id)}
+                        onChange={(e) => toggle(f.id, e.currentTarget.checked)}
+                      />
+                      <span class="ref">{findingRef(f)}</span> {f.title || 'Untitled vulnerability'}
+                    </label>{' '}
+                    <a href={findingHref(f.id)} class="small" aria-label={`Open ${findingRef(f)}`}>
+                      Open
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </FormSection>
+
+          {problems.length > 0 && (
+            <div class="todo" data-testid="recommendation-problems">
+              <p>Before the report:</p>
+              <ul>
+                {problems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </article>
+        <aside class="editor-aside">
+          <PlanGrid quadrant={quadrant} reference={recommendationRef(r)} />
+        </aside>
+      </div>
 
       {askDelete && (
         <DeleteRecommendationDialog
@@ -286,6 +293,6 @@ function RecommendationEditor(props: {
           }}
         />
       )}
-    </article>
+    </>
   );
 }

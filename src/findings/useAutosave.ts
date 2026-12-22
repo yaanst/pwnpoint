@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { createDebouncer } from '../ui/debounce';
+import { on } from '../ui/events';
 import { trackSave } from './pendingSaves';
 
 export type SaveStatus = 'saved' | 'unsaved' | 'saving' | 'error';
@@ -47,10 +48,12 @@ export function useAutosave<T>(value: T, save: (value: T) => Promise<unknown>, d
         e.preventDefault();
       }
     };
+    const offFlush = on('flush-saves', flush);
     addEventListener('pagehide', flush);
     addEventListener('beforeunload', warn);
     document.addEventListener('visibilitychange', flush);
     return () => {
+      offFlush();
       removeEventListener('pagehide', flush);
       removeEventListener('beforeunload', warn);
       document.removeEventListener('visibilitychange', flush);

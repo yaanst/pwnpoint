@@ -70,10 +70,10 @@ export function ReportStyleFields(props: {
 
   return (
     <fieldset class="field">
-      <legend>Report deck</legend>
+      <legend>Report colours and cover</legend>
       <p class="hint">
         Colours and images of the full report. Images are re-encoded (metadata removed) and stay in
-        this browser and in the theme file you export.
+        this browser and in the template file you export.
       </p>
       {COLOURS.map(([key, label]) => (
         <div class="row" key={key}>

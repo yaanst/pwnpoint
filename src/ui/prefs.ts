@@ -38,7 +38,3 @@ export function saveColorScheme(scheme: ColorScheme): void {
   writePref(SCHEME_KEY, scheme === 'system' ? null : scheme);
   applyColorScheme(scheme);
 }
-
-const TIP_KEY = 'pwnpoint.onboardingDismissed';
-export const onboardingDismissed = () => readPref(TIP_KEY) === '1';
-export const dismissOnboarding = (dismissed = true) => writePref(TIP_KEY, dismissed ? '1' : null);

@@ -6,7 +6,7 @@ import { createProject, renameProject } from '../findings/repository';
 import { afterImport, ImportDialog, XLSX_ACCEPT } from '../import/ImportDialog';
 import type { Vault } from '../storage/vault';
 import { refreshAudits, selectAudit, setAuditMessage, upsertAudit, useAudits } from './audits';
-import type { Page } from './router';
+import { AUDIT_HREF, type Page } from './router';
 
 /** List page of each editor: switching audit while editing goes back to that list. */
 const LIST_OF: Partial<Record<Page['name'], string>> = {
@@ -17,7 +17,7 @@ const LIST_OF: Partial<Record<Page['name'], string>> = {
 
 type Dialog = 'save' | 'rename' | 'new' | null;
 
-/** In the header, next to "PwnPoint": the current audit and a menu for everything about audits. */
+/** At the top of the sidebar: the current audit and a menu for everything about audits. */
 export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'] }) {
   const { projects, project } = useAudits(vault);
   const [open, setOpen] = useState(false);
@@ -58,9 +58,6 @@ export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'
 
   return (
     <div class="audit-switcher" ref={root}>
-      <span class="audit-sep" aria-hidden="true">
-        /
-      </span>
       <button
         ref={button}
         type="button"
@@ -208,7 +205,7 @@ export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'
             upsertAudit(p);
             selectAudit(p.id);
             setDialog(null);
-            location.hash = '#/vulnerabilities';
+            location.hash = AUDIT_HREF;
           }}
         />
       )}

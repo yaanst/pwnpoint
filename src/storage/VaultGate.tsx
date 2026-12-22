@@ -84,13 +84,19 @@ function SetupScreen({ vault, onDone }: { vault: Vault; onDone: () => void }) {
     <section class="panel narrow" aria-labelledby="setup-title">
       <h2 id="setup-title">Protect your data</h2>
       <p>
+        PwnPoint turns the results of a penetration test into a client report. Nothing leaves this
+        computer.
+      </p>
+      <p>
         PwnPoint encrypts everything it stores in this browser with a passphrase. You will enter it
         each time you open PwnPoint.
       </p>
-      <p>
-        <strong>There is no recovery.</strong> If you forget the passphrase, the data stored in this
-        browser is lost.
-      </p>
+      <div class="notice">
+        <p>
+          <strong>There is no recovery.</strong> If you forget the passphrase, the data stored in
+          this browser is lost.
+        </p>
+      </div>
       <form class="stack" onSubmit={submit} noValidate>
         <PassphraseFields
           idPrefix="setup"
@@ -142,7 +148,7 @@ function UnlockScreen({ vault, onDone }: { vault: Vault; onDone: () => void }) {
 
   return (
     <section class="panel narrow" aria-labelledby="unlock-title">
-      <h2 id="unlock-title">🔒 Unlock PwnPoint</h2>
+      <h2 id="unlock-title">Unlock PwnPoint</h2>
       <form class="stack" onSubmit={(e) => void submit(e)} noValidate>
         <label for="unlock-passphrase">Passphrase</label>
         <input

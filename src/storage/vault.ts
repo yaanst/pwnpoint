@@ -143,6 +143,18 @@ export class Vault {
     await this.db.put('meta', keyring, 'keyring');
   }
 
+  private readonly listeners = new Set<() => void>();
+
+  /** Calls `listener` after every record written or deleted (e.g. to refresh the navigation). */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private changed(): void {
+    for (const l of this.listeners) l();
+  }
+
   /**
    * Stores a record. `bytes` (optional) is binary content sealed separately; when omitted, the
    * record keeps the bytes it already had, so metadata edits never rewrite large images.
@@ -162,6 +174,7 @@ export class Vault {
       if (existing?.bytes) encoded.bytes = existing.bytes;
     }
     await this.db.put(store, encoded);
+    this.changed();
   }
 
   /** The binary content of a record, decrypted, or undefined if it has none. */
@@ -201,6 +214,7 @@ export class Vault {
   async delete(store: ContentStore, id: string): Promise<void> {
     this.activeKey();
     await this.db.delete(store, id);
+    this.changed();
   }
 
   private async keyring(): Promise<Keyring> {

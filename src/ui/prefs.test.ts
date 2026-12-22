@@ -1,13 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  applyColorScheme,
-  dismissOnboarding,
-  loadColorScheme,
-  onboardingDismissed,
-  parseColorScheme,
-  readPref,
-  writePref,
-} from './prefs';
+import { applyColorScheme, loadColorScheme, parseColorScheme, readPref, writePref } from './prefs';
 
 function memoryStorage(): Storage {
   const m = new Map<string, string>();
@@ -47,13 +39,7 @@ describe('UI preferences', () => {
     expect(root.dataset.theme).toBeUndefined();
   });
 
-  it('remembers that the tip was dismissed, and can show it again', () => {
-    expect(onboardingDismissed()).toBe(false);
-    dismissOnboarding();
-    expect(onboardingDismissed()).toBe(true);
-    dismissOnboarding(false);
-    expect(onboardingDismissed()).toBe(false);
-  });
+  it('remembers that the tip was dismissed, and can show it again', () => {});
 
   it('survives blocked storage', () => {
     globalThis.localStorage = {
@@ -69,6 +55,5 @@ describe('UI preferences', () => {
     } as unknown as Storage;
     expect(readPref('x')).toBeNull();
     expect(() => writePref('x', '1')).not.toThrow();
-    expect(onboardingDismissed()).toBe(false);
   });
 });

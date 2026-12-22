@@ -46,7 +46,7 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
         const t = latest.current;
         if (!t) return;
         void trackSave(saveTheme(vault, t)).then(() => {
-          setMessage('Theme saved.');
+          setMessage('Template saved.');
           emit('theme-changed');
         });
       }, 400),
@@ -105,13 +105,14 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
 
   return (
     <section class="panel" aria-labelledby="theme-title">
-      <h2 id="theme-title">Slide theme</h2>
+      <h2 id="theme-title">Report template</h2>
       <p class="muted">
-        Match your company or client template. Only fonts installed on this computer are used.
+        How every report looks. Match your company or client template; only fonts installed on this
+        computer are used.
       </p>
       <div class="theme-grid">
         <div class="stack">
-          <label for="theme-language">Slide language</label>
+          <label for="theme-language">Default report language</label>
           <select
             id="theme-language"
             value={theme.language}
@@ -152,7 +153,7 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
             ))}
           </datalist>
 
-          <label for="theme-footer">Footer text</label>
+          <label for="theme-footer">Default footer text</label>
           <input
             id="theme-footer"
             type="text"
@@ -303,13 +304,13 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
             />
           )}
 
-          <span class="field-label">Share this theme</span>
+          <span class="field-label">Share this template</span>
           <p class="row">
             <button type="button" class="small" onClick={download}>
-              Export theme…
+              Export template…
             </button>
             <button type="button" class="small" onClick={() => importInput.current?.click()}>
-              Import theme…
+              Import template…
             </button>
             <button type="button" class="small" onClick={() => update({ ...DEFAULT_THEME }, true)}>
               Reset to default
@@ -326,7 +327,7 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
               e.currentTarget.value = '';
               if (!file) return;
               const result = file.size > 5 * 1024 * 1024 ? null : importTheme(await file.text());
-              if (!result) setErrors(['This file is too large to be a theme.']);
+              if (!result) setErrors(['This file is too large to be a template.']);
               else if (!result.ok) setErrors(result.errors);
               else {
                 let imported = result.theme;
@@ -334,12 +335,12 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
                 try {
                   imported = await reencodeTheme(imported, canvasReencode);
                 } catch {
-                  setErrors(['An image in this theme file could not be read.']);
+                  setErrors(['An image in this template file could not be read.']);
                   return;
                 }
                 setErrors([]);
                 update(imported, true);
-                setMessage('Theme imported.');
+                setMessage('Template imported.');
               }
             }}
           />
