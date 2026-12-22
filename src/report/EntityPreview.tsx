@@ -81,8 +81,8 @@ export function EntityPreview<K extends Kind>(props: {
   const warnings =
     kind === 'recommendation'
       ? []
-      : pages.flatMap(({ slide, page }) =>
-          slide.warnings.map((w) => (several ? `Slide ${page}: ${w}` : w)),
+      : pages.flatMap(({ slide }, i) =>
+          slide.warnings.map((w) => (several ? `Slide ${i + 1} of ${pages.length}: ${w}` : w)),
         );
 
   return (

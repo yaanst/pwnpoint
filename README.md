@@ -1,7 +1,7 @@
 # PwnPoint
 
 Turn a pentest vulnerability (CVSS 3.1 score + screenshot evidence) into a client-ready slide, and
-chain vulnerabilities into full compromise scenarios shown as a flow on one slide.
+chain vulnerabilities into full compromise scenarios shown as a flow.
 
 > **Status:** v0.8. Audits and vulnerabilities (editor, list, filters, optional categories such as
 > `VLN.NET.01`), CVSS 3.1 base and environmental scoring, evidence screenshots with redaction, a
@@ -125,13 +125,16 @@ slide and its layout warnings:
 5. **Attack scenarios:**
    - the exploitability × impact matrix, with each scenario in its cell;
    - the scenario list, worst first;
-   - one slide per scenario: description, rating with rationales, and its attack path.
-6. **Vulnerabilities:** one slide per **validated** vulnerability, in report order. It shows the CVSS
-   vector letters, the score and severity, the description, up to 4 screenshots and the linked
-   recommendations (continued on the next slide when long).
+   - each scenario: rating with rationales, description, attack path from the starting position to
+     the goal, and the fixes that break the chain.
+6. **Vulnerabilities:** a table of all **validated** vulnerabilities with the count per severity, then
+   each one: CVSS vector letters, score, severity, retest result, texts, up to 4 screenshots and
+   the linked recommendations.
 7. **Recommendations:** the action plan table by priority and the four quadrants.
 8. **Appendix:** the status, severity, CVSS, scenario and recommendation scales.
-9. **Closing slide.**
+9. **Closing slide,** when the theme has a cover logo.
+
+Long content continues on numbered slides, such as “(2/3)”.
 
 Sections with nothing to show are left out. For a PDF, save the PowerPoint file as PDF.
 
@@ -177,24 +180,20 @@ easily with smaller squares.
 
 ## Slides
 
-Each vulnerability shows a live 16:9 slide preview next to the editor (on wide screens). A vulnerability
-always looks the same, in its preview, its own export, the audit deck and the full report: the
-report layout, with the CVSS table, affected assets, description, impact and numbered steps to
-reproduce on the left, up to
-4 screenshots on the right (a 2 × 2 grid, with a warning from 3 on since they get small), and the
-linked recommendations at the bottom. Text is never shrunk to fit: the preview marks what
-overflows and says what to shorten.
+Each vulnerability and scenario shows its own slides from the report next to the editor, live, with
+their page number there (a draft is marked as not in the report). Previews, exports and the
+report are the same slides. Text is never shrunk under the theme's minimum: long text continues on the
+next slides, and the preview says what is still too long.
+
 **Settings → Slide theme** sets the language of the slide labels (English or French), system
 fonts, colours (with a contrast check), severity badge colours, the footer, the smallest font
 size and an optional logo. Themes can be exported and imported as JSON files.
 
 ### Export
 
-- **One vulnerability** (under its slide preview): download a `.pptx`, download or copy the slide as
-  a PNG (1920 × 1080), or copy it as Markdown.
-- **A whole audit** (**Export audit** under the vulnerabilities list): a `.pptx` deck with a cover
-  slide and the vulnerabilities' slides, ordered by severity, or the vulnerabilities as one Markdown file.
-  By default only validated vulnerabilities are exported.
+- **One vulnerability or scenario** (under its preview): download a `.pptx`, download or copy the
+  slides as PNG (1920 × 1080), or copy it as Markdown.
+- **The whole audit:** see [Report deck](#report-deck).
 
 PowerPoint files are written by PwnPoint itself (no third-party library): every title, text
 box, badge and line is a native, editable shape, and images carry their caption as alternative
@@ -216,10 +215,9 @@ editor shows the scenarios that use it; if a vulnerability is deleted, its steps
 "missing vulnerability" placeholder.
 
 The flow is laid out as a snake (left to right, then right to left). When it does not fit, the
-step text is reduced down to the theme's minimum font size, then the flow is split at a step
-boundary onto a second slide with "continued" markers. A scenario never takes more than two
-slides: beyond that, slide exports are blocked until it is shortened. Scenarios export to
-`.pptx` (native shapes and arrows), PNG and Markdown, and are added to the audit deck.
+step text is reduced down to the theme's minimum font size, then the flow continues on further
+slides with "continued" markers. Branches that do not fit are listed as numbered steps, each
+saying where it leads.
 
 ### Scenario rating
 
