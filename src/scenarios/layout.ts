@@ -12,7 +12,7 @@ import {
   textBox,
   toParagraphs,
 } from '../slides/layout';
-import { LABELS, type SlideTheme } from '../slides/theme';
+import { LABELS, severityColours, severityText, type SlideTheme } from '../slides/theme';
 import { type FontSpec, type Measure, type TextRun, wrapRuns } from '../slides/wrap';
 import { columns, isLinear, successors } from './graph';
 import { type Scenario, scenarioRef, type ScenarioStep, stepView, type StepView } from './model';
@@ -99,7 +99,7 @@ function nodeTexts(scenario: Scenario, views: StepView[], theme: SlideTheme): No
     const parts: string[] = [`${i + 1}.`];
     if (!v || v.missing) parts.push(L.scenario.missing);
     else if (step.kind === 'finding') {
-      parts.push(v.severity ? `${v.tag} · ${L.severity[v.severity]}` : v.tag);
+      parts.push(v.severity ? `${v.tag} · ${severityText(theme.language, v.severity)}` : v.tag);
     } else parts.push(v.tag ? `${L.scenario.technique} · ${v.tag}` : L.scenario.technique);
     const tag: TextRun[] = [{ text: parts.join(' '), bold: true }];
     if (step.chainBreaker) tag.push({ text: ` · ${L.scenario.chainBreaker}`, bold: true });
@@ -709,7 +709,7 @@ function nodeElements(
   const stripColor = v.missing
     ? c.muted
     : step.kind === 'finding' && v.severity
-      ? theme.severity[v.severity].bg
+      ? severityColours(theme, v.severity).bg
       : c.muted;
   elements.push({
     kind: 'rect',

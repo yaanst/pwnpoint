@@ -1,4 +1,6 @@
 import type { Severity } from '../cvss/cvss31';
+import type { SeverityView } from '../findings/model';
+import type { MissionDetails } from '../report/mission';
 import type { Rating, ScenarioSeverity } from '../scenarios/rating';
 
 export type SlideLanguage = 'en' | 'fr';
@@ -258,3 +260,26 @@ export function safeFontName(name: string, fallback: string): string {
 }
 
 export const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** A severity in the report's language, "Not rated" included. */
+export function severityText(language: SlideLanguage, s: SeverityView): string {
+  const L = LABELS[language];
+  return s === 'NotRated' ? L.scenario.notRated : L.severity[s];
+}
+
+/** A severity's badge colours: grey while it is not rated. */
+export function severityColours(theme: SlideTheme, s: SeverityView): SeverityColors {
+  return s === 'NotRated' ? { bg: theme.colors.muted, fg: '#ffffff' } : theme.severity[s];
+}
+
+/** The template as used for one audit: its own report language and footer, when it has any. */
+export function themeForAudit(
+  theme: SlideTheme,
+  mission: Pick<MissionDetails, 'language' | 'footerText'> | undefined,
+): SlideTheme {
+  return {
+    ...theme,
+    language: mission?.language ?? theme.language,
+    footerText: mission?.footerText ?? theme.footerText,
+  };
+}

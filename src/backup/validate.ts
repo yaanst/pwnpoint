@@ -14,6 +14,8 @@ import {
   type Finding,
   type FindingStatus,
   type Project,
+  RETEST_RESULTS,
+  type RetestResult,
   SEVERITIES,
   STATUSES,
 } from '../findings/model';
@@ -35,11 +37,11 @@ export const MISSION_FORMAT = 'pwnpoint-mission';
  * Version written. 2 added finding categories, 3 the 5-level scenario rating, 4
  * recommendations, 5 mission details, 6 dropped the finding's free-text recommendation (older
  * files may still carry it: it is ignored), 7 added the evidence group caption, 8 references kept
- * from an imported file (`ref` on findings, scenarios and recommendations). Older versions are
- * still read.
+ * from an imported file (`ref` on findings, scenarios and recommendations), 9 step titles, retest
+ * results, private notes and per-audit report options. Older versions are still read.
  */
-export const MISSION_VERSION = 8;
-export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7, 8];
+export const MISSION_VERSION = 9;
+export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 export const LIMITS = {
   projects: 1_000,
@@ -193,7 +195,7 @@ function mission(c: Checker, v: unknown, where: string): MissionDetails {
     return '';
   };
   const list = (k: string, label: string) => c.texts(o[k] ?? [], `${where}: ${label}`);
-  return {
+  const m: MissionDetails = {
     client: text('client', 'client'),
     product: text('product', 'product'),
     from: date('from', 'first day'),
@@ -209,6 +211,14 @@ function mission(c: Checker, v: unknown, where: string): MissionDetails {
     weaknesses: list('weaknesses', 'area of improvement'),
     securityLevelReason: text('securityLevelReason', 'security level reason', LIMITS.longText),
   };
+  if (o.language !== undefined) {
+    m.language = c.oneOf(o.language, ['en', 'fr'], `${where}: report language`);
+  }
+  if (o.footerText !== undefined) m.footerText = text('footerText', 'footer text');
+  for (const key of ['sectionAgendas', 'appendix'] as const) {
+    if (o[key] !== undefined) m[key] = c.bool(o[key], `${where}: ${key}`);
+  }
+  return m;
 }
 
 /** A project's own categories: valid, unique codes that do not repeat a built-in one. */
@@ -303,6 +313,22 @@ function finding(c: Checker, v: unknown, i: number): Finding {
       justification: c.str(s.justification, `${where} override justification`, LIMITS.longText),
     };
   }
+  if (o.retest !== undefined) {
+    const r = c.obj(o.retest, `${where} retest`);
+    const date = r.date ?? '';
+    if (date !== '' && !(typeof date === 'string' && DATE.test(date))) {
+      c.fail(`${where} retest date must be a date (YYYY-MM-DD).`);
+    }
+    f.retest = {
+      result: c.oneOf<RetestResult>(r.result, RETEST_RESULTS, `${where} retest result`),
+      date: c.str(date, `${where} retest date`, 10),
+      note: c.str(r.note, `${where} retest note`, LIMITS.longText),
+    };
+  }
+  if (o.notes !== undefined) {
+    const notes = c.str(o.notes, `${where} notes`, LIMITS.longText);
+    if (notes) f.notes = notes;
+  }
   return f;
 }
 
@@ -333,8 +359,13 @@ function step(c: Checker, v: unknown, where: string): ScenarioStep {
     note: c.str(o.note, `${where} note`, LIMITS.longText),
     chainBreaker: c.bool(o.chainBreaker, `${where} chain breaker`),
   };
-  if (kind === 'finding') s.findingId = c.id(o.findingId, `${where} vulnerability`);
-  else s.technique = c.str(o.technique, `${where} technique`);
+  if (kind === 'finding') {
+    s.findingId = c.id(o.findingId, `${where} vulnerability`);
+    if (o.title !== undefined) {
+      const title = c.str(o.title, `${where} title`);
+      if (title) s.title = title;
+    }
+  } else s.technique = c.str(o.technique, `${where} technique`);
   if (o.mitreId !== undefined) s.mitreId = c.str(o.mitreId, `${where} MITRE id`, 20);
   if (o.next !== undefined) {
     s.next = c.list(o.next, `${where} links`, LIMITS.steps).map((id) => c.id(id, `${where} link`));

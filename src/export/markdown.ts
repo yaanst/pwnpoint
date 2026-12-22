@@ -3,7 +3,7 @@ import { findingSeverity, type Finding, findingRef, findingCvss } from '../findi
 import type { Recommendation, RecommendationRow } from '../recommendations/model';
 import { type Scenario, scenarioRef, stepView } from '../scenarios/model';
 import { scenarioSeverity } from '../scenarios/rating';
-import { LABELS, type SlideLabels, type SlideLanguage } from '../slides/theme';
+import { LABELS, severityText, type SlideLabels, type SlideLanguage } from '../slides/theme';
 
 /** Markdown-lite (bold, code, bullets) is a subset of Markdown, so user text is kept as is. */
 const block = (title: string, body: string) =>
@@ -130,7 +130,7 @@ export function scenarioMarkdown(
     const st = s.steps[i];
     if (!v || !st || v.missing) return `*${S.missing}*`;
     if (st.kind === 'finding') {
-      const sev = v.severity ? ` (${L.severity[v.severity]})` : '';
+      const sev = v.severity ? ` (${severityText(language, v.severity)})` : '';
       return `**${v.tag} ${one(v.title) || L.untitled}**${sev}`;
     }
     return `**${S.technique}: ${one(v.title) || '…'}**${v.tag ? ` (${v.tag})` : ''}`;

@@ -50,6 +50,23 @@ export interface SeverityOverride {
   justification: string;
 }
 
+export const RETEST_RESULTS = ['fixed', 'partial', 'not-fixed', 'not-tested'] as const;
+export type RetestResult = (typeof RETEST_RESULTS)[number];
+export const RETEST_LABELS: Record<RetestResult, string> = {
+  fixed: 'Fixed',
+  partial: 'Partially fixed',
+  'not-fixed': 'Not fixed',
+  'not-tested': 'Not retested',
+};
+
+export interface Retest {
+  result: RetestResult;
+  /** Day of the retest, YYYY-MM-DD, or empty. */
+  date: string;
+  /** What was checked. Shown in the report. */
+  note: string;
+}
+
 export interface Finding {
   id: string;
   projectId: string;
@@ -81,6 +98,10 @@ export interface Finding {
    */
   cvssRated?: boolean;
   severityOverride?: SeverityOverride;
+  /** Outcome of the retest, once the client fixed things. Never changes the severity. */
+  retest?: Retest;
+  /** Private notes of the auditor: kept in audit files, never shown on slides or in exports. */
+  notes?: string;
   createdAt: number;
   updatedAt: number;
 }
