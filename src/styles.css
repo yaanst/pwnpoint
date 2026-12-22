@@ -537,6 +537,11 @@ button.quiet {
   color: var(--text-muted);
 }
 
+button.quiet:disabled {
+  background: none;
+  opacity: 0.4;
+}
+
 button.quiet:hover:not(:disabled) {
   background: var(--sunken);
   color: var(--text);
@@ -2192,4 +2197,20 @@ input[type='color'] {
 .plan-grid li .ref {
   margin-top: auto;
   color: var(--accent);
+}
+
+.route-end.goal {
+  margin-bottom: 1rem;
+}
+
+.settings-layout .panel > h2 {
+  font-size: 1.0625rem;
+}
+
+.report-viewer {
+  margin-top: 1rem;
+}
+
+.main-nav .count::after {
+  content: attr(data-note);
 }

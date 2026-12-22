@@ -112,10 +112,10 @@ export function EvidencePanel({ vault, finding }: { vault: Vault; finding: Findi
     setBusy(false);
   };
 
-  // Paste anywhere on the editor page, except inside a text field.
+  // Paste anywhere on the editor page. In a text field, text wins: only an image alone is evidence.
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
-      if (isTextField(e.target) && !(e.target as HTMLElement).closest('.evidence')) return;
+      if (isTextField(e.target) && e.clipboardData?.types.includes('text/plain')) return;
       const files = clipboardFiles(e.clipboardData);
       if (!files.length) return;
       e.preventDefault();
@@ -137,7 +137,9 @@ export function EvidencePanel({ vault, finding }: { vault: Vault; finding: Findi
 
   return (
     <section class="field evidence" aria-labelledby="evidence-title">
-      <h3 id="evidence-title">Evidence</h3>
+      <h3 id="evidence-title" class="visually-hidden">
+        Evidence
+      </h3>
       <div
         class={`dropzone${dragOver ? ' over' : ''}`}
         tabIndex={0}

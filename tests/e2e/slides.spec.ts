@@ -108,19 +108,19 @@ test('continues a long text on the next slides, with the page numbers of the rep
   await expect(position).toHaveText(/^Slide \d+ in the report \(2 of 2\)$/);
 });
 
-test('applies the slide theme: French labels, footer, logo, and contrast warning', async ({
+test('applies the report template: French labels, footer, logo, and contrast warning', async ({
   page,
 }) => {
   await openWithNewVault(page);
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('link', { name: 'Report template' }).click();
-  const sample = page.getByRole('img', { name: 'Sample slide with this theme' });
+  const sample = page.getByRole('img', { name: 'Sample slide: Vulnerability' });
   await expect(sample).toContainText('Affected assets');
 
-  await page.getByLabel('Slide language').selectOption('fr');
+  await page.getByLabel('Default report language').selectOption('fr');
   await expect(sample).toContainText('Actifs concernés');
   await expect(sample).toContainText('Élevée');
-  await page.getByLabel('Footer text').fill('ACME – Diffusion restreinte');
+  await page.getByLabel('Default footer text').fill('ACME – Diffusion restreinte');
   await expect(sample).toContainText('ACME – Diffusion restreinte');
 
   await page.getByLabel('High badge text').fill('#c2410c'); // same as its background
@@ -142,10 +142,9 @@ test('applies the slide theme: French labels, footer, logo, and contrast warning
     buffer: Buffer.from(logoBase64, 'base64'),
   });
   await expect(sample.locator('image')).toHaveCount(1);
-  await expect(page.getByRole('status').filter({ hasText: 'Theme saved.' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Template saved.' })).toBeVisible();
 
   // The finding editor uses the saved theme.
-  await page.getByRole('link', { name: 'Vulnerabilities' }).click();
   await createAudit(page, 'ACME');
   await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await expect(preview(page)).toContainText('Vulnérabilité sans titre');
@@ -156,11 +155,11 @@ test('exports a theme and imports it back; rejects an invalid file', async ({ pa
   await openWithNewVault(page);
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('link', { name: 'Report template' }).click();
-  await page.getByLabel('Footer text').fill('Exported footer');
-  await expect(page.getByRole('status').filter({ hasText: 'Theme saved.' })).toBeVisible();
+  await page.getByLabel('Default footer text').fill('Exported footer');
+  await expect(page.getByRole('status').filter({ hasText: 'Template saved.' })).toBeVisible();
 
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export theme…' }).click();
+  await page.getByRole('button', { name: 'Export template…' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.pwnpoint-theme\.json$/);
   const file = testInfo.outputPath('theme.json');
@@ -170,14 +169,14 @@ test('exports a theme and imports it back; rejects an invalid file', async ({ pa
   expect(exported.theme.footerText).toBe('Exported footer');
 
   await page.getByRole('button', { name: 'Reset to default' }).click();
-  await expect(page.getByLabel('Footer text')).toHaveValue('Confidential');
+  await expect(page.getByLabel('Default footer text')).toHaveValue('Confidential');
   await page.getByTestId('theme-file').setInputFiles(file);
-  await expect(page.getByLabel('Footer text')).toHaveValue('Exported footer');
+  await expect(page.getByLabel('Default footer text')).toHaveValue('Exported footer');
   // The imported theme is saved, not only shown.
   await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('link', { name: 'Report template' }).click();
-  await expect(page.getByLabel('Footer text')).toHaveValue('Exported footer');
+  await expect(page.getByLabel('Default footer text')).toHaveValue('Exported footer');
 
   exported.theme.colors.accent = 'url(javascript:alert(1))';
   const bad = testInfo.outputPath('bad.json');
@@ -186,5 +185,5 @@ test('exports a theme and imports it back; rejects an invalid file', async ({ pa
   await expect(page.getByRole('alert').filter({ hasText: 'Accent colour' })).toContainText(
     'Accent colour must be a colour like #1a2b3c.',
   );
-  await expect(page.getByLabel('Footer text')).toHaveValue('Exported footer');
+  await expect(page.getByLabel('Default footer text')).toHaveValue('Exported footer');
 });

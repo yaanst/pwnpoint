@@ -114,6 +114,17 @@ export function App() {
 /** Result of the last audit action (file saved or opened), dismissible. */
 function AuditMessage({ vault }: { vault: Vault }) {
   const { message } = useAudits(vault);
+  // It answers the last action, so it goes when the auditor moves on. An action that opens a page
+  // itself (an import) does so at once: that move does not count.
+  useEffect(() => {
+    if (!message) return;
+    const shown = Date.now();
+    const leave = () => {
+      if (Date.now() - shown > 1000) setAuditMessage('');
+    };
+    addEventListener('hashchange', leave);
+    return () => removeEventListener('hashchange', leave);
+  }, [message]);
   return (
     <div role="status">
       {message && (

@@ -1,7 +1,7 @@
 import { flags } from '../../src/flags';
 import { unzipStored } from '../../src/export/zip';
 import { readFileSync } from 'node:fs';
-import { expect, openWithNewVault, test, createAudit } from './fixtures';
+import { expect, openPage, openWithNewVault, test, createAudit } from './fixtures';
 
 // The feature ships behind the reportDeck flag; these tests run once it is switched on.
 test.skip(!flags.reportDeck, 'reportDeck is off');
@@ -10,27 +10,25 @@ test('previews and exports the report deck with the report style', async ({ page
   await openWithNewVault(page);
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('link', { name: 'Report template' }).click();
-  await page.getByLabel('Primary (titles, table headers)').fill('#451dc7');
-  await page.getByLabel('Footer text').fill('Restricted');
-  await expect(page.getByRole('status').filter({ hasText: 'Theme saved.' })).toBeVisible();
+  await page.getByLabel('Titles and table headers').fill('#451dc7');
+  await page.getByLabel('Default footer text').fill('Restricted');
+  await expect(page.getByRole('status').filter({ hasText: 'Template saved.' })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
   await createAudit(page, 'ACME');
-  await page.getByRole('link', { name: 'Report', exact: true }).click();
-  await page.getByLabel('Client').fill('ACME Corp');
+  await openPage(page, 'Audit details');
+  await page.getByLabel('Client', { exact: true }).fill('ACME Corp');
   await page.getByLabel('Product or system').fill('Customer portal');
   await page.getByLabel('Strengths').fill('MFA on every account');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
+  await openPage(page, 'Report');
   const slides = page.getByRole('list', { name: 'Report slides' }).getByRole('img');
   await expect(slides).toHaveCount(12);
   await expect(slides.nth(0)).toContainText('ACME Corp - Customer portal');
   await expect(slides.nth(4)).toContainText('MFA on every account');
   await expect(slides.nth(2)).toContainText('Restricted');
-  // No scenario is rated yet: the only warning is that the security level is not rated.
-  await expect(page.getByTestId('report-warnings')).toHaveText(
-    'Slide 5: No attack scenario is rated: the security level is “not rated”.',
-  );
+  await page.getByTestId('report-problems').locator('summary').click();
+  await expect(page.getByTestId('report-problems')).toContainText('Rate at least one scenario');
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export report (.pptx)' }).click();

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { buildXlsx, templateSheets } from '../../src/import/testing';
-import { expect, openWithNewVault, test } from './fixtures';
+import { openPage, expect, openWithNewVault, test } from './fixtures';
 
 async function pickWorkbook(page: Page) {
   const bytes = await buildXlsx(templateSheets());
@@ -62,8 +62,8 @@ test('starts an audit from an Excel workbook, with the file references', async (
   await page.getByRole('link', { name: 'Recommendations' }).click();
   await expect(page.getByTestId('row-REC02')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Report' }).click();
-  await expect(page.getByLabel('Client')).toHaveValue('Example Corp');
+  await openPage(page, 'Audit details');
+  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('Example Corp');
   await expect(page.getByLabel('Lead auditor')).toHaveValue('Alice Martin');
 });
 

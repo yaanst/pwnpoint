@@ -40,6 +40,7 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
         deck: report.deck,
       })
     : [];
+  const blockers = checks.filter((c) => c.level === 'blocker').length;
   const drafts = report?.findings.filter((f) => f.status === 'draft').length ?? 0;
 
   const run = (action: (r: ReportData) => Promise<void> | void) => async () => {
@@ -107,9 +108,12 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
       <div role="alert">{error && <p class="notice error">{error}</p>}</div>
 
       {checks.length > 0 && (
-        <details class="notice" open data-testid="report-problems">
+        <details class="notice" data-testid="report-problems">
           <summary>
             <strong>{plural(checks.length, 'point')} to check before you export</strong>
+            {blockers > 0 && `, ${blockers} to fix first`}
+            {drafts > 0 &&
+              ` · ${plural(drafts, 'draft vulnerability is', 'draft vulnerabilities are')} not in the report`}
           </summary>
           <CheckList
             checks={checks.map(({ href, ...c }) =>

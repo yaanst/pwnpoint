@@ -146,7 +146,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await audit(page, 'recommendations list');
 
     await openPage(page, 'Audit details');
-    await page.getByLabel('Client').fill('ACME');
+    await page.getByLabel('Client', { exact: true }).fill('ACME');
     await expect(page.getByTestId('report-checks')).toBeVisible();
     await audit(page, 'audit details');
     await openPage(page, 'Report');

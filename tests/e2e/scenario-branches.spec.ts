@@ -16,6 +16,11 @@ test('a scenario can branch into alternative paths, drawn left to right', async 
     await page.getByLabel(`Technique (step ${n})`).fill(name);
   }
 
+  // Only the step added last is open.
+  for (const n of [1, 2, 3]) {
+    await page.getByRole('button', { name: `Edit step ${n}` }).click();
+  }
+
   // By default each step leads to the next one: a chain.
   const leads = (n: number) => page.getByRole('group', { name: `Step ${n} leads to` });
   await expect(leads(1).getByLabel('Step 2: Exposed RDP')).toBeChecked();

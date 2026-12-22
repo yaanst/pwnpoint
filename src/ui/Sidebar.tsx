@@ -84,9 +84,11 @@ export function Sidebar({ vault, page }: { vault: Vault; page: Page['name'] }) {
                 >
                   <span class={`node ${p?.state ?? 'empty'}-node`} />
                   {label}
-                  <span class={`count${p?.state === 'todo' && note ? ' todo-count' : ''}`}>
-                    {note}
-                  </span>
+                  {/* The number is drawn by the style sheet: the description below says it in full. */}
+                  <span
+                    class={`count${p?.state === 'todo' && note ? ' todo-count' : ''}`}
+                    data-note={note}
+                  />
                 </a>
                 <span id={`nav-${stop}`} class="visually-hidden">
                   {[

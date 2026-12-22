@@ -151,7 +151,7 @@ test('backs up everything through the native save dialog and restores it', async
 
   await openFile(page, 'backup.pwnp', bytes);
   const open = page.getByRole('dialog', { name: 'Open backup.pwnp' });
-  await expect(open.getByTestId('mission-contents')).toContainText('The slide theme “Default”');
+  await expect(open.getByTestId('mission-contents')).toContainText('The report template “Default”');
   await open.getByLabel("Replace with the file's version").check();
   await expect(
     open.getByText('Changes made in this browser since the file was saved'),

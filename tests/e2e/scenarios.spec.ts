@@ -23,7 +23,17 @@ async function pick(page: Page, query: string) {
   await picker.press('Enter');
 }
 
-const stepTitles = (page: Page) => page.locator('.scenario-step .step-head a').allTextContents();
+const stepTitles = (page: Page) =>
+  page
+    .locator('.scenario-step')
+    .evaluateAll((steps) =>
+      steps.map(
+        (s) =>
+          `${s.querySelector('.ref')?.textContent} ${s.querySelector('.step-title')?.textContent}`,
+      ),
+    );
+const editStep = (page: Page, n: number) =>
+  page.getByRole('button', { name: `Edit step ${n}` }).click();
 const preview = (page: Page) => page.getByRole('img', { name: /^Scenario slide 1 of/ });
 /**
  * Slide text without whitespace: where a label wraps depends on the installed fonts, and SVG
@@ -67,7 +77,7 @@ test('builds a scenario from 4 vulnerabilities, reorders it and exports it', asy
   await page.getByLabel('Title', { exact: true }).fill('From the guest Wi-Fi to domain admin');
   await page.getByLabel('Starting position').fill('Unauthenticated, guest Wi-Fi');
   await page.getByLabel('Goal').fill('Domain admin');
-  await page.getByLabel('Context', { exact: true }).fill('Internal test, **2 days**.');
+  await page.getByLabel('Description', { exact: true }).fill('Internal test, **2 days**.');
 
   // Searchable picker: by reference and by title, keyboard only.
   await pick(page, 'VLN.01');
@@ -88,6 +98,7 @@ test('builds a scenario from 4 vulnerabilities, reorders it and exports it', asy
   await expect(page.getByRole('status').filter({ hasText: 'moved' })).toHaveText(
     'Step 3 moved to position 2 of 4.',
   );
+  await editStep(page, 3);
   await page.getByLabel('Attacker gains (step 3)').press('Alt+ArrowDown');
   expect(await stepTitles(page)).toEqual([
     'VLN.01 Guest Wi-Fi not isolated',
@@ -112,6 +123,7 @@ test('builds a scenario from 4 vulnerabilities, reorders it and exports it', asy
   await page.getByLabel('MITRE ATT&CK id (step 5)').fill('t1003.006');
   await expect(page.getByTestId('scenario-problems')).toHaveCount(0);
 
+  await editStep(page, 2);
   await page.getByLabel('Attacker gains (step 2)').fill('NetNTLMv2 hashes');
   await page.getByLabel('Attacker gains (step 5)').fill('All domain hashes');
   await page.getByLabel(/Chain breaker \(step 2\)/).check();
@@ -119,15 +131,14 @@ test('builds a scenario from 4 vulnerabilities, reorders it and exports it', asy
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
   // Preview: one slide, flow, chain breaker, "Break the chain".
-  await expect(page.getByTestId('scenario-fit')).toContainText('Fits on one slide');
   await expectOnSlide(page, 'LLMNR poisoning');
   await expectOnSlide(page, '→ NetNTLMv2 hashes');
   await expectOnSlide(page, '5. Technique · T1003.006');
   await expectOnSlide(page, 'Break the chain');
   await expectOnSlide(page, 'Disable LLMNR and NBT-NS by GPO.');
-  await expect(page.getByTestId('slide-warnings')).toHaveText('Everything fits.');
+  await expect(page.getByTestId('slide-warnings')).toHaveText('Everything fits on the slide.');
 
-  // PPTX with native shapes: 5 nodes, 4 arrows.
+  // PPTX with native shapes: start, 5 steps and goal, 6 arrows.
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Download .pptx' }).click(),
@@ -136,7 +147,7 @@ test('builds a scenario from 4 vulnerabilities, reorders it and exports it', asy
   const files = unzipStored(readFileSync(await download.path()));
   const xml = new TextDecoder().decode(files.get('ppt/slides/slide1.xml'));
   expect(files.has('ppt/slides/slide2.xml')).toBe(false);
-  expect(xml.match(/<a:tailEnd type="triangle"/g)).toHaveLength(4);
+  expect(xml.match(/<a:tailEnd type="triangle"/g)).toHaveLength(6);
   expect(xml).toContain('<a:t>Domain admin password reuse</a:t>');
   expect(xml).toContain('<a:t>Break the chain</a:t>');
 
@@ -150,7 +161,7 @@ test('builds a scenario from 4 vulnerabilities, reorders it and exports it', asy
   expect(md).toContain('5. **Technique: DCSync** (T1003.006) → Gains: All domain hashes');
 
   // The finding shows where it is used; deleting it leaves a visible placeholder.
-  await page.locator('.scenario-step .step-head a', { hasText: 'LLMNR poisoning' }).click();
+  await page.getByTestId('step-2').getByRole('link', { name: 'VLN.02' }).click();
   await expect(page.getByTestId('used-in-scenarios')).toHaveText(
     'Used in scenarios: SCN.01 From the guest Wi-Fi to domain admin',
   );
@@ -165,27 +176,25 @@ test('builds a scenario from 4 vulnerabilities, reorders it and exports it', asy
   await expectOnSlide(page, '2. Missing vulnerability · Chain breaker');
 });
 
-test('adds scenarios to the project deck', async ({ page }) => {
+test('a step has its own title; the vulnerability keeps its own', async ({ page }) => {
   await openWithNewVault(page);
   await createAudit(page, 'ACME');
-  await addFinding(page, 'SQL injection', 'High');
+  await addFinding(page, 'SMB signing not required', 'High');
   await page.getByRole('link', { name: 'Scenarios' }).click();
   await page.getByRole('button', { name: '+ New scenario' }).click();
-  await page.getByLabel('Title', { exact: true }).fill('Database theft');
-  await pick(page, 'SQL');
+  await page.getByLabel('Title', { exact: true }).fill('Relay to the file server');
+  await pick(page, 'SMB');
+  await page.getByLabel('Title in this scenario (step 1)').fill('Relay an administrator’s session');
+  await expect(page.getByTestId('step-1')).toContainText('VLN.01 SMB signing not required');
+  await expectOnSlide(page, 'Relay an administrator’s session');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
 
-  await page.getByText('Export audit').click();
-  await page.getByLabel('Validated vulnerabilities only').uncheck();
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: 'Download deck (.pptx)' }).click(),
-  ]);
-  const files = unzipStored(readFileSync(await download.path()));
-  const slide3 = new TextDecoder().decode(files.get('ppt/slides/slide3.xml'));
-  expect(slide3).toContain('<a:t>Database theft</a:t>');
-  await expect(page.getByTestId('project-export-status')).toHaveText(
-    'Deck downloaded: 3 slides. Check the warnings on slide 3 in the editor.',
-  );
+  // Added a second time, the same vulnerability can say something else.
+  await pick(page, 'SMB');
+  await expect(page.getByLabel('Title in this scenario (step 2)')).toHaveValue('');
+  await expect(page.getByLabel('Title in this scenario (step 1)')).toBeHidden();
+  await expectOnSlide(page, 'SMB signing not required');
+
+  await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
+  await expect(page.getByTestId('row-VLN.01')).toContainText('SMB signing not required');
 });

@@ -54,9 +54,8 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
   /** Sets an option, or removes it to follow the report template again. */
   const option = (key: 'language' | 'footerText', value: string) =>
     setM((prev) => {
-      const next = { ...prev, [key]: value } as MissionDetails;
-      if (!value) delete next[key];
-      return next;
+      const { [key]: _old, ...rest } = prev;
+      return value ? ({ ...rest, [key]: value } as MissionDetails) : rest;
     });
   const { data, checks } = useAuditData(vault, { ...project, mission: m });
   const status = securityStatus(data?.scenarios ?? []);

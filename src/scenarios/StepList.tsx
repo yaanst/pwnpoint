@@ -23,12 +23,12 @@ export function StepList({
   const [dragging, setDragging] = useState<number | null>(null);
   const [announce, setAnnounce] = useState('');
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  // A step just added opens, ready to be filled in.
+  // A step just added opens, ready to be filled in, and the others close.
   const known = useRef(new Set(steps.map((s) => s.id)));
   useEffect(() => {
     const added = steps.filter((s) => !known.current.has(s.id)).map((s) => s.id);
     known.current = new Set(steps.map((s) => s.id));
-    if (added.length) setOpen((prev) => new Set([...prev, ...added]));
+    if (added.length) setOpen(new Set(added));
   }, [steps]);
 
   const move = (from: number, to: number) => {
@@ -284,8 +284,10 @@ export function StepList({
                       checked={step.chainBreaker}
                       onChange={(e) => patch(i, { chainBreaker: e.currentTarget.checked })}
                     />{' '}
-                    Chain breaker
-                    <Of n={n} />: fixing it stops the attack
+                    <span>
+                      Chain breaker
+                      <Of n={n} />: fixing it stops the attack
+                    </span>
                   </label>
                 </div>
               )}

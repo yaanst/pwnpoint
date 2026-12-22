@@ -12,9 +12,9 @@ test('fills the mission details and executive summary; the security level follow
   await expect(page.getByTestId('security-sentence')).toHaveText(
     'The security level is not rated yet: rate at least one attack scenario.',
   );
-  await expect(page.getByTestId('report-problems')).toContainText('Add the client.');
+  await expect(page.getByTestId('report-checks')).toContainText('Add the client’s name.');
 
-  await page.getByLabel('Client').fill('ACME Corp');
+  await page.getByLabel('Client', { exact: true }).fill('ACME Corp');
   await page.getByLabel('Product or system').fill('Customer portal');
   await page.getByLabel('First day').fill('2026-10-12');
   await page.getByLabel('Last day').fill('2026-10-16');
@@ -22,8 +22,8 @@ test('fills the mission details and executive summary; the security level follow
   await page.getByLabel('Auditors').fill('A. Auditor\nB. Auditor');
   await page.getByLabel('Strengths').fill('MFA everywhere');
   await page.getByLabel('Why (completes the sentence above)').fill('one major scenario was found');
-  await expect(page.getByTestId('report-problems')).toHaveText(
-    'Before the report:Rate at least one attack scenario to set the security level.',
+  await expect(page.getByTestId('report-checks')).toHaveText(
+    /^To doRate at least one scenario: [^.]*\.Open$/,
   );
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
@@ -42,12 +42,12 @@ test('fills the mission details and executive summary; the security level follow
   await expect(page.getByTestId('security-sentence')).toHaveText(
     'Customer portal’s security level is Improvements required, as one major scenario was found.',
   );
-  await expect(page.getByTestId('report-problems')).toBeHidden();
+  await expect(page.getByTestId('report-checks')).not.toContainText('Rate at least one scenario');
 
   await page.reload();
   await page.getByLabel('Passphrase').fill(TEST_PASSPHRASE);
   await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.getByLabel('Client')).toHaveValue('ACME Corp');
+  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('ACME Corp');
   await expect(page.getByLabel('Last day')).toHaveValue('2026-10-16');
   await expect(page.getByLabel('Auditors')).toHaveValue('A. Auditor\nB. Auditor');
 });

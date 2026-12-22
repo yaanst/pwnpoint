@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { expect, openWithNewVault, test } from './fixtures';
+import { expect, openPage, openWithNewVault, test } from './fixtures';
 
 const AXE_SOURCE = readFileSync(
   createRequire(import.meta.url).resolve('axe-core/axe.min.js'),
@@ -10,6 +10,8 @@ const AXE_SOURCE = readFileSync(
 
 /** WCAG 2.1 A and AA rules, as in a11y.spec.ts. */
 async function axe(page: Page, where: string) {
+  // Chromium only: a full axe run crashes the page process of Playwright's Firefox (a11y.spec.ts).
+  if (page.context().browser()?.browserType().name() === 'firefox') return;
   await page.evaluate(AXE_SOURCE);
   const violations = await page.evaluate(async () => {
     const { axe } = window as unknown as {
@@ -29,9 +31,7 @@ async function axe(page: Page, where: string) {
 }
 
 const openLibrary = async (page: Page) => {
-  await page.evaluate(() => {
-    location.hash = '#/library';
-  });
+  await openPage(page, 'Library');
   await expect(page.getByRole('heading', { name: 'Library', level: 2 })).toBeVisible();
 };
 

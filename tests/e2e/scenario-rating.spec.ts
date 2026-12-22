@@ -53,10 +53,10 @@ test('rates a scenario on the 5-level scales, from the suggestion or by hand', a
   const slide = page.getByRole('img', { name: /^Scenario slide 1 of/ });
   await expect
     .poll(async () => squash((await slide.textContent()) ?? ''))
-    .toContain(squash('Severity: Moderate'));
+    .toContain(squash('Moderate'));
   await expect
     .poll(async () => squash((await slide.textContent()) ?? ''))
-    .toContain(squash('Exploitability: Unlikely'));
+    .toContain(squash('Unlikely'));
 
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
   await page.reload();

@@ -21,7 +21,9 @@ export function CheckList(props: {
       <ul class="check-list" data-testid="report-checks">
         {sorted.slice(0, sorted.length - hidden).map((c) => (
           <li key={c.id}>
-            <span class={`level ${c.level}`}>{c.level === 'blocker' ? 'Fix first' : 'To do'}</span>
+            <span class={c.level === 'blocker' ? 'level blocker' : 'level'}>
+              {c.level === 'blocker' ? 'Fix first' : 'To do'}
+            </span>
             <span class="text">{c.text}</span>
             {props.action?.(c)}
             {c.href && (
