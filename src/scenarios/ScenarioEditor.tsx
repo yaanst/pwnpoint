@@ -3,6 +3,7 @@ import { selectAudit } from '../ui/audits';
 import type { Finding } from '../findings/model';
 import { listFindings } from '../findings/repository';
 import { useAutosave } from '../findings/useAutosave';
+import { whenSaved } from '../findings/pendingSaves';
 import type { Vault } from '../storage/vault';
 import { RichTextField } from '../ui/fields';
 import { FormSection } from '../ui/FormSection';
@@ -197,9 +198,12 @@ function ScenarioEditor({
             onCancel={() => setAskDelete(false)}
             onConfirm={() => {
               autosave.cancel();
-              void deleteScenario(vault, s.id).then(() => {
-                location.hash = '#/scenarios';
-              });
+              // A save already on its way would bring it back too: wait for it.
+              void whenSaved()
+                .then(() => deleteScenario(vault, s.id))
+                .then(() => {
+                  location.hash = '#/scenarios';
+                });
             }}
           />
         )}

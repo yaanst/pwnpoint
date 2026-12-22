@@ -7,6 +7,7 @@ import { EvidencePanel } from '../evidence/EvidencePanel';
 import { LinkedRecommendations } from '../recommendations/LinkedRecommendations';
 import { UsedInScenarios } from '../scenarios/UsedInScenarios';
 import { SlidePreview } from '../slides/SlidePreview';
+import { whenSaved } from './pendingSaves';
 import type { Vault } from '../storage/vault';
 import { LinesField, OptionalField, RichTextField, StepsField } from '../ui/fields';
 import {
@@ -357,9 +358,12 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
               onCancel={() => setAskDelete(false)}
               onConfirm={() => {
                 autosave.cancel(); // otherwise the pending save would bring it back
-                void deleteFinding(vault, f.id).then(() => {
-                  location.hash = '#/vulnerabilities';
-                });
+                // A save already on its way would bring it back too: wait for it.
+                void whenSaved()
+                  .then(() => deleteFinding(vault, f.id))
+                  .then(() => {
+                    location.hash = '#/vulnerabilities';
+                  });
               }}
             />
           )}

@@ -4,6 +4,7 @@ import { allCategories, type Category } from '../findings/categories';
 import { type Finding, findingRef, type Project } from '../findings/model';
 import { listFindings } from '../findings/repository';
 import { useAutosave } from '../findings/useAutosave';
+import { whenSaved } from '../findings/pendingSaves';
 import type { Vault } from '../storage/vault';
 import { RichTextField } from '../ui/fields';
 import { FormSection } from '../ui/FormSection';
@@ -287,9 +288,12 @@ function RecommendationEditor(props: {
           onCancel={() => setAskDelete(false)}
           onConfirm={() => {
             autosave.cancel();
-            void deleteRecommendation(vault, r.id).then(() => {
-              location.hash = back;
-            });
+            // A save already on its way would bring it back too: wait for it.
+            void whenSaved()
+              .then(() => deleteRecommendation(vault, r.id))
+              .then(() => {
+                location.hash = back;
+              });
           }}
         />
       )}

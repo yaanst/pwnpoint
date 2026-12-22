@@ -5,6 +5,7 @@ import { whenSaved } from '../findings/pendingSaves';
 import { Errors } from '../storage/PassphraseFields';
 import type { Vault } from '../storage/vault';
 import { EmptyState } from '../ui/EmptyState';
+import { PageHeader } from '../ui/PageHeader';
 import { libraryEntryHref } from '../ui/router';
 import { DeleteEntryDialog } from './DeleteEntryDialog';
 import { exportLibrary, MAX_LIBRARY_BYTES, parseLibraryFile } from './file';
@@ -62,42 +63,45 @@ export function LibraryPage({ vault }: { vault: Vault }) {
   };
 
   return (
-    <section class="panel" aria-labelledby="library-title">
-      <h2 id="library-title">Library</h2>
-      <p class="muted">
-        Write-ups you can reuse in any audit. An entry never holds assets, screenshots or notes.
-      </p>
-      <div class="row toolbar">
-        <button
-          type="button"
-          class="primary"
-          onClick={() =>
-            void createEntry(vault).then((e) => {
-              location.hash = libraryEntryHref(e.id);
-            })
-          }
-        >
-          + New entry
-        </button>
-        <button type="button" onClick={() => file.current?.click()}>
-          Import…
-        </button>
-        <button type="button" disabled={entries.length === 0} onClick={exportAll}>
-          Export…
-        </button>
-        <input
-          ref={file}
-          type="file"
-          accept="application/json,.json"
-          hidden
-          data-testid="library-file"
-          onChange={(e) => {
-            const chosen = e.currentTarget.files?.[0];
-            e.currentTarget.value = '';
-            if (chosen) void importFile(chosen);
-          }}
-        />
-      </div>
+    <section aria-labelledby="library-title">
+      <PageHeader
+        id="library-title"
+        title="Library"
+        summary="Write-ups you can reuse in any audit. An entry never holds assets, screenshots or notes."
+        actions={
+          <>
+            <button type="button" onClick={() => file.current?.click()}>
+              Import…
+            </button>
+            <button type="button" disabled={entries.length === 0} onClick={exportAll}>
+              Export…
+            </button>
+            <button
+              type="button"
+              class="primary"
+              onClick={() =>
+                void createEntry(vault).then((e) => {
+                  location.hash = libraryEntryHref(e.id);
+                })
+              }
+            >
+              + New entry
+            </button>
+          </>
+        }
+      />
+      <input
+        ref={file}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        data-testid="library-file"
+        onChange={(e) => {
+          const chosen = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          if (chosen) void importFile(chosen);
+        }}
+      />
       <p role="status" class="muted">
         {message}
       </p>
@@ -130,43 +134,45 @@ export function LibraryPage({ vault }: { vault: Vault }) {
           {shown.length === 0 ? (
             <p>No entry matches this search.</p>
           ) : (
-            <table class="findings-table">
-              <thead>
-                <tr>
-                  <th scope="col">Title</th>
-                  <th scope="col">Severity</th>
-                  <th scope="col">Category</th>
-                  <th scope="col">Language</th>
-                  <th scope="col">
-                    <span class="visually-hidden">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((e) => (
-                  <tr key={e.id}>
-                    <td>
-                      <a href={libraryEntryHref(e.id)}>{e.title || <em>Untitled entry</em>}</a>
-                    </td>
-                    <td>
-                      <SeverityBadge entry={e} />
-                    </td>
-                    <td>{e.category ?? '—'}</td>
-                    <td>{LANGUAGE_NAMES[e.language]}</td>
-                    <td class="actions">
-                      <button
-                        type="button"
-                        class="small danger"
-                        aria-label={`Delete ${e.title || 'untitled entry'}`}
-                        onClick={() => setToDelete(e)}
-                      >
-                        Delete
-                      </button>
-                    </td>
+            <div class="table-wrap">
+              <table class="findings-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Title</th>
+                    <th scope="col">Severity</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Language</th>
+                    <th scope="col">
+                      <span class="visually-hidden">Actions</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {shown.map((e) => (
+                    <tr key={e.id}>
+                      <td>
+                        <a href={libraryEntryHref(e.id)}>{e.title || <em>Untitled entry</em>}</a>
+                      </td>
+                      <td>
+                        <SeverityBadge entry={e} />
+                      </td>
+                      <td>{e.category ?? '—'}</td>
+                      <td>{LANGUAGE_NAMES[e.language]}</td>
+                      <td class="actions">
+                        <button
+                          type="button"
+                          class="small quiet danger"
+                          aria-label={`Delete ${e.title || 'untitled entry'}`}
+                          onClick={() => setToDelete(e)}
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}

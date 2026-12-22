@@ -83,13 +83,13 @@ export function SaveMissionDialog({ vault, project, onClose }: Props) {
         <p>
           {project ? (
             <>
-              Saves <strong>{project.name}</strong> (findings, screenshots and scenarios) to a{' '}
-              <code>{MISSION_EXTENSION}</code> file you can keep, move to another computer and open
-              again.
+              Saves <strong>{project.name}</strong> (vulnerabilities, screenshots and scenarios) to
+              a <code>{MISSION_EXTENSION}</code> file you can keep, move to another computer and
+              open again.
             </>
           ) : (
             <>
-              Saves every audit, the library and the slide theme to one{' '}
+              Saves every audit, the library and the report template to one{' '}
               <code>{MISSION_EXTENSION}</code> file. Use it to move PwnPoint to another browser or
               to keep a copy.
             </>

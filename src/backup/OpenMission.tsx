@@ -137,7 +137,7 @@ export function OpenMissionDialog(props: {
         `Imported ${plural(c.projects, 'audit')} (${plural(c.findings, 'vulnerability', 'vulnerabilities')}, ` +
           `${plural(c.images, 'image')}, ${plural(c.scenarios, 'scenario')}` +
           (c.recommendations ? `, ${plural(c.recommendations, 'recommendation')})` : ')') +
-          (result.themeRestored ? ' and the slide theme.' : '.') +
+          (result.themeRestored ? ' and the report template.' : '.') +
           (result.library ? ` ${mergeMessage(result.library)}` : ''),
       );
     } catch (e) {
@@ -246,7 +246,7 @@ function Review(p: {
             {plural(evidence.length, 'image')}, {plural(scenarios.length, 'scenario')}
           </li>
         ))}
-        {content.theme && <li>The slide theme “{content.theme.name}”</li>}
+        {content.theme && <li>The report template “{content.theme.name}”</li>}
         {content.library && (
           <li>
             The library: {plural(content.library.length, 'entry', 'entries')}, added to this
@@ -293,7 +293,7 @@ function Review(p: {
             checked={p.withTheme}
             onChange={(e) => p.onTheme(e.currentTarget.checked)}
           />
-          Also use the file's slide theme (replaces the current one)
+          Also use the file's report template (replaces the current one)
         </label>
       )}
 
