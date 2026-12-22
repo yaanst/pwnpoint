@@ -75,10 +75,22 @@ when behaviour changes.
   `environmental.ts`: environmental metrics and score (spec 7.3), full vector parse/write (temporal
   metrics refused), behind the `cvssAdvanced` flag. A finding's score always comes from
   `findingCvss()` (`findings/model.ts`): base by default, environmental once any metric is set.
+- **Design ("Route")**: nodes joined by a line (logo, sidebar, scenario steps). One accent (plum); amber =
+  to do, red = error or deletion, green = done; severity colours only for severities. Every page starts
+  with `PageHeader`, editors are made of `FormSection`s, severities show through `SeverityBadge` /
+  `ScenarioSeverityBadge`, tables sit in `.table-wrap`. Rare or destructive buttons are `quiet`.
+  Colours are CSS variables in `src/styles.css`, redefined for dark mode.
+- **Where things go**: what changes with the client is in Audit details (`#/audit`, the home page), what
+  is the same for every audit is in Settings (`#/settings`, `/template`, `/backup`, `/security`).
+- `src/audit/`: `AuditPage.tsx` (security level, checks, details, report options), `StartScreen.tsx` (no
+  audit yet, shown by every audit page), `useAuditData.ts` (records + `reportChecks`, refreshed by
+  `vault.onChange`; used by the sidebar and the pages, so they never disagree), `progress.ts` (pure:
+  state of each stop of the sidebar), `CheckList.tsx`.
 - `src/ui/`: shared UI helpers (e.g. radio-group keyboard model). `audits.ts`: the store of audits
   (projects; "audit" on screen, `Project` in code) and the current one, used by every page through
-  `useAudits(vault)`; `AuditSwitcher.tsx`: the header menu next to "PwnPoint" (switch, save audit
-  file, rename, new, open). Pages have no project picker of their own. e2e: `createAudit(page, name)`.
+  `useAudits(vault)`; `AuditSwitcher.tsx`: the menu at the top of the sidebar (`Sidebar.tsx`) (switch, save audit
+  file, rename, new, open). Pages have no project picker of their own. e2e: `createAudit(page, name)`
+  (ends on Vulnerabilities), `openPage(page, name)`.
 - `src/storage/crypto.ts`: encryption at rest (PBKDF2 → wrapped AES-GCM data key, per-record AAD).
 - `src/storage/schema.ts`: IndexedDB schema. `MIGRATIONS[n]` upgrades version n → n+1; never edit a
   released migration, append one.
@@ -140,7 +152,7 @@ when behaviour changes.
   (header, footer, tables), `labels.ts` (EN/FR). `useReportDeck.ts` (loads the audit, swaps in the record
   being edited, image URLs), `EntityPreview.tsx` (one record's slides, page numbers, exports),
   `exportReport.ts` (.pptx and Markdown), `checks.ts` (pure `reportChecks`: what to fix before sending),
-  `ReportExport.tsx`. `wysiwyg.test.ts` checks bounds, cuts and .pptx text. Look: `SlideTheme.report`
+  `ReportPage.tsx` (viewer, checks, exports). `wysiwyg.test.ts` checks bounds, cuts and .pptx text. Look: `SlideTheme.report`
   (`ReportStyle`: colours, cover image and cover logo stored as their own `themes` records), edited
   in `slides/ReportStyleFields.tsx`. Branded themes are local files: never commit one.
 - `src/library/`: vulnerability library, tied to no audit (IndexedDB store added by migration 2 → 3; in
@@ -165,21 +177,21 @@ when behaviour changes.
   `ImportDialog.tsx` (sheets → columns → review; `ImportExcelButton`, `afterImport`). Entry points:
   the audit menu and the Findings empty state. Never write the HTML comment opener as one string
   literal in app code: the single-file build refuses it.
-- `src/backup/`: mission files (`.pwnp`, format version 8; versions 1–7 still read, a finding's old
-  free-text `recommendation` is ignored; 8 added kept `ref`s). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
+- `src/backup/`: mission files (`.pwnp`, format version 9; versions 1–8 still read, a finding's old
+  free-text `recommendation` is ignored; 8 added kept `ref`s, 9 step titles, retest, private notes and per-audit report options). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
   PBKDF2 key, `encryptWithPassphrase` in `crypto.ts`), `validate.ts` (strict field-by-field rebuild,
   limits, cross-references; never trust the file), `repository.ts` (collect, restore with replace /
   copy, re-encode every image before writing), `files.ts` (native save dialog or download),
   `SaveMissionDialog.tsx`, `OpenMission.tsx`. `unzipStored` is hardened for untrusted input.
 - Local Firefox e2e: `PLAYWRIGHT_BROWSERS_PATH=<dir> npx playwright install firefox`, then run
   `npm run test:e2e -- --project=firefox` with the same variable.
-- `src/findings/pendingSaves.ts`: wrap every async save in `trackSave()`; readers call `whenSaved()`.
-- `src/ui/prefs.ts`: localStorage UI preferences (colour mode, onboarding tip), safe when storage is
-  blocked. `EmptyState.tsx`, `OnboardingTip.tsx`.
+- `src/findings/pendingSaves.ts`: wrap every async save in `trackSave()`; readers call `whenSaved()`. A
+  delayed save must also run on the `flush-saves` event (sent before locking).
+- `src/ui/prefs.ts`: localStorage UI preferences (colour mode), safe when storage is blocked.
 - Accessibility: `tests/e2e/a11y.spec.ts` runs axe-core (dev dependency, injected by the test, never
   shipped) on every page in light and dark mode. Add new pages and dialogs to it.
 - `src/settings/`: Settings panels. `src/ui/router.ts`: hash router (`matchRoute`: `#/vulnerabilities`,
   `#/vulnerabilities/<id>` (old `#/findings…` aliases), `#/scenarios`, `#/scenarios/<id>`, `#/recommendations`,
   `#/recommendations/<id>` (`?from=<findingId>`: back/Done/Delete return to that finding), `#/report`,
-  `#/cvss`, `#/settings`).
+  `#/cvss`, `#/audit`, `#/library`, `#/settings/<section>`).
 - Pure logic lives in plain `.ts` modules with colocated `*.test.ts` files; UI in `.tsx`.

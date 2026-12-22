@@ -4,6 +4,8 @@ import type { Finding, Project } from '../findings/model';
 import { trackSave, whenSaved } from '../findings/pendingSaves';
 import { type Recommendation, recommendationRef, sortForPlan } from '../recommendations/model';
 import { Errors } from '../storage/PassphraseFields';
+import { themeForAudit } from '../slides/theme';
+import { loadTheme } from '../slides/themeStore';
 import type { Vault } from '../storage/vault';
 import { EntryFields } from './EntryFields';
 import {
@@ -52,7 +54,7 @@ export function SaveToLibraryDialog(props: {
         entryFromFinding(finding, {
           id: newEntryId(),
           now: Date.now(),
-          language: p?.mission?.language ?? 'en',
+          language: themeForAudit(await loadTheme(vault), p?.mission).language,
           recommendation: linked[0],
         }),
       );

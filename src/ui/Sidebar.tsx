@@ -1,11 +1,13 @@
+import { useState } from 'preact/hooks';
 import { auditProgress, type StopName } from '../audit/progress';
 import { useAuditData } from '../audit/useAuditData';
 import type { Vault } from '../storage/vault';
 import { notifyVaultChanged } from '../storage/VaultGate';
-import { whenSaved } from '../findings/pendingSaves';
+import { allSaved } from '../findings/pendingSaves';
 import { useAudits } from './audits';
 import { AuditSwitcher } from './AuditSwitcher';
 import { Logo } from './Logo';
+import { ConfirmDialog } from './ConfirmDialog';
 import { emit } from './events';
 import type { Page } from './router';
 
@@ -38,14 +40,6 @@ const TOOLS: { label: string; href: string; pages: Page['name'][] }[] = [
   { label: 'Settings', href: '#/settings', pages: ['settings'] },
 ];
 
-/** Locks once what is being typed is saved: without the key it could no longer be. */
-async function lock(vault: Vault): Promise<void> {
-  emit('flush-saves');
-  await whenSaved();
-  vault.lock();
-  notifyVaultChanged();
-}
-
 /**
  * The app's frame: the current audit as a route with a stop per page, then the tools that are not
  * tied to an audit.
@@ -53,6 +47,17 @@ async function lock(vault: Vault): Promise<void> {
 export function Sidebar({ vault, page }: { vault: Vault; page: Page['name'] }) {
   const { project } = useAudits(vault);
   const { data, checks } = useAuditData(vault, project);
+  const [unsaved, setUnsaved] = useState(false);
+  const lockNow = () => {
+    vault.lock();
+    notifyVaultChanged();
+  };
+  /** Locks once what is being typed is saved: without the key it could no longer be. */
+  const lock = async () => {
+    emit('flush-saves');
+    if (await allSaved()) lockNow();
+    else setUnsaved(true);
+  };
   const progress = data && auditProgress(data, checks);
   const current = (pages: Page['name'][]) => (pages.includes(page) ? 'page' : undefined);
 
@@ -119,12 +124,26 @@ export function Sidebar({ vault, page }: { vault: Vault; page: Page['name'] }) {
             type="button"
             class="small quiet"
             title="Ask for the passphrase again"
-            onClick={() => void lock(vault)}
+            onClick={() => void lock()}
           >
             Lock
           </button>
         )}
       </div>
+      {unsaved && (
+        <ConfirmDialog
+          title="Lock without saving?"
+          confirmLabel="Lock and lose the changes"
+          danger
+          onCancel={() => setUnsaved(false)}
+          onConfirm={lockNow}
+        >
+          <p>
+            Your last changes could not be saved, for example because the browser’s storage is full.
+            They are still on screen: copy them, or save the audit to a file, before locking.
+          </p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

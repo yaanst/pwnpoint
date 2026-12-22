@@ -5,7 +5,7 @@ import { trackSave } from '../findings/pendingSaves';
 import type { Vault } from '../storage/vault';
 import { contrastRatio } from '../util/contrast';
 import { createDebouncer } from '../ui/debounce';
-import { emit } from '../ui/events';
+import { emit, on } from '../ui/events';
 import { slidesOf } from '../report/deck';
 import { canvasMeasure } from './measure';
 import { buildSampleDeck } from './sample';
@@ -62,7 +62,11 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
   );
   useEffect(() => {
     void loadTheme(vault).then(setTheme);
-    return () => saver.flush();
+    const off = on('flush-saves', () => saver.flush());
+    return () => {
+      off();
+      saver.flush();
+    };
   }, [vault, saver]);
 
   const urls = useSlideImages(vault, [], theme);

@@ -268,7 +268,7 @@ export function StepList({
                       {step.kind === 'finding' ? ' (empty: its linked recommendations)' : ''}.
                     </p>
                   </div>
-                  {branches && steps.length > 2 && (
+                  {branches && (steps.length > 2 || branching) && (
                     <LeadsTo
                       n={n}
                       later={steps

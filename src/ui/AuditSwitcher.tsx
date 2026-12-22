@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OpenMissionDialog } from '../backup/OpenMission';
+import { emit } from './events';
 import { MISSION_EXTENSION } from '../backup/mission';
 import { SaveMissionDialog } from '../backup/SaveMissionDialog';
 import { createProject, renameProject } from '../findings/repository';
@@ -167,6 +168,7 @@ export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'
             setFile(null);
             if (!result) return;
             void refreshAudits(vault, result.projects[0]?.id).then(() => {
+              emit('audit-imported');
               if (message) setAuditMessage(message);
             });
           }}

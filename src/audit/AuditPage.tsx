@@ -9,6 +9,7 @@ import {
   SECURITY_LEVEL_RULES,
   securitySentence,
   securityStatus,
+  DATE,
 } from '../report/mission';
 import { saveMission } from '../report/repository';
 import { scenarioRef } from '../scenarios/model';
@@ -88,7 +89,11 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
         id={`m-${key}`}
         type="date"
         value={m[key]}
-        onInput={(e) => update({ [key]: e.currentTarget.value })}
+        max="9999-12-31"
+        onInput={(e) => {
+          const day = e.currentTarget.value;
+          if (!day || DATE.test(day)) update({ [key]: day });
+        }}
       />
     </div>
   );

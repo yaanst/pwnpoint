@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { type BaseMetrics } from './cvss/cvss31';
 import { CvssCalculator } from './cvss/CvssCalculator';
@@ -18,6 +19,7 @@ import { SettingsPage } from './settings/SettingsPage';
 import type { Vault } from './storage/vault';
 import { VaultGate } from './storage/VaultGate';
 import { setAuditMessage, useAudits } from './ui/audits';
+import { on } from './ui/events';
 import { Logo } from './ui/Logo';
 import { PageHeader } from './ui/PageHeader';
 import { matchRoute, useHashRoute } from './ui/router';
@@ -28,8 +30,11 @@ export function App() {
   const [metrics, setMetrics] = useState<BaseMetrics>(DEFAULT_CVSS);
   const [env, setEnv] = useState<EnvMetrics>({});
   useEffect(guardUnloadWhileSaving, []);
+  // An imported or restored audit may replace what the page shows: open the page again.
+  const [imports, setImports] = useState(0);
+  useEffect(() => on('audit-imported', () => setImports((n) => n + 1)), []);
 
-  const render = (vault: Vault) => {
+  const pageOf = (vault: Vault) => {
     switch (page.name) {
       case 'audit':
         return <AuditPage vault={vault} />;
@@ -72,6 +77,8 @@ export function App() {
         );
     }
   };
+
+  const render = (vault: Vault) => <Fragment key={imports}>{pageOf(vault)}</Fragment>;
 
   return (
     <VaultGate

@@ -101,7 +101,13 @@ for (const scheme of ['light', 'dark'] as const) {
     await pasteImage(page);
     await expect(page.getByLabel('Caption for evidence 1')).toBeVisible();
     await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
+    await page.getByLabel('Retest', { exact: true }).selectOption('fixed');
     await audit(page, 'vulnerability editor');
+    await page.getByRole('button', { name: 'Save to library…' }).click();
+    await expect(page.getByLabel('Language')).toBeVisible();
+    await audit(page, 'save to library dialog');
+    await page.getByRole('dialog').getByRole('button', { name: /^Save/ }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await page.getByRole('button', { name: 'Redact / crop evidence 1' }).click();
     await audit(page, 'redaction editor');
     await page.keyboard.press('Escape');
@@ -109,7 +115,12 @@ for (const scheme of ['light', 'dark'] as const) {
 
     await page.getByRole('link', { name: '← Vulnerabilities' }).click();
     await expect(page.getByTestId('row-VLN.01')).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Select VLN.01' }).check();
     await audit(page, 'vulnerabilities list');
+    await page.getByRole('button', { name: 'From the library…' }).click();
+    await expect(page.getByRole('dialog').getByRole('checkbox').first()).toBeVisible();
+    await audit(page, 'library picker');
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('button', { name: 'Categories…' }).click();
     await audit(page, 'categories dialog');
     await page.getByRole('button', { name: 'Close' }).click();

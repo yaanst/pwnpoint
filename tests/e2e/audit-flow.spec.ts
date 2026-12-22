@@ -125,3 +125,28 @@ test('a write-up goes to the library and comes back as a draft in another audit'
   await expect(page.getByTestId('row-VLN.01')).toContainText('SMB signing not required');
   await expect(page.getByTestId('row-VLN.01')).toContainText('Draft');
 });
+
+test('Lock warns when the last changes could not be saved', async ({ page }) => {
+  await openPage(page, 'Audit details');
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await page.getByLabel('Client', { exact: true }).fill('ACME Corp');
+  await expect(page.getByTestId('save-status')).toContainText('Could not save');
+  await page.getByRole('button', { name: 'Lock' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Lock without saving?' });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByLabel('Client', { exact: true })).toHaveValue('ACME Corp');
+});
+
+test('Lock saves a template change made just before', async ({ page }) => {
+  await openPage(page, 'Settings');
+  await page.getByRole('link', { name: 'Report template' }).click();
+  await page.getByLabel('Default footer text').fill('Restricted');
+  await page.getByRole('button', { name: 'Lock' }).click();
+  await page.getByLabel('Passphrase').fill(TEST_PASSPHRASE);
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByLabel('Default footer text')).toHaveValue('Restricted');
+});

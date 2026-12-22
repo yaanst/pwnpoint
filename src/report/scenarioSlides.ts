@@ -152,8 +152,9 @@ export function scenarioSlides(
   const headH = bodyLine(ctx) + 0.05;
   const room = { x: MARGIN + strip + PAD, y: 0, w: inner, h: MAX_FIXES_H };
   const measured = fillWidth(ctx, block, room);
-  const under = lines.length > 0 && !measured.rest.length;
-  const fixesH = under ? measured.bottom + headH + 2 * 0.1 : 0;
+  const fixesFit = lines.length > 0 && !measured.rest.length;
+  let under = fixesFit;
+  const fixesH = fixesFit ? measured.bottom + headH + 2 * 0.1 : 0;
   const fixesTitle = (x: number, y: number) =>
     textBox(
       [para(L.fixes, true)],
@@ -232,21 +233,47 @@ export function scenarioSlides(
     ];
   };
 
-  const flow = flowPages(
-    s,
-    findings,
-    (part) => {
-      const f = frame(part);
-      return {
-        x: f.x + PAD,
-        y: f.y + TITLE_H + 0.05,
-        w: f.w - 2 * PAD,
-        h: f.h - TITLE_H - 0.05 - PAD,
-      };
-    },
-    ctx.theme,
-    ctx.measure,
-  );
+  const layPath = () =>
+    flowPages(
+      s,
+      findings,
+      (part) => {
+        const f = frame(part);
+        return {
+          x: f.x + PAD,
+          y: f.y + TITLE_H + 0.05,
+          w: f.w - 2 * PAD,
+          h: f.h - TITLE_H - 0.05 - PAD,
+        };
+      },
+      ctx.theme,
+      ctx.measure,
+    );
+  let flow = layPath();
+  if (flow.mode === 'list' || flow.cut.length) {
+    // Not enough room next to the ratings and the fixes: give the path a slide of its own.
+    const shared = { top, under, flow };
+    for (const [ratingsApart, fixesUnder] of [
+      [false, false],
+      [true, fixesFit],
+      [true, false],
+    ] as const) {
+      top = ratingsApart ? CONTENT_TOP : shared.top;
+      under = fixesUnder;
+      const next = layPath();
+      const better = shared.flow.mode === 'list' ? next.mode === 'graph' : next.cut.length === 0;
+      if (better) {
+        if (ratingsApart && above.length) {
+          add(above);
+          above = [];
+        }
+        flow = next;
+        break;
+      }
+      top = shared.top;
+      under = shared.under;
+    }
+  }
   const warnings: string[] = [];
   s.steps.forEach((step, i) => {
     if (stepView(step, findings).missing) {

@@ -19,16 +19,12 @@ export interface AuditData {
 
 async function load(vault: Vault, projectId: string): Promise<AuditData> {
   await whenSaved();
-  const evidenceCounts = new Map<string, number>();
-  for (const { value: e } of await vault.list<{ findingId: string }>('evidence', projectId)) {
-    evidenceCounts.set(e.findingId, (evidenceCounts.get(e.findingId) ?? 0) + 1);
-  }
   return {
     projectId,
     findings: await listFindings(vault, projectId),
     scenarios: await listScenarios(vault, projectId),
     recommendations: await listRecommendations(vault, projectId),
-    evidenceCounts,
+    evidenceCounts: await vault.evidenceCounts(),
   };
 }
 

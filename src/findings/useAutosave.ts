@@ -48,7 +48,11 @@ export function useAutosave<T>(value: T, save: (value: T) => Promise<unknown>, d
         e.preventDefault();
       }
     };
-    const offFlush = on('flush-saves', flush);
+    const offFlush = on('flush-saves', () => {
+      // Before locking: a save that failed gets another try, or its text would be lost.
+      if (statusRef.current === 'error') debouncer.schedule();
+      debouncer.flush();
+    });
     addEventListener('pagehide', flush);
     addEventListener('beforeunload', warn);
     document.addEventListener('visibilitychange', flush);

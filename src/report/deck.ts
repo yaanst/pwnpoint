@@ -1001,7 +1001,7 @@ export function buildReportDeck(
     if (kind !== 'cover' && kind !== 'closing') slide.elements.push(...footer(ctx, i + 1));
     // Nothing is cut without saying so.
     const cut = slide.elements.some((e) => e.kind === 'text' && e.hiddenLines > 0);
-    if (cut && !slide.warnings.length) {
+    if (cut && !slide.warnings.some((w) => /too long|fit|shorten/i.test(w))) {
       slide.warnings.push('Some text is too long for the slide and ends with “…”. Shorten it.');
     }
   });

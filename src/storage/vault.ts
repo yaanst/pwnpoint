@@ -211,6 +211,17 @@ export class Vault {
       .map(({ bytes: _bytes, ...d }) => ({ ...d, value: d.value as T }));
   }
 
+  /** Number of screenshots of each vulnerability, from the index alone: no image is read. */
+  async evidenceCounts(): Promise<Map<string, number>> {
+    this.activeKey();
+    const counts = new Map<string, number>();
+    const index = this.db.transaction('evidence').store.index('findingId');
+    for (let c = await index.openKeyCursor(); c; c = await c.continue()) {
+      counts.set(c.key, (counts.get(c.key) ?? 0) + 1);
+    }
+    return counts;
+  }
+
   async delete(store: ContentStore, id: string): Promise<void> {
     this.activeKey();
     await this.db.delete(store, id);

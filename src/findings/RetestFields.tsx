@@ -1,3 +1,4 @@
+import { DATE } from '../report/mission';
 import {
   type Finding,
   type Retest,
@@ -50,7 +51,11 @@ export function RetestFields(props: {
               id="f-retest-date"
               type="date"
               value={retest.date}
-              onInput={(e) => patch({ date: e.currentTarget.value })}
+              max="9999-12-31"
+              onInput={(e) => {
+                const date = e.currentTarget.value;
+                if (!date || DATE.test(date)) patch({ date });
+              }}
             />
           </div>
           <div class="field">

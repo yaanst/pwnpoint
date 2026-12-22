@@ -39,6 +39,7 @@ import {
 import {
   createFinding,
   deleteFinding,
+  getFinding,
   duplicateFinding,
   listFindings,
   saveFinding,
@@ -112,8 +113,10 @@ export function FindingsPage({ vault }: { vault: Vault }) {
   const bulkStatus = async (status: FindingStatus) => {
     const refused: string[] = [];
     let changed = 0;
-    for (const f of picked) {
-      if (f.status === status) continue;
+    for (const { id } of picked) {
+      // Read again: only the status may change.
+      const f = await getFinding(vault, id);
+      if (!f || f.status === status) continue;
       if (status === 'validated' && findingProblems(f).length) refused.push(findingRef(f));
       else {
         await saveFinding(vault, { ...f, status });
