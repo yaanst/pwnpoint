@@ -1,4 +1,4 @@
-import { expect, openWithNewVault, test, TEST_PASSPHRASE, createAudit } from './fixtures';
+import { expect, openPage, openWithNewVault, test, TEST_PASSPHRASE, createAudit } from './fixtures';
 
 test('fills the mission details and executive summary; the security level follows the scenarios', async ({
   page,
@@ -6,9 +6,9 @@ test('fills the mission details and executive summary; the security level follow
   await openWithNewVault(page);
   await createAudit(page, 'ACME');
 
-  await page.getByRole('link', { name: 'Report', exact: true }).click();
+  await openPage(page, 'Audit details');
   await expect(page.getByTestId('security-level')).toHaveText('Not rated');
-  await expect(page.getByTestId('security-basis')).toHaveText('No rated attack scenario yet.');
+  await expect(page.getByTestId('security-basis')).toContainText('No rated attack scenario yet');
   await expect(page.getByTestId('security-sentence')).toHaveText(
     'The security level is not rated yet: rate at least one attack scenario.',
   );
@@ -21,7 +21,7 @@ test('fills the mission details and executive summary; the security level follow
   await page.getByLabel('Assessment type').fill('Web application assessment');
   await page.getByLabel('Auditors').fill('A. Auditor\nB. Auditor');
   await page.getByLabel('Strengths').fill('MFA everywhere');
-  await page.getByLabel('Why (completes the sentence below)').fill('one major scenario was found');
+  await page.getByLabel('Why (completes the sentence above)').fill('one major scenario was found');
   await expect(page.getByTestId('report-problems')).toHaveText(
     'Before the report:Rate at least one attack scenario to set the security level.',
   );
@@ -34,10 +34,10 @@ test('fills the mission details and executive summary; the security level follow
   await page.getByLabel('Exploitability', { exact: true }).selectOption('4');
   await page.getByLabel('Impact', { exact: true }).selectOption('3');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
-  await page.getByRole('link', { name: 'Report', exact: true }).click();
+  await openPage(page, 'Audit details');
   await expect(page.getByTestId('security-level')).toHaveText('Improvements required');
   await expect(page.getByTestId('security-basis')).toHaveText(
-    'Set by SCN.01 (Major), the worst rated attack scenario.',
+    'At least 1 major attack scenario identified. Set by SCN.01 (Major).',
   );
   await expect(page.getByTestId('security-sentence')).toHaveText(
     'Customer portal’s security level is Improvements required, as one major scenario was found.',

@@ -93,6 +93,7 @@ test('applies the slide theme: French labels, footer, logo, and contrast warning
 }) => {
   await openWithNewVault(page);
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Report template' }).click();
   const sample = page.getByRole('img', { name: 'Sample slide with this theme' });
   await expect(sample).toContainText('Affected assets');
 
@@ -134,6 +135,7 @@ test('applies the slide theme: French labels, footer, logo, and contrast warning
 test('exports a theme and imports it back; rejects an invalid file', async ({ page }, testInfo) => {
   await openWithNewVault(page);
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Report template' }).click();
   await page.getByLabel('Footer text').fill('Exported footer');
   await expect(page.getByRole('status').filter({ hasText: 'Theme saved.' })).toBeVisible();
 
@@ -154,6 +156,7 @@ test('exports a theme and imports it back; rejects an invalid file', async ({ pa
   // The imported theme is saved, not only shown.
   await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Report template' }).click();
   await expect(page.getByLabel('Footer text')).toHaveValue('Exported footer');
 
   exported.theme.colors.accent = 'url(javascript:alert(1))';

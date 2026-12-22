@@ -9,6 +9,7 @@ test.skip(!flags.reportDeck, 'reportDeck is off');
 test('previews and exports the report deck with the report style', async ({ page }, testInfo) => {
   await openWithNewVault(page);
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Report template' }).click();
   await page.getByLabel('Primary (titles, table headers)').fill('#451dc7');
   await page.getByLabel('Footer text').fill('Restricted');
   await expect(page.getByRole('status').filter({ hasText: 'Theme saved.' })).toBeVisible();

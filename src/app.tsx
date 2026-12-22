@@ -95,6 +95,7 @@ export function App() {
               <h1>PwnPoint</h1>
             </div>
             <main>{content}</main>
+            <footer class="muted small-text">PwnPoint v{__APP_VERSION__}</footer>
           </div>
         )
       }
