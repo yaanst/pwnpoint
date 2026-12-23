@@ -70,6 +70,9 @@ for (const scheme of ['light', 'dark'] as const) {
     // ARIA and computed CSS, which are the same in both engines, so Chromium runs the audit.
     test.skip(browserName === 'firefox', 'axe-core crashes the Playwright Firefox page process');
     await page.emulateMedia({ colorScheme: scheme });
+    await page.addInitScript(() => {
+      delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    });
     await page.goto((await import('./fixtures')).APP_URL);
     await audit(page, 'setup');
     await openWithNewVault(page);
@@ -128,7 +131,21 @@ for (const scheme of ['light', 'dark'] as const) {
     await audit(page, 'audit menu');
     await page.getByRole('button', { name: 'Save audit file…' }).click();
     await audit(page, 'save audit dialog');
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByLabel('Encrypt the file with a passphrase').uncheck();
+    const [saved] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('dialog').getByRole('button', { name: 'Save…' }).click(),
+    ]);
+    await page.getByLabel('Select VLN.01').check();
+    await page.getByLabel('Retest result').selectOption('partial');
+    await expect(page.getByText(/^Retest of 1 vulnerability/)).toBeVisible();
+    await page.getByTestId('audit-file').setInputFiles(await saved.path());
+    await audit(page, 'open audit file');
+    await page.getByRole('button', { name: 'Next: check the changes' }).click();
+    await expect(page.getByTestId('merge-differences')).toBeVisible();
+    await audit(page, 'merge review');
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
     await page.getByTestId('scan-file').setInputFiles({
       name: 'scan.nessus',
