@@ -16,6 +16,16 @@ export async function whenSaved(): Promise<void> {
   while (inFlight.size) await Promise.allSettled([...inFlight]);
 }
 
+/** Like `whenSaved`, and says whether every save worked. */
+export async function allSaved(): Promise<boolean> {
+  let ok = true;
+  while (inFlight.size) {
+    const results = await Promise.allSettled([...inFlight]);
+    if (results.some((r) => r.status === 'rejected')) ok = false;
+  }
+  return ok;
+}
+
 export function hasPendingSaves(): boolean {
   return inFlight.size > 0;
 }

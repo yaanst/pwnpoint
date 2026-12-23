@@ -104,7 +104,7 @@ describe('mission file', () => {
     expect([...files.keys()]).toEqual(['pwnpoint.json', 'data.json', 'images/e1.png']);
     expect(JSON.parse(dec.decode(files.get('pwnpoint.json')))).toEqual({
       format: 'pwnpoint-mission',
-      version: 8,
+      version: 9,
       encrypted: false,
     });
     const content = ok(openMissionFile(file));
@@ -114,6 +114,31 @@ describe('mission file', () => {
     expect(content.projects[0]?.findings[0]?.evidenceCaption).toBe('Burp history');
     expect(content.projects[0]?.evidence[0]?.bytes).toEqual(TINY_PNG);
     expect(content.projects[0]?.scenarios[0]?.steps).toHaveLength(2);
+  });
+
+  it('keeps step titles, retest results, private notes and report options', async () => {
+    const content = sample();
+    const p = content.projects[0];
+    if (!p) throw new Error('sample has a project');
+    const [first] = p.findings;
+    const [step] = p.scenarios[0]?.steps ?? [];
+    if (!first || step?.kind !== 'finding') throw new Error('sample starts with a finding step');
+    step.title = 'Read the customer table';
+    first.retest = { result: 'partial', date: '2026-11-02', note: 'Still open on **web02**.' };
+    first.notes = 'Ask the client about the WAF.';
+    p.project.mission = {
+      ...EMPTY_MISSION,
+      language: 'fr',
+      footerText: 'Secret',
+      sectionAgendas: false,
+      appendix: false,
+    };
+    const file = await buildMissionFile(content, { passphrase: null, appVersion: 't' });
+    const back = ok(openMissionFile(file)).projects[0];
+    expect(back?.scenarios[0]?.steps[0]?.title).toBe('Read the customer table');
+    expect(back?.findings[0]?.retest).toEqual(first.retest);
+    expect(back?.findings[0]?.notes).toBe('Ask the client about the WAF.');
+    expect(back?.project.mission).toEqual(p.project.mission);
   });
 
   it('encrypts everything but the manifest, and needs the passphrase to open', async () => {
@@ -156,7 +181,7 @@ describe('mission file', () => {
       errors(openMissionFile(zip([{ name: 'pwnpoint.json', data: enc.encode('{}') }]))),
     ).toMatch(/not a PwnPoint audit file/);
     const newer = zip([
-      { name: 'pwnpoint.json', data: enc.encode('{"format":"pwnpoint-mission","version":9}') },
+      { name: 'pwnpoint.json', data: enc.encode('{"format":"pwnpoint-mission","version":99}') },
     ]);
     expect(errors(openMissionFile(newer))).toMatch(/newer version/);
   });

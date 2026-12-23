@@ -20,8 +20,8 @@ test.beforeEach(async ({ page }) => {
 test('creates a recommendation, rates it and links it to vulnerabilities', async ({ page }) => {
   await page.getByRole('link', { name: 'Recommendations' }).click();
   await expect(page.getByText('No recommendations in this audit yet')).toBeVisible();
-  await page.getByLabel('Category for new recommendations').selectOption('HAR');
-  await page.getByRole('button', { name: '+ New recommendation' }).click();
+  await page.getByLabel('New recommendation in a category').click();
+  await page.getByRole('button', { name: /^REC\.HAR / }).click();
   await expect(page.getByRole('heading', { name: /REC\.HAR\.01/ })).toBeVisible();
   await page.getByLabel('Title', { exact: true }).fill('Disable SMBv1');
   await page.getByLabel('Description').fill('Remove the **SMB1** feature.');
@@ -62,8 +62,8 @@ test('links recommendations from the vulnerability editor, and unlinks deleted v
 
   // A second recommendation, linked from VLN.01's editor.
   await page.getByRole('link', { name: 'Recommendations', exact: true }).click();
-  await page.getByLabel('Category for new recommendations').selectOption('ORG');
-  await page.getByRole('button', { name: '+ New recommendation' }).click();
+  await page.getByLabel('New recommendation in a category').click();
+  await page.getByRole('button', { name: /^REC\.ORG / }).click();
   await page.getByLabel('Title', { exact: true }).fill('Awareness training');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
   await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
@@ -89,7 +89,7 @@ test('links recommendations from the vulnerability editor, and unlinks deleted v
 
   await page.getByRole('link', { name: 'Recommendations' }).click();
   await expect(row(page, 'REC.HAR.01')).toContainText('VLN.01, VLN.02');
-  await expect(row(page, 'REC.ORG.01').locator('td').nth(2)).toHaveText('—');
+  await expect(row(page, 'REC.ORG.01').locator('td').nth(2)).toHaveText('Not linked');
 
   // Deleting VLN.02 removes it from the recommendation.
   await page.getByRole('link', { name: 'Vulnerabilities', exact: true }).click();
@@ -109,8 +109,8 @@ test('has its own categories', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Add' }).click();
   await expect(dialog.getByRole('status')).toHaveText('IAM added.');
   await dialog.getByRole('button', { name: 'Close' }).click();
-  await page.getByLabel('Category for new recommendations').selectOption('IAM');
-  await page.getByRole('button', { name: '+ New recommendation' }).click();
+  await page.getByLabel('New recommendation in a category').click();
+  await page.getByRole('button', { name: /^REC\.IAM / }).click();
   await expect(page.getByRole('heading', { name: /REC\.IAM\.01/ })).toBeVisible();
 });
 

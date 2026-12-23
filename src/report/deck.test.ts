@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Project } from '../findings/model';
 import { newScenario, type Scenario } from '../scenarios/model';
 import type { Slide, TextElement } from '../slides/layout';
-import { fakeMeasure } from '../slides/testing';
+import { fakeMeasure, narrowMeasure } from '../slides/testing';
 import { DEFAULT_REPORT_STYLE, DEFAULT_THEME, type SlideTheme } from '../slides/theme';
 import { buildReportDeck } from './deck';
 import { EMPTY_MISSION } from './mission';
@@ -41,8 +41,8 @@ describe('buildReportDeck', () => {
 
   it('puts an agenda before each section that has slides, with computed pages', () => {
     // Cover, agenda + modalities, agenda + summary, agenda + scenario matrix + 1 scenario,
-    // agenda + 6 appendix slides, closing.
-    expect(deck.slides).toHaveLength(16);
+    // agenda + 6 appendix slides. No closing slide: there is no logo to show on it.
+    expect(deck.slides).toHaveLength(15);
     expect(deck.sections).toEqual([
       { section: 'introduction', page: 3 },
       { section: 'summary', page: 5 },
@@ -61,7 +61,7 @@ describe('buildReportDeck', () => {
     ]);
   });
 
-  it('numbers every slide but the cover and the closing one', () => {
+  it('numbers every slide but the cover', () => {
     const numbers = deck.slides.map(
       (s) => byRole(s, 'page-number')[0]?.paragraphs[0]?.runs[0]?.text,
     );
@@ -69,7 +69,6 @@ describe('buildReportDeck', () => {
     expect(numbers[1]).toBe('| 2');
     expect(numbers[11]).toBe('| 12');
     expect(numbers[14]).toBe('| 15');
-    expect(numbers[15]).toBeUndefined();
   });
 
   it('fills the cover, the modalities and the executive summary', () => {
@@ -91,7 +90,8 @@ describe('buildReportDeck', () => {
   });
 
   it('has no layout warnings with ordinary content', () => {
-    expect(deck.slides.flatMap((s) => s.warnings)).toEqual([]);
+    const real = buildReportDeck({ project, scenarios: [major] }, DEFAULT_THEME, narrowMeasure);
+    expect(real.slides.flatMap((s) => s.warnings)).toEqual([]);
   });
 
   it('warns when the cover has no client nor product, and when a list does not fit', () => {
@@ -106,13 +106,13 @@ describe('buildReportDeck', () => {
       DEFAULT_THEME,
       fakeMeasure,
     );
-    expect(empty.slides[0]?.warnings).toEqual(['Add the client and product on the Report page.']);
+    expect(empty.slides[0]?.warnings).toEqual(['Add the client and product in the audit details.']);
     expect(empty.slides.flatMap((s) => s.warnings)).toContain(
       '“Strengths” does not fit. Shorten the list.',
     );
     // No rated scenario: the summary says "Not rated", never a level nobody gave.
     const summary = empty.slides.find((s) => byRole(s, 'status-sentence').length);
-    expect(texts(summary)).toContain('—’s security level is Not rated.');
+    expect(texts(summary)).toContain('The assessed scope’s security level is Not rated.');
     expect(summary && byRole(summary, 'level-tick')).toEqual([]);
     expect(summary?.warnings).toContain(
       'No attack scenario is rated: the security level is “not rated”.',
@@ -140,5 +140,53 @@ describe('buildReportDeck', () => {
       'Le niveau de sécurité de Portal est Améliorations requises',
     );
     expect(fr.slides.at(-1)?.elements.map((e) => e.kind)).toEqual(['image', 'image']);
+  });
+
+  it('shows a single agenda and no appendix when the audit asks for it', () => {
+    const mission = {
+      ...EMPTY_MISSION,
+      ...project.mission,
+      sectionAgendas: false,
+      appendix: false,
+    };
+    const short = buildReportDeck(
+      { project: { ...project, mission }, scenarios: [major] },
+      DEFAULT_THEME,
+      fakeMeasure,
+    );
+    expect(short.slides.map((s) => s.source?.kind)).toEqual([
+      'cover',
+      'agenda',
+      'details',
+      'summary',
+      'overview',
+      'scenario',
+    ]);
+    expect(short.sections.map((s) => s.page)).toEqual([3, 4, 5]);
+    expect(byRole(short.slides[1], 'agenda-current')).toEqual([]);
+    expect(texts(short.slides[3])).not.toContain('appendix');
+  });
+
+  it('uses the language, the footer and the background of the audit and its template', () => {
+    const mission = {
+      ...EMPTY_MISSION,
+      language: 'fr' as const,
+      footerText: 'Diffusion restreinte',
+      securityLevelReason: 'un scénario est majeur',
+    };
+    const theme = { ...DEFAULT_THEME, colors: { ...DEFAULT_THEME.colors, background: '#fdf8ec' } };
+    const fr = buildReportDeck(
+      { project: { ...project, mission }, scenarios: [major] },
+      theme,
+      fakeMeasure,
+    );
+    expect(fr.theme.language).toBe('fr');
+    const summary = fr.slides.find((s) => s.source?.kind === 'summary');
+    expect(texts(summary)).toContain('Le niveau de sécurité du périmètre évalué est');
+    for (const s of fr.slides.slice(1)) {
+      expect(s.background).toBe('#fdf8ec');
+      expect(texts(s)).toContain('Diffusion restreinte');
+      expect(s.elements.some((e) => e.kind === 'rect' && e.fill === '#ffffff')).toBe(false);
+    }
   });
 });

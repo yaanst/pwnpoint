@@ -1,45 +1,39 @@
 import type { Finding } from '../findings/model';
-import type { Recommendation } from '../recommendations/model';
+import { LINE_HEIGHT, ptToIn, type SlideElement, textBox } from '../slides/layout';
 import {
-  fitImage,
-  LINE_HEIGHT,
-  type Paragraph,
-  ptToIn,
-  type Slide,
-  type SlideElement,
-  SLIDE_H,
-  SLIDE_W,
-  textBox,
-  toParagraphs,
-} from '../slides/layout';
-import { LABELS, type SlideTheme } from '../slides/theme';
+  DEFAULT_REPORT_STYLE,
+  LABELS,
+  severityColours,
+  severityText,
+  type SlideTheme,
+} from '../slides/theme';
 import { type FontSpec, type Measure, type TextRun, wrapRuns } from '../slides/wrap';
 import { columns, isLinear, successors } from './graph';
-import { type Scenario, scenarioRef, type ScenarioStep, stepView, type StepView } from './model';
-import { scenarioSeverity, SEVERITY_COLOURS } from './rating';
+import { type Scenario, stepView } from './model';
 
-/** A scenario never takes more than this many slides; beyond, export is blocked. */
-export const MAX_SCENARIO_SLIDES = 2;
-/** Font size of step titles before any reduction. Never below the theme minimum. */
-export const STEP_FONT_PT = 12;
+/**
+ * The attack path of a scenario as step boxes and arrows, in areas given by the caller (the
+ * report's scenario slides): a snake for a chain, over as many slides as needed; columns for
+ * branching paths, or numbered steps when the branches do not fit. Pure: no DOM.
+ */
 
-const MARGIN = 0.5;
-const RIGHT = SLIDE_W - MARGIN;
-const CONTENT_W = RIGHT - MARGIN;
-const FLOW_TOP = 2.15;
-const BOTTOM_H = 1.5;
-const FOOTER_Y = SLIDE_H - 0.5;
-const BOTTOM_TOP = FOOTER_Y - 0.15 - BOTTOM_H;
-const MARKER_H = 0.3;
+/** Largest font size of step titles. Reduced to fit, never below the theme minimum. */
+export const STEP_FONT_PT = 14;
+
 const MAX_COLS = 6;
-const PREFERRED_COLS = 4;
+const PREFERRED_COLS = 5;
 const GAP_X = 0.45;
 const GAP_Y = 0.35;
-const PAD = 0.08;
-const STRIP = 0.07;
+const PAD = 0.1;
+const STRIP = 0.08;
 const MIN_NODE_W = 1.6;
-const MAX_NODE_W = 2.8;
+const MAX_NODE_W = 3;
 const MIN_NODE_H = 0.6;
+/** Boxes get some air when there is room for it. */
+const AIR = 0.3;
+const GRAPH_GAP_X = 0.5;
+const GRAPH_GAP_Y = 0.25;
+const GRAPH_MIN_NODE_W = 1.45;
 
 export interface Area {
   x: number;
@@ -48,7 +42,7 @@ export interface Area {
   h: number;
 }
 
-export interface FlowFit {
+interface FlowFit {
   cols: number;
   rows: number;
   nodeW: number;
@@ -56,20 +50,15 @@ export interface FlowFit {
   sizePt: number;
 }
 
-interface NodeText {
+/** A box of the flow: a step, or one of its two ends (starting position, goal). */
+interface FlowNode {
+  kind: 'step' | 'start' | 'goal';
   tag: TextRun[];
   title: TextRun[];
   gains: TextRun[];
-}
-
-export interface ScenarioLayout {
-  slides: Slide[];
-  /** The flow does not fit on MAX_SCENARIO_SLIDES slides even at the minimum font size. */
-  blocked: boolean;
-  /** Font size used for step titles. */
-  fontPt: number;
-  /** Index of the first step on the second slide, when split. */
-  splitAt?: number;
+  strip: string;
+  missing: boolean;
+  breaker: boolean;
 }
 
 /** Linear blend of two #rrggbb colours (t = 0 → a, 1 → b). */
@@ -92,30 +81,56 @@ const sizesFor = (sizePt: number, minPt: number) => ({
   small: Math.max(minPt, sizePt - 2),
 });
 
-function nodeTexts(scenario: Scenario, views: StepView[], theme: SlideTheme): NodeText[] {
+function stepNodes(
+  scenario: Scenario,
+  findings: Map<string, Finding>,
+  theme: SlideTheme,
+): FlowNode[] {
   const L = LABELS[theme.language];
   return scenario.steps.map((step, i) => {
-    const v = views[i];
+    const v = stepView(step, findings);
     const parts: string[] = [`${i + 1}.`];
-    if (!v || v.missing) parts.push(L.scenario.missing);
+    if (v.missing) parts.push(L.scenario.missing);
     else if (step.kind === 'finding') {
-      parts.push(v.severity ? `${v.tag} · ${L.severity[v.severity]}` : v.tag);
+      parts.push(v.severity ? `${v.tag} · ${severityText(theme.language, v.severity)}` : v.tag);
     } else parts.push(v.tag ? `${L.scenario.technique} · ${v.tag}` : L.scenario.technique);
     const tag: TextRun[] = [{ text: parts.join(' '), bold: true }];
     if (step.chainBreaker) tag.push({ text: ` · ${L.scenario.chainBreaker}`, bold: true });
-    const title = v && !v.missing ? v.title || (step.kind === 'finding' ? L.untitled : '…') : '';
+    const title = v.missing ? '' : v.title || (step.kind === 'finding' ? L.untitled : '…');
     const gains = step.gains.trim();
     return {
+      kind: 'step',
       tag,
       title: title ? [{ text: title, bold: true }] : [],
       gains: gains ? [{ text: `→ ${gains}` }] : [],
+      strip:
+        !v.missing && step.kind === 'finding' && v.severity
+          ? severityColours(theme, v.severity).bg
+          : theme.colors.muted,
+      missing: v.missing,
+      breaker: step.chainBreaker,
     };
   });
 }
 
+/** The starting position or the goal as a box, or null when it is not filled in. */
+function endNode(kind: 'start' | 'goal', text: string, theme: SlideTheme): FlowNode | null {
+  if (!text.trim()) return null;
+  const S = LABELS[theme.language].scenario;
+  return {
+    kind,
+    tag: [{ text: S[kind], bold: true }],
+    title: [{ text: text.trim() }],
+    gains: [],
+    strip: theme.colors.muted,
+    missing: false,
+    breaker: false,
+  };
+}
+
 /** Height of one node for a given width and font size (inches). */
 function nodeHeight(
-  t: NodeText,
+  t: FlowNode,
   nodeW: number,
   sizePt: number,
   theme: SlideTheme,
@@ -139,19 +154,44 @@ function nodeHeight(
   return Math.max(MIN_NODE_H, h);
 }
 
+/** Width of a box in which no word is broken (words too long for any box do not count). */
+function wordWidth(nodes: FlowNode[], sizePt: number, theme: SlideTheme, measure: Measure): number {
+  const s = sizesFor(sizePt, theme.minFontPt);
+  const most = MAX_NODE_W - STRIP - 2 * PAD;
+  const fonts = { family: theme.bodyFont, monoFamily: theme.monoFont };
+  let width = 0;
+  for (const t of nodes) {
+    for (const [runs, pt] of [
+      [t.tag, s.small],
+      [t.title, s.title],
+      [t.gains, s.small],
+    ] as const) {
+      for (const run of runs) {
+        for (const word of run.text.split(/\s+/)) {
+          const w = measure(word, { ...fonts, sizePt: pt }, run);
+          if (w <= most) width = Math.max(width, w);
+        }
+      }
+    }
+  }
+  return width + STRIP + 2 * PAD;
+}
+
 /**
- * Finds the grid (columns × rows) for a snake flow of `texts` in `area` at `sizePt`, or null when
- * nothing fits. Prefers few rows, at most PREFERRED_COLS columns, and few empty slots.
+ * Finds the grid (columns × rows) for a snake flow in `area` at `sizePt`, or null when nothing
+ * fits. Prefers few rows, at most PREFERRED_COLS columns, and few empty slots. With `force`,
+ * the last candidate is returned whatever its height (its text is then cut).
  */
-export function fitFlow(
-  texts: NodeText[],
+function fitFlow(
+  nodes: FlowNode[],
   area: Area,
   sizePt: number,
   theme: SlideTheme,
   measure: Measure,
+  force = false,
 ): FlowFit | null {
-  const n = texts.length;
-  if (n === 0) return { cols: 0, rows: 0, nodeW: 0, nodeH: 0, sizePt };
+  const n = nodes.length;
+  if (n === 0) return null;
   const candidates = Array.from({ length: Math.min(n, MAX_COLS) }, (_, i) => i + 1)
     .map((cols) => ({ cols, rows: Math.ceil(n / cols) }))
     .sort(
@@ -160,13 +200,16 @@ export function fitFlow(
           (a.cols > PREFERRED_COLS ? 10 : 0) -
           (b.rows + (b.cols > PREFERRED_COLS ? 10 : 0)) || a.rows * a.cols - b.rows * b.cols,
     );
+  const words = force ? 0 : wordWidth(nodes, sizePt, theme, measure);
   for (const { cols, rows } of candidates) {
-    const nodeW = Math.min(MAX_NODE_W, (area.w - (cols - 1) * GAP_X) / cols);
-    if (nodeW < MIN_NODE_W) continue;
-    const nodeH = Math.max(...texts.map((t) => nodeHeight(t, nodeW, sizePt, theme, measure)));
-    if (rows * nodeH + (rows - 1) * GAP_Y <= area.h + 1e-6) {
-      return { cols, rows, nodeW, nodeH, sizePt };
+    const nodeW = Math.min(force ? area.w : MAX_NODE_W, (area.w - (cols - 1) * GAP_X) / cols);
+    if (nodeW < Math.max(MIN_NODE_W, words) - 1e-6) continue;
+    const text = Math.max(...nodes.map((t) => nodeHeight(t, nodeW, sizePt, theme, measure)));
+    const most = (area.h - (rows - 1) * GAP_Y) / rows;
+    if (text <= most + 1e-6) {
+      return { cols, rows, nodeW, nodeH: Math.min(text + AIR, most), sizePt };
     }
+    if (force) return { cols, rows, nodeW, nodeH: most, sizePt };
   }
   return null;
 }
@@ -184,489 +227,154 @@ function fontSizes(theme: SlideTheme): number[] {
   return sizes;
 }
 
-const singleArea = (): Area => ({
-  x: MARGIN,
-  y: FLOW_TOP,
-  w: CONTENT_W,
-  h: BOTTOM_TOP - 0.15 - FLOW_TOP,
-});
-const firstOfTwoArea = (): Area => ({
-  x: MARGIN,
-  y: FLOW_TOP,
-  w: CONTENT_W,
-  h: FOOTER_Y - 0.15 - MARKER_H - FLOW_TOP,
-});
-const secondOfTwoArea = (): Area => ({
-  x: MARGIN,
-  y: FLOW_TOP + MARKER_H,
-  w: CONTENT_W,
-  h: BOTTOM_TOP - 0.15 - FLOW_TOP - MARKER_H,
-});
+/** Which slide of the path an area is asked for. */
+export type FlowPart = 'only' | 'first' | 'middle' | 'last';
 
-/** Lays out a scenario on one slide, or two split at a step boundary, or reports it blocked. */
-export function layoutScenario(
+export interface FlowPages {
+  /** One list of elements per slide. */
+  pages: SlideElement[][];
+  /**
+   * `chain`: boxes and arrows, `graph`: branches on one slide, `list`: branches as numbered
+   * steps saying where each one leads.
+   */
+  mode: 'chain' | 'graph' | 'list';
+  /** The starting position and goal have no box: say them next to the graph. */
+  endsLeftOut: boolean;
+  /** Numbers (from 1) of the steps whose text is cut because it is too long for a slide. */
+  cut: number[];
+}
+
+/** Lays the attack path out in the areas given for each slide. Never draws outside them. */
+export function flowPages(
   scenario: Scenario,
   findings: Map<string, Finding>,
+  areaFor: (part: FlowPart) => Area,
   theme: SlideTheme,
   measure: Measure,
-  recs: Recommendation[] = [],
-): ScenarioLayout {
-  const views = scenario.steps.map((s) => stepView(s, findings, recs));
-  const texts = nodeTexts(scenario, views, theme);
-  const sizes = fontSizes(theme);
+): FlowPages {
+  const steps = stepNodes(scenario, findings, theme);
+  if (!steps.length) return { pages: [], mode: 'chain', endsLeftOut: true, cut: [] };
+  const start = endNode('start', scenario.start, theme);
+  const goal = endNode('goal', scenario.goal, theme);
   const succ = successors(scenario.steps);
-  if (!isLinear(succ)) return layoutGraph(scenario, views, texts, succ, theme, measure);
-
-  for (const size of sizes) {
-    const fit = fitFlow(texts, singleArea(), size, theme, measure);
-    if (fit) {
-      return {
-        slides: [
-          buildSlide(
-            scenario,
-            views,
-            texts,
-            fit,
-            0,
-            texts.length,
-            singleArea(),
-            theme,
-            measure,
-            'only',
-          ),
-        ],
-        blocked: false,
-        fontPt: size,
-      };
-    }
+  let mode: FlowPages['mode'] = 'chain';
+  if (!isLinear(succ)) {
+    const area = areaFor('only');
+    const ends = withEnds(steps, succ, start, goal);
+    const whole = graphFlow(ends.nodes, ends.succ, area, theme, measure);
+    if (whole) return { pages: [whole], mode: 'graph', endsLeftOut: false, cut: [] };
+    const inner = graphFlow(steps, succ, area, theme, measure);
+    if (inner) return { pages: [inner], mode: 'graph', endsLeftOut: true, cut: [] };
+    // Too wide or too high: numbered steps, each saying which ones it leads to.
+    mode = 'list';
+    const S = LABELS[theme.language].scenario;
+    steps.forEach((node, i) => {
+      const next = succ[i] ?? [];
+      const to = next.length ? next.map((j) => j + 1).join(', ') : S.goal.toLowerCase();
+      const lead = { text: `(${S.leadsTo} ${to})` };
+      node.gains = node.gains.length ? [...node.gains, { text: ' ' }, lead] : [lead];
+    });
   }
-  const n = texts.length;
-  for (const size of sizes) {
-    // Split as evenly as possible; try split points moving away from the middle.
-    const order = Array.from({ length: n - 1 }, (_, i) => i + 1).sort(
-      (a, b) => Math.abs(a - n / 2) - Math.abs(b - n / 2) || b - a,
+  const nodes = [...(start ? [start] : []), ...steps, ...(goal ? [goal] : [])];
+  const offset = start ? 1 : 0;
+  const cut: number[] = [];
+  let at = 0;
+  const pages = splitChain(nodes, areaFor, theme, measure).map(({ fit, area, count }) => {
+    const drawn = chainElements(
+      nodes.slice(at, at + count),
+      fit,
+      area,
+      theme,
+      measure,
+      mode === 'chain',
     );
-    for (const k of order) {
-      const a = fitFlow(texts.slice(0, k), firstOfTwoArea(), size, theme, measure);
-      const b = a && fitFlow(texts.slice(k), secondOfTwoArea(), size, theme, measure);
-      if (a && b) {
-        return {
-          slides: [
-            buildSlide(scenario, views, texts, a, 0, k, firstOfTwoArea(), theme, measure, 'first'),
-            buildSlide(
-              scenario,
-              views,
-              texts,
-              b,
-              k,
-              n - k,
-              secondOfTwoArea(),
-              theme,
-              measure,
-              'second',
-            ),
-          ],
-          blocked: false,
-          fontPt: size,
-          splitAt: k,
-        };
-      }
-    }
-  }
-  // Too long even on two slides at the minimum size: show it overflowing, block export.
-  const size = theme.minFontPt;
-  const k = Math.ceil(n / 2);
-  const forced = (part: NodeText[], area: Area): FlowFit => {
-    const cols = Math.max(1, Math.min(MAX_COLS, part.length));
-    const nodeW = (area.w - (cols - 1) * GAP_X) / cols;
-    const nodeH = Math.max(...part.map((t) => nodeHeight(t, nodeW, size, theme, measure)));
-    return { cols, rows: Math.ceil(part.length / cols), nodeW, nodeH, sizePt: size };
-  };
-  const slides = [
-    buildSlide(
-      scenario,
-      views,
-      texts,
-      forced(texts.slice(0, k), firstOfTwoArea()),
-      0,
-      k,
-      firstOfTwoArea(),
-      theme,
-      measure,
-      'first',
-    ),
-    buildSlide(
-      scenario,
-      views,
-      texts,
-      forced(texts.slice(k), secondOfTwoArea()),
-      k,
-      n - k,
-      secondOfTwoArea(),
-      theme,
-      measure,
-      'second',
-    ),
-  ];
-  slides[0]?.warnings.unshift(
-    `The flow does not fit on ${MAX_SCENARIO_SLIDES} slides, even at ${theme.minFontPt} pt. Shorten step titles and gains, or split the scenario in two. Export is blocked.`,
-  );
-  return { slides, blocked: true, fontPt: size, splitAt: k };
+    for (const i of drawn.cut) if (nodes[at + i]?.kind === 'step') cut.push(at + i - offset + 1);
+    at += count;
+    return drawn.elements;
+  });
+  return { pages, mode, endsLeftOut: false, cut };
 }
 
-type Part = 'only' | 'first' | 'second';
+/** The graph with a box before every first step and one after every last step. */
+function withEnds(
+  steps: FlowNode[],
+  succ: number[][],
+  start: FlowNode | null,
+  goal: FlowNode | null,
+): { nodes: FlowNode[]; succ: number[][] } {
+  const shift = start ? 1 : 0;
+  const nodes = [...(start ? [start] : []), ...steps, ...(goal ? [goal] : [])];
+  const last = nodes.length - 1;
+  const hasParent = new Set(succ.flat());
+  const links = succ.map((next) => (next.length ? next.map((j) => j + shift) : goal ? [last] : []));
+  if (start) links.unshift(steps.flatMap((_, i) => (hasParent.has(i) ? [] : [i + shift])));
+  if (goal) links.push([]);
+  return { nodes, succ: links };
+}
 
-function buildSlide(
-  scenario: Scenario,
-  views: StepView[],
-  texts: NodeText[],
+/** Fewest slides that hold the chain, each about as full as the others. */
+function splitChain(
+  nodes: FlowNode[],
+  areaFor: (part: FlowPart) => Area,
+  theme: SlideTheme,
+  measure: Measure,
+): { fit: FlowFit; area: Area; count: number }[] {
+  const only = areaFor('only');
+  for (const size of fontSizes(theme)) {
+    const fit = fitFlow(nodes, only, size, theme, measure);
+    if (fit) return [{ fit, area: only, count: nodes.length }];
+  }
+  if (nodes.length === 1) {
+    const fit = fitFlow(nodes, only, theme.minFontPt, theme, measure, true);
+    return fit ? [{ fit, area: only, count: 1 }] : [];
+  }
+  for (let slides = 2; slides <= nodes.length; slides++) {
+    for (const size of fontSizes(theme)) {
+      // One box per slide at the minimum size: its text is cut if it still does not fit.
+      const force = slides === nodes.length && size === theme.minFontPt;
+      const out: { fit: FlowFit; area: Area; count: number }[] = [];
+      let at = 0;
+      for (let p = 0; p < slides; p++) {
+        const area = areaFor(p === 0 ? 'first' : p === slides - 1 ? 'last' : 'middle');
+        const left = nodes.length - at;
+        let count = Math.ceil(left / (slides - p));
+        let fit: FlowFit | null = null;
+        for (; count > 0 && !fit; count--) {
+          fit = fitFlow(nodes.slice(at, at + count), area, size, theme, measure, force);
+          if (fit) break;
+        }
+        if (!fit) break;
+        out.push({ fit, area, count });
+        at += count;
+      }
+      if (at === nodes.length && out.length === slides) return out;
+    }
+  }
+  return [];
+}
+
+function chainElements(
+  nodes: FlowNode[],
   fit: FlowFit,
-  offset: number,
-  count: number,
   area: Area,
   theme: SlideTheme,
   measure: Measure,
-  part: Part,
-  /** Prebuilt flow elements (branching scenarios); otherwise the snake flow is drawn. */
-  flow?: SlideElement[],
-): Slide {
-  const L = LABELS[theme.language];
-  const c = theme.colors;
-  const bodyPt = Math.max(theme.minFontPt, 12);
-  const smallPt = Math.max(theme.minFontPt, 10);
-  const headingPt = Math.max(theme.minFontPt, 13);
-  const fonts = { family: theme.bodyFont, monoFamily: theme.monoFont };
-  const heading = { family: theme.headingFont, monoFamily: theme.monoFont };
-  const elements: SlideElement[] = [];
-  const warnings: string[] = [];
-
-  // Header: reference, title, impact and likelihood pills, starting position and goal.
-  const pillW = 2.7;
-  const pillH = 0.36;
-  elements.push(
-    textBox(
-      [{ runs: [{ text: scenarioRef(scenario) }] }],
-      {
-        role: 'ref',
-        x: MARGIN,
-        y: 0.35,
-        w: 3,
-        h: 0.3,
-        sizePt: Math.max(theme.minFontPt, 12),
-        color: c.muted,
-        ...heading,
-      },
-      measure,
-    ),
-  );
-  const titleText = scenario.title.trim() || L.scenario.untitled;
-  const titlePt = Math.max(theme.minFontPt, 24);
-  const title = textBox(
-    [{ runs: [{ text: titleText }] }],
-    {
-      role: 'title',
-      x: MARGIN,
-      y: 0.62,
-      w: RIGHT - pillW - 0.3 - MARGIN,
-      h: ptToIn(titlePt) * LINE_HEIGHT * 1.02,
-      sizePt: titlePt,
-      color: c.text,
-      bold: true,
-      ...heading,
-    },
-    measure,
-  );
-  elements.push(title);
-  if (title.hiddenLines) warnings.push('The scenario title is too long for one line. Shorten it.');
-  // Severity pill, then exploitability and impact underneath.
-  const S = L.scenario;
-  const { exploitability, impact } = scenario;
-  const severity = exploitability && impact ? scenarioSeverity(exploitability, impact) : null;
-  const pill = severity
-    ? theme.severity[SEVERITY_COLOURS[severity]]
-    : { bg: c.muted, fg: c.background };
-  elements.push(
-    {
-      kind: 'rect',
-      x: RIGHT - pillW,
-      y: 0.35,
-      w: pillW,
-      h: pillH,
-      fill: pill.bg,
-      radius: pillH / 2,
-    },
-    textBox(
-      [
-        {
-          runs: [
-            { text: `${S.severity}: ` },
-            { text: severity ? S.levels.severity[severity] : S.notRated, bold: true },
-          ],
-        },
-      ],
-      {
-        role: 'pill',
-        x: RIGHT - pillW,
-        y: 0.35,
-        w: pillW,
-        h: pillH,
-        sizePt: smallPt + 1,
-        color: pill.fg,
-        align: 'center',
-        valign: 'middle',
-        ...fonts,
-      },
-      measure,
-    ),
-  );
-  (
-    [
-      [
-        S.exploitability,
-        scenario.exploitability && S.levels.exploitability[scenario.exploitability],
-        0.79,
-      ],
-      [S.impact, scenario.impact && S.levels.impact[scenario.impact], 1.0],
-    ] as const
-  ).forEach(([label, value, y]) => {
-    elements.push(
-      textBox(
-        [{ runs: [{ text: `${label}: ` }, { text: value || S.notRated, bold: true }] }],
-        {
-          role: 'rating',
-          x: RIGHT - pillW - 0.6,
-          y,
-          w: pillW + 0.6,
-          h: 0.22,
-          sizePt: smallPt,
-          color: c.muted,
-          align: 'right',
-          ...fonts,
-        },
-        measure,
-      ),
-    );
-  });
-  const colW = (CONTENT_W - 0.4) / 2;
-  const lineH = ptToIn(bodyPt) * LINE_HEIGHT;
-  (
-    [
-      [L.scenario.start, scenario.start, MARGIN, 'start'],
-      [L.scenario.goal, scenario.goal, MARGIN + colW + 0.4, 'goal'],
-    ] as const
-  ).forEach(([label, text, x, role]) => {
-    const box = textBox(
-      [
-        {
-          runs: [
-            { text: `${label}: `, bold: true },
-            { text: text.replace(/\s+/g, ' ').trim() || '—' },
-          ],
-        },
-      ],
-      { role, x, y: 1.35, w: colW, h: lineH * 2, sizePt: bodyPt, color: c.text, ...fonts },
-      measure,
-    );
-    elements.push(box);
-    if (box.hiddenLines) warnings.push(`“${label}” is longer than two lines. Shorten it.`);
-  });
-  elements.push({
-    kind: 'line',
-    x1: MARGIN,
-    y1: 1.98,
-    x2: RIGHT,
-    y2: 1.98,
-    color: c.accent,
-    widthPt: 1.5,
-  });
-
-  // Flow.
-  const stepsHere = texts.slice(offset, offset + count);
-  if (part === 'second') {
-    elements.push(
-      textBox(
-        [{ runs: [{ text: L.scenario.continuedFrom }] }],
-        {
-          role: 'continued-from',
-          x: MARGIN,
-          y: FLOW_TOP,
-          w: 6,
-          h: MARKER_H,
-          sizePt: smallPt,
-          color: c.muted,
-          ...fonts,
-        },
-        measure,
-      ),
-    );
-  }
-  if (!texts.length) {
-    elements.push(
-      textBox(
-        [{ runs: [{ text: L.scenario.noSteps }] }],
-        {
-          role: 'empty',
-          x: area.x,
-          y: area.y + area.h / 2 - 0.2,
-          w: area.w,
-          h: 0.4,
-          sizePt: bodyPt,
-          color: c.muted,
-          align: 'center',
-          ...fonts,
-        },
-        measure,
-      ),
-    );
-  }
-  elements.push(
-    ...(flow ?? flowElements(scenario, views, stepsHere, fit, offset, area, theme, measure)),
-  );
-  if (part === 'first') {
-    elements.push(
-      textBox(
-        [{ runs: [{ text: L.scenario.continuedOn }] }],
-        {
-          role: 'continued-on',
-          x: RIGHT - 6,
-          y: FOOTER_Y - 0.15 - MARKER_H,
-          w: 6,
-          h: MARKER_H,
-          sizePt: smallPt,
-          color: c.muted,
-          align: 'right',
-          ...fonts,
-        },
-        measure,
-      ),
-    );
-  }
-
-  // Bottom: context and "Break the chain" (on the last slide only).
-  if (part !== 'first') {
-    const breakers = scenario.steps
-      .map((s, i) => ({ s, v: views[i] }))
-      .filter(({ s }) => s.chainBreaker)
-      .map(({ s, v }): Paragraph => {
-        const name =
-          v && !v.missing ? [v.tag, v.title].filter(Boolean).join(' ') : L.scenario.missing;
-        const advice = toParagraphs(s.note.trim() || v?.recommendation || '')[0]?.runs ?? [];
-        return {
-          bullet: true,
-          runs: [{ text: name, bold: true }, ...(advice.length ? [{ text: ': ' }, ...advice] : [])],
-        };
-      });
-    if (scenario.steps.length && !breakers.length) {
-      warnings.push('No step is marked as a chain breaker: “Break the chain” is empty.');
-    }
-    const headingH = ptToIn(headingPt) * LINE_HEIGHT;
-    (
-      [
-        [L.scenario.context, toParagraphs(scenario.context), MARGIN],
-        [L.scenario.breakChain, breakers, MARGIN + colW + 0.4],
-      ] as const
-    ).forEach(([label, paragraphs, x]) => {
-      if (!paragraphs.length) return;
-      elements.push(
-        textBox(
-          [{ runs: [{ text: label }] }],
-          {
-            role: 'heading',
-            x,
-            y: BOTTOM_TOP,
-            w: colW,
-            h: headingH,
-            sizePt: headingPt,
-            color: c.accent,
-            bold: true,
-            ...heading,
-          },
-          measure,
-        ),
-      );
-      const box = textBox(
-        paragraphs,
-        {
-          role: 'section',
-          x,
-          y: BOTTOM_TOP + headingH,
-          w: colW,
-          h: BOTTOM_H - headingH,
-          sizePt: bodyPt,
-          color: c.text,
-          ...fonts,
-        },
-        measure,
-      );
-      elements.push(box);
-      if (box.hiddenLines) {
-        warnings.push(
-          `“${label}” overflows by ${box.hiddenLines} line${box.hiddenLines > 1 ? 's' : ''}. Shorten it.`,
-        );
-      }
-    });
-  }
-
-  // Footer and logo.
-  elements.push(
-    textBox(
-      [{ runs: [{ text: theme.footerText }] }],
-      {
-        role: 'footer',
-        x: MARGIN,
-        y: FOOTER_Y,
-        w: 8,
-        h: 0.3,
-        sizePt: smallPt,
-        color: c.muted,
-        ...fonts,
-      },
-      measure,
-    ),
-  );
-  if (theme.logo) {
-    elements.push({
-      kind: 'image',
-      source: 'logo',
-      alt: L.logo,
-      ...fitImage(theme.logo.width, theme.logo.height, {
-        x: RIGHT - 1.6,
-        y: SLIDE_H - 0.62,
-        w: 1.6,
-        h: 0.45,
-      }),
-    });
-  }
-  views.slice(offset, offset + stepsHere.length).forEach((v, i) => {
-    if (v.missing) warnings.push(`Step ${offset + i + 1} points to a deleted vulnerability.`);
-  });
-  return { width: SLIDE_W, height: SLIDE_H, background: c.background, elements, warnings };
-}
-
-function flowElements(
-  scenario: Scenario,
-  views: StepView[],
-  texts: NodeText[],
-  fit: FlowFit,
-  offset: number,
-  area: Area,
-  theme: SlideTheme,
-  measure: Measure,
-): SlideElement[] {
-  if (!texts.length) return [];
-  const c = theme.colors;
+  arrows: boolean,
+): { elements: SlideElement[]; cut: number[] } {
   const usedW = fit.cols * fit.nodeW + (fit.cols - 1) * GAP_X;
   const usedH = fit.rows * fit.nodeH + (fit.rows - 1) * GAP_Y;
   const x0 = area.x + (area.w - usedW) / 2;
   const y0 = area.y + Math.max(0, (area.h - usedH) / 2);
   const box = (i: number) => {
-    const { row, col } = snakeCell(i, fit.cols);
+    // Without arrows the steps read like text: every row from the left.
+    const { row, col } = arrows
+      ? snakeCell(i, fit.cols)
+      : { row: Math.floor(i / fit.cols), col: i % fit.cols };
     return { x: x0 + col * (fit.nodeW + GAP_X), y: y0 + row * (fit.nodeH + GAP_Y), row };
   };
   const elements: SlideElement[] = [];
-
   // Connectors first, so nodes sit on top of them.
-  for (let i = 0; i + 1 < texts.length; i++) {
+  for (let i = 0; arrows && i + 1 < nodes.length; i++) {
     const a = box(i);
     const b = box(i + 1);
     const line =
@@ -675,135 +383,120 @@ function flowElements(
           ? { x1: a.x + fit.nodeW, y1: a.y + fit.nodeH / 2, x2: b.x, y2: b.y + fit.nodeH / 2 }
           : { x1: a.x, y1: a.y + fit.nodeH / 2, x2: b.x + fit.nodeW, y2: b.y + fit.nodeH / 2 }
         : { x1: a.x + fit.nodeW / 2, y1: a.y + fit.nodeH, x2: b.x + fit.nodeW / 2, y2: b.y };
-    elements.push({ kind: 'line', ...line, color: c.muted, widthPt: 1.5, arrowEnd: true });
+    elements.push({
+      kind: 'line',
+      ...line,
+      color: theme.colors.muted,
+      widthPt: 1.75,
+      arrowEnd: true,
+    });
   }
-
-  texts.forEach((t, i) => {
-    const step = scenario.steps[offset + i];
-    const v = views[offset + i];
-    if (!step || !v) return;
+  const cut: number[] = [];
+  nodes.forEach((node, i) => {
     const { x, y } = box(i);
-    elements.push(
-      ...nodeElements(step, v, t, { x, y, w: fit.nodeW, h: fit.nodeH }, fit.sizePt, theme, measure),
-    );
+    const r = { x, y, w: fit.nodeW, h: fit.nodeH };
+    const drawn = nodeElements(node, r, fit.sizePt, theme, measure);
+    elements.push(...drawn.elements);
+    if (drawn.cut) cut.push(i);
   });
-  return elements;
+  return { elements, cut };
 }
 
-/** One step box: outline, severity strip, tag, title and gains. */
+/** One box: outline, severity strip, tag, title and gains. The two ends are filled boxes. */
 function nodeElements(
-  step: ScenarioStep,
-  v: StepView,
-  t: NodeText,
+  node: FlowNode,
   r: Area,
   sizePt: number,
   theme: SlideTheme,
   measure: Measure,
-): SlideElement[] {
+): { elements: SlideElement[]; cut: boolean } {
   const c = theme.colors;
+  const style = theme.report ?? DEFAULT_REPORT_STYLE;
   const s = sizesFor(sizePt, theme.minFontPt);
   const fonts = { family: theme.bodyFont, monoFamily: theme.monoFont };
-  const nodeFill = mix(c.background, c.text, 0.05);
   const elements: SlideElement[] = [];
   const { x, y } = r;
-  const stripColor = v.missing
-    ? c.muted
-    : step.kind === 'finding' && v.severity
-      ? theme.severity[v.severity].bg
-      : c.muted;
-  elements.push({
-    kind: 'rect',
-    x,
-    y,
-    w: r.w,
-    h: r.h,
-    fill: v.missing ? c.background : nodeFill,
-    radius: 0.06,
-    stroke: step.chainBreaker ? c.accent : c.muted,
-    strokePt: step.chainBreaker ? 2.25 : 0.75,
-    dashed: v.missing,
-  });
-  elements.push({ kind: 'rect', x, y, w: STRIP, h: r.h, fill: stripColor });
+  const end = node.kind !== 'step';
+  const goal = node.kind === 'goal';
+  if (end) {
+    elements.push({
+      kind: 'rect',
+      ...r,
+      fill: goal ? style.dark : style.light,
+      radius: 0.12,
+      stroke: goal ? style.dark : style.primary,
+      strokePt: 1,
+    });
+  } else {
+    elements.push(
+      {
+        kind: 'rect',
+        ...r,
+        fill: node.missing ? c.background : mix(c.background, c.text, 0.04),
+        stroke: node.breaker ? style.accent : mix(c.background, c.text, 0.35),
+        strokePt: node.breaker ? 2.5 : 0.75,
+        dashed: node.missing,
+      },
+      { kind: 'rect', x, y, w: STRIP, h: r.h, fill: node.strip },
+    );
+  }
   const innerX = x + STRIP + PAD;
   const innerW = r.w - STRIP - 2 * PAD;
-  let ty = y + PAD;
+  const bottom = y + r.h - PAD + 1e-6;
+  const need = Math.min(r.h, nodeHeight(node, r.w, sizePt, theme, measure));
+  let ty = y + PAD + Math.max(0, (r.h - need) / 2);
+  let cut = false;
   const add = (runs: TextRun[], pt: number, color: string, role: string) => {
     if (!runs.length) return;
     const tb = textBox(
       [{ runs }],
-      { role, x: innerX, y: ty, w: innerW, h: r.h, sizePt: pt, color, ...fonts },
+      {
+        role,
+        x: innerX,
+        y: ty,
+        w: innerW,
+        h: Math.max(0, bottom - ty),
+        sizePt: pt,
+        color,
+        ...fonts,
+      },
       measure,
     );
     tb.h = tb.lines.length * ptToIn(pt) * LINE_HEIGHT;
-    tb.hiddenLines = 0;
+    if (tb.hiddenLines) cut = true;
     ty += tb.h;
-    elements.push(tb);
+    if (tb.lines.length) elements.push(tb);
   };
-  add(t.tag, s.small, step.chainBreaker ? c.accent : c.muted, 'step-tag');
-  add(t.title, s.title, c.text, 'step-title');
-  add(t.gains, s.small, c.accent, 'step-gains');
-  return elements;
+  const onEnd = goal ? style.onPrimary : style.primary;
+  // An accent chosen for fills can be too light for small text: tags keep the text colours.
+  add(node.tag, s.small, end ? onEnd : node.breaker ? c.text : c.muted, 'step-tag');
+  add(node.title, s.title, goal ? style.onPrimary : c.text, end ? node.kind : 'step-title');
+  add(node.gains, s.small, c.accent, 'step-gains');
+  return { elements, cut };
 }
-
-const GRAPH_GAP_X = 0.6;
-const GRAPH_GAP_Y = 0.25;
 
 /**
- * Branching scenario: steps in columns from left to right (a step's column is its longest path
- * from a start), arrows for every link. Always one slide: step text is reduced down to the
- * theme minimum; if it still does not fit, export is blocked.
+ * Branching paths in `area`: a step's column is its longest path from a start, with an arrow for
+ * every link. Text goes down to the theme minimum; null when it still does not fit.
  */
-function layoutGraph(
-  scenario: Scenario,
-  views: StepView[],
-  texts: NodeText[],
-  succ: number[][],
-  theme: SlideTheme,
-  measure: Measure,
-): ScenarioLayout {
-  const area = singleArea();
-  const g = graphFlow(scenario, views, texts, succ, area, theme, measure);
-  const slide = buildSlide(
-    scenario,
-    views,
-    texts,
-    g.fit,
-    0,
-    texts.length,
-    area,
-    theme,
-    measure,
-    'only',
-    g.elements,
-  );
-  if (g.blocked) {
-    slide.warnings.unshift(
-      `The branching flow does not fit on one slide, even at ${theme.minFontPt} pt. Shorten step titles and gains, or remove some paths. Export is blocked.`,
-    );
-  }
-  return { slides: [slide], blocked: g.blocked, fontPt: g.fit.sizePt };
-}
-
-/** A branching flow laid out in `area`: columns left to right, arrows for every link. */
 function graphFlow(
-  scenario: Scenario,
-  views: StepView[],
-  texts: NodeText[],
+  nodes: FlowNode[],
   succ: number[][],
   area: Area,
   theme: SlideTheme,
   measure: Measure,
-): { elements: SlideElement[]; fit: FlowFit; blocked: boolean } {
+): SlideElement[] | null {
   const cols = columns(succ);
   const rows = Math.max(...cols.map((c) => c.length));
   const nodeW = Math.min(MAX_NODE_W, (area.w - (cols.length - 1) * GRAPH_GAP_X) / cols.length);
+  if (nodeW < GRAPH_MIN_NODE_W) return null;
   const heightAt = (size: number) =>
-    Math.max(...texts.map((t) => nodeHeight(t, nodeW, size, theme, measure)));
-  const fits = (h: number) =>
-    nodeW >= MIN_NODE_W && rows * h + (rows - 1) * GRAPH_GAP_Y <= area.h + 1e-6;
-  const size = fontSizes(theme).find((pt) => fits(heightAt(pt))) ?? theme.minFontPt;
-  const nodeH = heightAt(size);
-  const blocked = !fits(nodeH);
+    Math.max(...nodes.map((t) => nodeHeight(t, nodeW, size, theme, measure)));
+  // Links that skip a column go round it: keep a lane free above and below.
+  const most = (area.h - 2 * GRAPH_GAP_Y - (rows - 1) * GRAPH_GAP_Y) / rows;
+  const size = fontSizes(theme).find((pt) => heightAt(pt) <= most + 1e-6);
+  if (size === undefined) return null;
+  const nodeH = Math.min(most, heightAt(size) + AIR / 2);
 
   const usedW = cols.length * nodeW + (cols.length - 1) * GRAPH_GAP_X;
   const x0 = area.x + (area.w - usedW) / 2;
@@ -856,54 +549,10 @@ function graphFlow(
       segment(gx2, y2, b.x, y2, true);
     });
   });
-  scenario.steps.forEach((step, i) => {
-    const v = views[i];
-    const t = texts[i];
+  nodes.forEach((node, i) => {
     const p = pos.get(i);
-    if (v && t && p)
-      flow.push(...nodeElements(step, v, t, { ...p, w: nodeW, h: nodeH }, size, theme, measure));
+    if (p)
+      flow.push(...nodeElements(node, { ...p, w: nodeW, h: nodeH }, size, theme, measure).elements);
   });
-
-  const fit: FlowFit = { cols: cols.length, rows, nodeW, nodeH, sizePt: size };
-  return { elements: flow, fit, blocked };
-}
-
-/**
- * A scenario's flow drawn in any area of one slide (the report's "Main scenario" box): a snake
- * for a chain, columns for branching paths. Text goes down to the theme minimum; below that the
- * flow is drawn overflowing and `fits` is false.
- */
-export function scenarioFlow(
-  scenario: Scenario,
-  findings: Map<string, Finding>,
-  area: Area,
-  theme: SlideTheme,
-  measure: Measure,
-): { elements: SlideElement[]; fits: boolean } {
-  const views = scenario.steps.map((s) => stepView(s, findings));
-  const texts = nodeTexts(scenario, views, theme);
-  if (!texts.length) return { elements: [], fits: true };
-  const succ = successors(scenario.steps);
-  if (!isLinear(succ)) {
-    const g = graphFlow(scenario, views, texts, succ, area, theme, measure);
-    return { elements: g.elements, fits: !g.blocked };
-  }
-  for (const size of fontSizes(theme)) {
-    const fit = fitFlow(texts, area, size, theme, measure);
-    if (fit) {
-      return {
-        elements: flowElements(scenario, views, texts, fit, 0, area, theme, measure),
-        fits: true,
-      };
-    }
-  }
-  const size = theme.minFontPt;
-  const cols = Math.max(1, Math.min(MAX_COLS, texts.length));
-  const nodeW = (area.w - (cols - 1) * GAP_X) / cols;
-  const nodeH = Math.max(...texts.map((t) => nodeHeight(t, nodeW, size, theme, measure)));
-  const fit = { cols, rows: Math.ceil(texts.length / cols), nodeW, nodeH, sizePt: size };
-  return {
-    elements: flowElements(scenario, views, texts, fit, 0, area, theme, measure),
-    fits: false,
-  };
+  return flow;
 }

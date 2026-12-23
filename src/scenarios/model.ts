@@ -1,6 +1,5 @@
 import { canBypass, isLinear, successors } from './graph';
-import type { Severity } from '../cvss/cvss31';
-import { effectiveSeverity, type Finding, findingRef } from '../findings/model';
+import { type Finding, findingRef, findingSeverity, type SeverityView } from '../findings/model';
 import { type Recommendation, recommendationRef, sortForPlan } from '../recommendations/model';
 import { LEGACY_LEVELS, isRating, type Rating } from './rating';
 
@@ -10,6 +9,8 @@ export interface ScenarioStep {
   kind: 'finding' | 'technique';
   /** For a finding step. The finding may since have been deleted (shown as missing). */
   findingId?: string;
+  /** For a finding step: its own title in this scenario. Missing or blank: the finding's title. */
+  title?: string;
   /** For a technique step: a short label, e.g. "Password spraying". */
   technique?: string;
   /** Optional MITRE ATT&CK technique id, e.g. T1558.003. */
@@ -116,7 +117,9 @@ export interface StepView {
   /** "VLN.03" for a finding, the MITRE id or empty for a technique. */
   tag: string;
   title: string;
-  severity?: Severity;
+  /** For a finding step: the finding's own title, whatever the step is called. */
+  findingTitle?: string;
+  severity?: SeverityView;
   /** The step points at a finding that no longer exists. */
   missing: boolean;
   /**
@@ -143,8 +146,9 @@ export function stepView(
   if (!f) return { tag: '', title: '', missing: true, recommendation: '' };
   return {
     tag: findingRef(f),
-    title: f.title.trim(),
-    severity: effectiveSeverity(f),
+    title: step.title?.trim() || f.title.trim(),
+    findingTitle: f.title.trim(),
+    severity: findingSeverity(f),
     missing: false,
     recommendation: sortForPlan(recs.filter((r) => r.findingIds.includes(f.id)))
       .map((r) => [recommendationRef(r), r.title.trim()].filter(Boolean).join(' '))

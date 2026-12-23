@@ -1,18 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildCoverSlide, fitImage, type Slide, type TextElement, toParagraphs } from './layout';
+import { fitImage, type Paragraph, splitParagraphs, textBox, toParagraphs } from './layout';
 import { fakeMeasure } from './testing';
-import { DEFAULT_THEME } from './theme';
 import { lineText } from './wrap';
-
-const texts = (s: Slide, role: string) =>
-  s.elements.filter((e): e is TextElement => e.kind === 'text' && e.role === role);
-const textOf = (e: TextElement) => e.lines.map((l) => lineText(l.line)).join(' / ');
-/** The first text element with this role; fails the test clearly if there is none. */
-function first(s: Slide, role: string): TextElement {
-  const e = texts(s, role)[0];
-  if (!e) throw new Error(`no ${role} element`);
-  return e;
-}
 
 describe('toParagraphs', () => {
   it('turns Markdown-lite into paragraphs with bold, code and bullets', () => {
@@ -38,22 +27,56 @@ describe('fitImage', () => {
   });
 });
 
-describe('buildCoverSlide', () => {
-  it('shows the project, subtitle, date and count in the slide language', () => {
-    const s = buildCoverSlide(
-      'ACME',
-      '20 novembre 2026',
-      3,
-      { ...DEFAULT_THEME, language: 'fr' },
+const font = { family: 'Calibri', monoFamily: 'Consolas', sizePt: 10 };
+const plain = (ps: Paragraph[]) => ps.map((p) => p.runs.map((r) => r.text).join('')).join(' ');
+const squash = (t: string) => t.replace(/\s+/g, '');
+
+describe('splitParagraphs', () => {
+  const ps = toParagraphs(
+    `Intro **bold words here** and more text to wrap.\n- ${'bullet text '.repeat(12)}\n- last ${'x'.repeat(90)}`,
+  );
+
+  it('loses no text, whatever the cut', () => {
+    for (let max = 1; max < 20; max++) {
+      const { first, rest, lines } = splitParagraphs(ps, max, 3, font, fakeMeasure, true);
+      expect(lines).toBeLessThanOrEqual(max);
+      expect(first.length).toBeGreaterThan(0);
+      expect(squash(plain(first) + plain(rest))).toBe(squash(plain(ps)));
+    }
+  });
+
+  it('keeps short paragraphs whole, and the end of a bullet indented without a mark', () => {
+    const none = splitParagraphs(ps, 1, 3, font, fakeMeasure);
+    expect(none.first).toEqual([]);
+    const { rest } = splitParagraphs(ps, 4, 3, font, fakeMeasure);
+    expect(rest[0]).toMatchObject({ indent: true });
+    expect(rest[0]?.bullet).toBeUndefined();
+  });
+});
+
+describe('textBox', () => {
+  const box = (text: string, h: number) =>
+    textBox(
+      toParagraphs(text),
+      { role: 'x', x: 0, y: 0, w: 2, h, color: '#000000', ...font },
       fakeMeasure,
     );
-    expect(textOf(first(s, 'cover-title'))).toBe('ACME');
-    expect(textOf(first(s, 'cover-subtitle'))).toBe('Audit de sécurité : vulnérabilités');
-    expect(textOf(first(s, 'cover-meta'))).toBe('20 novembre 2026 · 3 vulnérabilités');
-    expect(s.warnings).toEqual([]);
+
+  it('cuts what does not fit with “…”, the same in the lines and in the paragraphs', () => {
+    const t = box('one two three four five six seven eight nine ten '.repeat(3), 0.4);
+    expect(t.hiddenLines).toBeGreaterThan(0);
+    expect(t.lines).toHaveLength(2);
+    const drawn = t.lines.map((l) => lineText(l.line)).join(' ');
+    expect(drawn.endsWith('…')).toBe(true);
+    expect(squash(drawn)).toBe(squash(plain(t.paragraphs)));
   });
-  it('warns when the project name needs more than two lines', () => {
-    const s = buildCoverSlide('x '.repeat(200), 'today', 1, DEFAULT_THEME, fakeMeasure);
-    expect(s.warnings).toEqual(['The audit name is too long for the cover. Shorten it.']);
+
+  it('leaves out empty paragraphs and line breaks inside a run', () => {
+    const t = textBox(
+      [{ runs: [{ text: ' ' }] }, { runs: [{ text: 'a\n b' }] }],
+      { role: 'x', x: 0, y: 0, w: 2, h: 1, color: '#000000', ...font },
+      fakeMeasure,
+    );
+    expect(plain(t.paragraphs)).toBe('a b');
   });
 });

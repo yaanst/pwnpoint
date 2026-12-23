@@ -47,6 +47,7 @@ test('opting out of encryption requires acknowledging the risk', async ({ page }
   await page.reload(); // no passphrase asked
   await expect(calculator(page)).toBeVisible();
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Security' }).click();
   await expect(page.getByTestId('encryption-status')).toContainText('Off');
 });
 
@@ -55,6 +56,7 @@ test('Settings shows protection status, locks, and turns encryption off and on',
 }) => {
   await openWithNewVault(page);
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Security' }).click();
   await expect(page.getByTestId('encryption-status')).toContainText('On.');
   await expect(page.getByTestId('persistence-status')).toHaveText(/Persistent|Best effort|Unknown/);
 

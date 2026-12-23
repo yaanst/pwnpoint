@@ -1,14 +1,8 @@
 import type { Finding } from '../findings/model';
 import { LABELS } from '../slides/theme';
 import type { Scenario } from './model';
-import {
-  isRating,
-  type Rating,
-  RATINGS,
-  scenarioSeverity,
-  SEVERITY_COLOURS,
-  suggestRating,
-} from './rating';
+import { ScenarioSeverityBadge } from './ScenarioSeverityBadge';
+import { isRating, type Rating, RATINGS, scenarioSeverity, suggestRating } from './rating';
 
 const S = LABELS.en.scenario;
 
@@ -23,8 +17,6 @@ export function RatingFields(props: {
 }) {
   const { scenario: s, onChange } = props;
   const suggestion = suggestRating(s.steps, props.findings);
-  const severity =
-    s.exploitability && s.impact ? scenarioSeverity(s.exploitability, s.impact) : null;
   const matches =
     suggestion && suggestion.exploitability === s.exploitability && suggestion.impact === s.impact;
 
@@ -65,16 +57,15 @@ export function RatingFields(props: {
     S.levels.severity[scenarioSeverity(r.exploitability, r.impact)];
 
   return (
-    <fieldset class="field">
-      <legend>Rating</legend>
+    <div class="field">
       <p class="hint">
         Severity comes from the exploitability × impact matrix (appendix scale). Along a path the
-        hardest step limits exploitability; impact is the highest of the findings.
+        hardest step limits exploitability; impact is the highest of the vulnerabilities.
       </p>
       {suggestion && !matches && (
         <p class="row" data-testid="rating-suggestion">
           <span>
-            Suggested from the findings: <strong>{describe(suggestion)}</strong>
+            Suggested from the vulnerabilities: <strong>{describe(suggestion)}</strong>
           </span>
           <button
             type="button"
@@ -91,23 +82,11 @@ export function RatingFields(props: {
         {select('exploitability', 'Exploitability')}
         {select('impact', 'Impact')}
         <p>
-          Severity:{' '}
-          {severity ? (
-            <span
-              class={`badge sev-${SEVERITY_COLOURS[severity].toLowerCase()}`}
-              data-testid="scenario-severity"
-            >
-              {S.levels.severity[severity]}
-            </span>
-          ) : (
-            <span class="muted" data-testid="scenario-severity">
-              {S.notRated}
-            </span>
-          )}
+          Severity: <ScenarioSeverityBadge scenario={s} testId="scenario-severity" />
         </p>
       </div>
       {rationale('exploitabilityRationale', 'Exploitability rationale')}
       {rationale('impactRationale', 'Impact rationale')}
-    </fieldset>
+    </div>
   );
 }

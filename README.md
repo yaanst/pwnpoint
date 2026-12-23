@@ -1,20 +1,33 @@
 # PwnPoint
 
 Turn a pentest vulnerability (CVSS 3.1 score + screenshot evidence) into a client-ready slide, and
-chain vulnerabilities into full compromise scenarios shown as a flow on one slide.
+chain vulnerabilities into full compromise scenarios shown as a flow.
 
-> **Status:** v0.8. Audits and vulnerabilities (editor, list, filters, optional categories such as
+> **Status:** v0.9. Audits and vulnerabilities (editor, list, filters, optional categories such as
 > `VLN.NET.01`), CVSS 3.1 base and environmental scoring, evidence screenshots with redaction, a
-> live slide preview with a custom theme, export to PowerPoint, PNG and Markdown, attack
+> live preview of the real report slides, export to PowerPoint, PNG and Markdown, attack
 > scenarios (straight or branching) rated on exploitability and impact, recommendations with an
-> action plan, a full report deck (cover, executive summary, scenarios, vulnerabilities, action
+> action plan, a reusable vulnerability library, retest
+> results, a full report (cover, executive summary, scenarios, vulnerabilities, action
 > plan, appendices), import from Excel, encrypted audit files and backups, light and dark mode.
+
+## Finding your way
+
+The sidebar has two parts:
+
+- **The audit**, in the order it usually goes: **Audit details**, **Vulnerabilities**,
+  **Scenarios**, **Recommendations**, **Report**. Each stop shows how much it holds and whether
+  something is left to do (amber). Nothing is locked: go in any order.
+- **PwnPoint itself**, the same for every audit: **Library**, **CVSS calculator** and
+  **Settings**. **Lock** asks for the passphrase again.
+
+What changes with the client is in Audit details. What stays the same is in Settings.
 
 ## Audits
 
-Everything belongs to an **audit** (one per engagement). The current audit shows next to
-**PwnPoint** at the top of every page; its menu switches audits, saves the audit file, renames
-it, creates a new audit or opens an audit file. Switching audit while editing a vulnerability,
+Everything belongs to an **audit** (one per engagement). The current audit shows at the top of
+the sidebar; its menu switches audits, saves the audit file, renames it, creates a new audit or
+opens an audit file. Switching audit while editing a vulnerability,
 scenario or recommendation goes to that page's list in the other audit.
 
 ### Import from Excel
@@ -24,7 +37,7 @@ scenarios and recommendations: **Start from an Excel file…** on a new installa
 from Excel…** in the audit menu (into a new audit, or into the current one while it is empty).
 
 1. **Sheets:** PwnPoint guesses what each sheet holds (vulnerabilities, scenarios, recommendations, a
-   mapping sheet that links them, the audit details for the Report page) and you correct it. By
+   mapping sheet that links them, the audit details) and you correct it. By
    default the file's references (`VLN.05a`, `REC01`, `SCN.01`) and categories are kept;
    unticked, PwnPoint numbers everything itself and imports no categories.
 2. **Columns:** each column's field is suggested from its header (English or French) and can be
@@ -47,6 +60,13 @@ steps in attack order and confirm. The workbook is read in the browser; formulas
   description, impact, steps to reproduce, references and the evidence caption are optional: each
   sits behind a small switch, off by default. A field with content opens switched on; switching
   it off asks first, then empties it, so a field that is off is never on the slide.
+- **Several at once:** tick vulnerabilities in the list to validate them, put them back to
+  draft or delete them. Those without a title or a score are not validated, and are named.
+- **Review:** ← and → at the top of the editor go through the vulnerabilities in report order.
+- **Retest:** record the result (fixed, partially fixed, not fixed, not retested), its date and
+  what was checked. The report shows it next to the original severity, which does not change.
+- **Private notes** stay in PwnPoint and in audit files: they are never on slides or in exports.
+  Remember them before sending an audit file to a client.
 
 ## Vulnerability numbers and categories
 
@@ -64,6 +84,22 @@ its own, and vulnerabilities without a category keep `VLN.NN`. Categories can be
   its old number back.
 - Numbers are never reused, even after a delete or a change of category, so references in
   reports already sent stay valid.
+
+## Library
+
+The **library** keeps write-ups you reuse from one audit to the next. It belongs to no audit.
+
+- **An entry** holds a title, category, language, description, impact, steps, references, CVSS 3.1
+  base score and a recommendation. It never holds assets, screenshots, captions, private notes,
+  retest results, environmental metrics, severity overrides or imported references.
+- **Save to library…**, in a vulnerability's editor, shows its text for review first and points out what may
+  identify the client: the audit's assets, name, client and product, IP addresses, e-mail
+  addresses, internal host names. The check can miss some, so read the text too.
+- **From the library…**, on the Vulnerabilities page, creates one draft per entry picked, and its recommendation
+  if you want it. A recommendation with the same title in the audit is linked instead of duplicated.
+- **Add starter entries**, on an empty library, adds 12 common write-ups in English.
+- **Export…** and **Import…** share the library as a JSON file (not encrypted). When an entry is
+  already there, the most recently changed version is kept.
 
 ## Recommendations
 
@@ -90,16 +126,17 @@ recommendations (reference, category, title, description), highest priority firs
 not fit continue on the next slide. Text typed in the old **Recommendation** box (before 0.5) is
 no longer shown or saved.
 
-## Report details and executive summary
+## Audit details
 
-The **Report** page holds what the report's first slides need, per audit:
+The **Audit details** page is where an audit opens. It shows the security level, what is left to
+do before the report (each point links to where it is fixed), and what the first slides need:
 
-- **Assessment details:** client, product or system, first and last day, report version, lead
+- **Engagement:** client, product or system, first and last day, lead
   auditor, auditors, assessment type, scope, infrastructure type and comments.
-- **Executive summary:** strengths, areas of improvement, and the **security status**. The
-  status is set by the worst rated attack scenario (unrated ones are listed and not counted):
+- **Conclusion:** strengths, areas of improvement, and the **security level**. The
+  level is set by the worst rated attack scenario (unrated ones are listed and not counted):
 
-  | Worst scenario | Security status       |
+  | Worst scenario | Security level        |
   | -------------- | --------------------- |
   | None rated yet | Not rated             |
   | Minor          | Satisfactory          |
@@ -110,12 +147,16 @@ The **Report** page holds what the report's first slides need, per audit:
   You explain it in one sentence: "Customer portal's security level is Improvements required,
   as …".
 
-The page lists what is still missing before the report.
+- **Report options**, for this audit only: report language (English or French), version, footer
+  text, and whether to repeat the agenda before each section and to add the appendix.
 
-### Report deck
+## Report
 
-**Export report (.pptx)** on the Report page builds the full report, with a preview of every
-slide and its layout warnings:
+The **Report** page shows every slide as it will be exported, one large and the others as
+thumbnails (arrow keys move along), what to check before exporting, and the exports: **Export
+report (.pptx)**, and the whole report as Markdown. Points marked **Fix first** would mislead the
+client, e.g. a scenario that cites a draft vulnerability, which has no slide of its own. They
+never block the export.
 
 1. **Cover:** client, product, dates, version.
 2. **An agenda before each section,** with the page numbers worked out.
@@ -125,20 +166,22 @@ slide and its layout warnings:
 5. **Attack scenarios:**
    - the exploitability × impact matrix, with each scenario in its cell;
    - the scenario list, worst first;
-   - one slide per scenario: description, rating with rationales, and its attack path.
-6. **Vulnerabilities:** one slide per **validated** vulnerability, in report order. It shows the CVSS
-   vector letters, the score and severity, the description, up to 4 screenshots and the linked
-   recommendations (continued on the next slide when long).
+   - each scenario: rating with rationales, description, attack path from the starting position to
+     the goal, and the fixes that break the chain.
+6. **Vulnerabilities:** a table of all **validated** vulnerabilities with the count per severity, then
+   each one: CVSS vector letters, score, severity, retest result, texts, up to 4 screenshots and
+   the linked recommendations.
 7. **Recommendations:** the action plan table by priority and the four quadrants.
 8. **Appendix:** the status, severity, CVSS, scenario and recommendation scales.
-9. **Closing slide.**
+9. **Closing slide,** when the theme has a cover logo.
+
+Long content continues on numbered slides, such as “(2/3)”.
 
 Sections with nothing to show are left out. For a PDF, save the PowerPoint file as PDF.
 
-The look comes from **Settings → Slide theme → Report deck**: primary, dark, accent and light
-colours, the text colour on them, a cover background image and a cover logo. Fonts, footer text,
-logo and severity colours come from the slide theme. Export the theme to reuse it, and keep a
-branded theme as a local file.
+The look comes from **Settings → Report template**: fonts, colours, severity colours, default
+language and footer, logo, cover background and cover logo. Export the template to reuse it, and
+keep a branded template as a local file.
 
 ## CVSS 3.1
 
@@ -177,24 +220,20 @@ easily with smaller squares.
 
 ## Slides
 
-Each vulnerability shows a live 16:9 slide preview next to the editor (on wide screens). A vulnerability
-always looks the same, in its preview, its own export, the audit deck and the full report: the
-report layout, with the CVSS table, affected assets, description, impact and numbered steps to
-reproduce on the left, up to
-4 screenshots on the right (a 2 × 2 grid, with a warning from 3 on since they get small), and the
-linked recommendations at the bottom. Text is never shrunk to fit: the preview marks what
-overflows and says what to shorten.
+Each vulnerability and scenario shows its own slides from the report next to the editor, live, with
+their page number there (a draft is marked as not in the report). Previews, exports and the
+report are the same slides. Text is never shrunk under the theme's minimum: long text continues on the
+next slides, and the preview says what is still too long.
+
 **Settings → Slide theme** sets the language of the slide labels (English or French), system
 fonts, colours (with a contrast check), severity badge colours, the footer, the smallest font
 size and an optional logo. Themes can be exported and imported as JSON files.
 
 ### Export
 
-- **One vulnerability** (under its slide preview): download a `.pptx`, download or copy the slide as
-  a PNG (1920 × 1080), or copy it as Markdown.
-- **A whole audit** (**Export audit** under the vulnerabilities list): a `.pptx` deck with a cover
-  slide and the vulnerabilities' slides, ordered by severity, or the vulnerabilities as one Markdown file.
-  By default only validated vulnerabilities are exported.
+- **One vulnerability or scenario** (under its preview): download a `.pptx`, download or copy the
+  slides as PNG (1920 × 1080), or copy it as Markdown.
+- **The whole audit:** see [Report deck](#report-deck).
 
 PowerPoint files are written by PwnPoint itself (no third-party library): every title, text
 box, badge and line is a native, editable shape, and images carry their caption as alternative
@@ -205,8 +244,10 @@ warn when text does not fit on a slide.
 
 **Scenarios** chain vulnerabilities into the path an attacker follows, shown as a flow on one slide.
 A scenario (`SCN.01`, numbered per audit) has a title, a starting position, a goal, a
-context, a rating and ordered steps. A step is a vulnerability (pick it by typing
-its reference or title) or a free technique with an optional MITRE ATT&CK id. Each step says
+description, a rating and ordered steps. A step is a vulnerability (pick it by typing
+its reference or title) or a free technique with an optional MITRE ATT&CK id. A step can have
+its **own title**, to say what the attacker does there; the vulnerability's reference stays, and
+its own title is unchanged everywhere else. Each step says
 what the attacker gains, can carry a note, and can be marked as a **chain breaker**: fixing it
 stops the attack. Chain breakers are listed under **Break the chain**, with the step's note or,
 if empty, the vulnerability's linked recommendations.
@@ -216,10 +257,9 @@ editor shows the scenarios that use it; if a vulnerability is deleted, its steps
 "missing vulnerability" placeholder.
 
 The flow is laid out as a snake (left to right, then right to left). When it does not fit, the
-step text is reduced down to the theme's minimum font size, then the flow is split at a step
-boundary onto a second slide with "continued" markers. A scenario never takes more than two
-slides: beyond that, slide exports are blocked until it is shortened. Scenarios export to
-`.pptx` (native shapes and arrows), PNG and Markdown, and are added to the audit deck.
+step text is reduced down to the theme's minimum font size, then the flow continues on further
+slides with "continued" markers. Branches that do not fit are listed as numbered steps, each
+saying where it leads.
 
 ### Scenario rating
 
@@ -253,7 +293,7 @@ Low → 2. Their likelihood becomes the exploitability.
 
 ### Branching scenarios
 
-A step can lead to several later steps (**Leads to**, under each step): use it to show
+A step can lead to several later steps (**Leads to**, in a step once there are three): use it to show
 alternative routes to the same goal, e.g. phishing or an exposed RDP server, both ending in
 domain admin. By default each step leads to the next one, and a step that leads nowhere
 reaches the goal. Links only go forward, so there are no loops. A branching scenario is drawn
@@ -265,15 +305,15 @@ bypassed by another route.
 Browser storage is not a backup. Save your work to `.pwnp` files:
 
 - **Save audit file…** (audit menu at the top) saves the current audit: vulnerabilities, screenshots,
-  scenarios and recommendations. **Back up everything…** (Settings) saves every audit and the
-  slide theme.
+  scenarios and recommendations. **Back up everything…** (Settings) saves every audit, the
+  library and the report template. The library is never in a single audit's file.
 - Files are **encrypted by default** with a passphrase you choose (AES-GCM 256, key derived
   with PBKDF2-SHA256, 600,000 iterations). Unticking the box saves a plain file, with a warning.
 - Chrome and Edge open the native save dialog; Firefox downloads the file.
 - **Open audit file…** (audit menu) or **Restore from a file…** (Settings) imports a file. You
   see what it contains first. If an audit already exists, keep both (the file is imported as a
   copy) or replace it with the file's version.
-- Files saved by this version (format 8) need this version of PwnPoint or later; files saved
+- Files saved by this version (format 9) need this version of PwnPoint or later; files saved
   by older versions still open.
 - Import is strict: the file is a plain ZIP (`pwnpoint.json`, `data.json`, `images/*.png`, or
   an encrypted `payload.bin`), every record is validated field by field, nothing in it is ever
@@ -299,8 +339,8 @@ Supported browsers: Chrome, Edge and Firefox (desktop).
 
 PwnPoint works with the keyboard alone and with screen readers, and every page is checked in CI
 against the WCAG 2.1 A and AA rules of axe-core, in light and dark mode. The app follows the
-system's light or dark mode; Settings → Appearance can force one. Slides always keep the slide
-theme's colours.
+system's light or dark mode; Settings → Appearance can force one. Slides always keep the report
+template's colours.
 
 ## Running it
 

@@ -11,6 +11,7 @@ export const CONTENT_STORES = [
   'scenarios',
   'themes',
   'recommendations',
+  'library',
 ] as const;
 export type ContentStore = (typeof CONTENT_STORES)[number];
 
@@ -41,6 +42,7 @@ export interface PwnPointDB extends DBSchema {
   scenarios: { key: string; value: StoredRecord; indexes: { projectId: string } };
   themes: { key: string; value: StoredRecord };
   recommendations: { key: string; value: StoredRecord; indexes: { projectId: string } };
+  library: { key: string; value: StoredRecord };
 }
 
 type UpgradeTx = IDBPTransaction<PwnPointDB, StoreNames<PwnPointDB>[], 'versionchange'>;
@@ -68,6 +70,10 @@ export const MIGRATIONS: readonly Migration[] = [
       'projectId',
       'projectId',
     );
+  },
+  // v2 → v3: vulnerability library (not tied to an audit).
+  (db) => {
+    db.createObjectStore('library', { keyPath: 'id' });
   },
 ];
 

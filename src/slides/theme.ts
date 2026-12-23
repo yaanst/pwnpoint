@@ -1,4 +1,6 @@
 import type { Severity } from '../cvss/cvss31';
+import type { SeverityView } from '../findings/model';
+import type { MissionDetails } from '../report/mission';
 import type { Rating, ScenarioSeverity } from '../scenarios/rating';
 
 export type SlideLanguage = 'en' | 'fr';
@@ -101,7 +103,6 @@ export interface SlideLabels {
   evidence: string;
   severityLabel: string;
   overrideReason: string;
-  coverSubtitle: string;
   findingCount: (n: number) => string;
   scenario: {
     untitled: string;
@@ -152,7 +153,6 @@ export const LABELS: Record<SlideLanguage, SlideLabels> = {
     evidence: 'Evidence',
     severityLabel: 'Severity',
     overrideReason: 'Severity adjusted',
-    coverSubtitle: 'Security assessment: vulnerabilities',
     findingCount: (n) => `${n} ${n === 1 ? 'vulnerability' : 'vulnerabilities'}`,
     scenario: {
       untitled: 'Untitled scenario',
@@ -173,7 +173,7 @@ export const LABELS: Record<SlideLanguage, SlideLabels> = {
       technique: 'Technique',
       chainBreaker: 'Chain breaker',
       missing: 'Missing vulnerability',
-      noSteps: 'No steps yet.',
+      noSteps: 'No attack path is described for this scenario.',
       continuedOn: 'Continued on the next slide →',
       continuedFrom: '← Continued from the previous slide',
       gains: 'Gains',
@@ -205,7 +205,6 @@ export const LABELS: Record<SlideLanguage, SlideLabels> = {
     evidence: 'Preuves',
     severityLabel: 'Sévérité',
     overrideReason: 'Sévérité ajustée',
-    coverSubtitle: 'Audit de sécurité : vulnérabilités',
     findingCount: (n) => `${n} vulnérabilité${n > 1 ? 's' : ''}`,
     scenario: {
       untitled: 'Scénario sans titre',
@@ -238,7 +237,7 @@ export const LABELS: Record<SlideLanguage, SlideLabels> = {
       technique: 'Technique',
       chainBreaker: 'Point de rupture',
       missing: 'Vulnérabilité supprimée',
-      noSteps: 'Aucune étape pour l’instant.',
+      noSteps: 'Aucun chemin d’attaque n’est décrit pour ce scénario.',
       continuedOn: 'Suite sur la diapositive suivante →',
       continuedFrom: '← Suite de la diapositive précédente',
       gains: 'Gain',
@@ -258,3 +257,35 @@ export function safeFontName(name: string, fallback: string): string {
 }
 
 export const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+/** A severity in the report's language, "Not rated" included. */
+export function severityText(language: SlideLanguage, s: SeverityView): string {
+  const L = LABELS[language];
+  return s === 'NotRated' ? L.scenario.notRated : L.severity[s];
+}
+
+/** A severity's badge colours: grey while it is not rated. */
+export function severityColours(theme: SlideTheme, s: SeverityView): SeverityColors {
+  return s === 'NotRated' ? { bg: theme.colors.muted, fg: '#ffffff' } : theme.severity[s];
+}
+
+/** The template as used for one audit: its own report language and footer, when it has any. */
+export function themeForAudit(
+  theme: SlideTheme,
+  mission: Pick<MissionDetails, 'language' | 'footerText'> | undefined,
+): SlideTheme {
+  return {
+    ...theme,
+    language: mission?.language ?? theme.language,
+    footerText: mission?.footerText ?? theme.footerText,
+  };
+}
+
+/** PNG bytes of the images a template puts on slides, by image source. */
+export function themeImages(theme: SlideTheme): Record<string, Uint8Array<ArrayBuffer>> {
+  const out: Record<string, Uint8Array<ArrayBuffer>> = {};
+  if (theme.logo) out.logo = theme.logo.bytes;
+  if (theme.report?.cover) out.cover = theme.report.cover.bytes;
+  if (theme.report?.coverLogo) out.coverLogo = theme.report.coverLogo.bytes;
+  return out;
+}

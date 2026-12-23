@@ -119,6 +119,7 @@ test('backs up everything through the native save dialog and restores it', async
   await projectWithFinding(page);
 
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Backup' }).click();
   await page.getByRole('button', { name: 'Back up everything…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Back up everything' });
   await dialog.getByLabel('Encrypt the file with a passphrase').uncheck();
@@ -146,10 +147,11 @@ test('backs up everything through the native save dialog and restores it', async
   await page.getByLabel('Title', { exact: true }).fill('Changed after the backup');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
   await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByRole('link', { name: 'Backup' }).click();
 
   await openFile(page, 'backup.pwnp', bytes);
   const open = page.getByRole('dialog', { name: 'Open backup.pwnp' });
-  await expect(open.getByTestId('mission-contents')).toContainText('The slide theme “Default”');
+  await expect(open.getByTestId('mission-contents')).toContainText('The report template “Default”');
   await open.getByLabel("Replace with the file's version").check();
   await expect(
     open.getByText('Changes made in this browser since the file was saved'),

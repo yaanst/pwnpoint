@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import { type Evidence, getEvidenceBytes } from '../evidence/repository';
 import type { Vault } from '../storage/vault';
-import type { SlideTheme } from './theme';
+import { type SlideTheme, themeImages } from './theme';
 
-/** Object URLs for the evidence images shown on a slide and the theme logo. Revoked on change. */
+/** Object URLs for the evidence images shown on a slide and the theme's images. Revoked on change. */
 export function useSlideImages(vault: Vault, evidence: Evidence[], theme: SlideTheme | null) {
   const [urls, setUrls] = useState<Record<string, string>>({});
   const key =
     evidence.map((e) => `${e.id}:${e.byteLength}`).join() +
-    `|${theme?.logo?.bytes.byteLength ?? 0}`;
+    `|${[theme?.logo, theme?.report?.cover, theme?.report?.coverLogo].map((i) => i?.bytes.byteLength ?? 0).join()}`;
   useEffect(() => {
     let cancelled = false;
     const created: string[] = [];
@@ -23,7 +23,7 @@ export function useSlideImages(vault: Vault, evidence: Evidence[], theme: SlideT
         const bytes = await getEvidenceBytes(vault, e.id);
         if (bytes) next[e.id] = make(bytes);
       }
-      if (theme?.logo) next.logo = make(theme.logo.bytes);
+      if (theme) for (const [k, bytes] of Object.entries(themeImages(theme))) next[k] = make(bytes);
       if (!cancelled) setUrls(next);
     })();
     return () => {

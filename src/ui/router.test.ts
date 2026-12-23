@@ -14,7 +14,8 @@ describe('routeFromHash', () => {
 
 describe('matchRoute', () => {
   it.each([
-    ['/', { name: 'findings' }],
+    ['/', { name: 'audit' }],
+    ['/audit', { name: 'audit' }],
     ['/vulnerabilities', { name: 'findings' }],
     ['/vulnerabilities/abc-123', { name: 'finding', id: 'abc-123' }],
     // Addresses from before the rename still work.
@@ -29,9 +30,14 @@ describe('matchRoute', () => {
     ['/findings/f-1?from=x', { name: 'finding', id: 'f-1' }],
     ['/toString/x', { name: 'not-found' }],
     ['/scenarios/%E0%A4%A', { name: 'not-found' }],
+    ['/library', { name: 'library' }],
+    ['/library/e-1', { name: 'library-entry', id: 'e-1' }],
+    ['/library/e-1/x', { name: 'not-found' }],
     ['/report', { name: 'report' }],
     ['/cvss', { name: 'cvss' }],
-    ['/settings', { name: 'settings' }],
+    ['/settings', { name: 'settings', section: 'appearance' }],
+    ['/settings/template', { name: 'settings', section: 'template' }],
+    ['/settings/nope', { name: 'not-found' }],
     ['/findings/a/b', { name: 'not-found' }],
     ['/nope', { name: 'not-found' }],
     ['/findings/%E0%A4%A', { name: 'not-found' }],

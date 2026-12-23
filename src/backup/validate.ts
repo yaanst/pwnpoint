@@ -14,10 +14,13 @@ import {
   type Finding,
   type FindingStatus,
   type Project,
+  RETEST_RESULTS,
+  type RetestResult,
   SEVERITIES,
   STATUSES,
 } from '../findings/model';
 import { isScale3, type Recommendation, type Scale3 } from '../recommendations/model';
+import type { LibraryEntry } from '../library/model';
 import { DATE, type MissionDetails } from '../report/mission';
 import { type Scenario, type ScenarioStep } from '../scenarios/model';
 import { isRating, LEGACY_LEVELS, type Rating } from '../scenarios/rating';
@@ -35,11 +38,11 @@ export const MISSION_FORMAT = 'pwnpoint-mission';
  * Version written. 2 added finding categories, 3 the 5-level scenario rating, 4
  * recommendations, 5 mission details, 6 dropped the finding's free-text recommendation (older
  * files may still carry it: it is ignored), 7 added the evidence group caption, 8 references kept
- * from an imported file (`ref` on findings, scenarios and recommendations). Older versions are
- * still read.
+ * from an imported file (`ref` on findings, scenarios and recommendations), 9 step titles, retest
+ * results, private notes, per-audit report options and the library in full backups. Older versions are still read.
  */
-export const MISSION_VERSION = 8;
-export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7, 8];
+export const MISSION_VERSION = 9;
+export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 export const LIMITS = {
   projects: 1_000,
@@ -47,6 +50,7 @@ export const LIMITS = {
   evidence: 20_000,
   scenarios: 5_000,
   recommendations: 10_000,
+  library: 5_000,
   categories: 100,
   steps: 200,
   listItems: 1_000,
@@ -73,6 +77,8 @@ export interface MissionContent {
   appVersion: string;
   projects: ProjectContent[];
   theme?: SlideTheme;
+  /** The vulnerability library: full backups only. */
+  library?: LibraryEntry[];
 }
 
 export type ValidationResult =
@@ -84,7 +90,7 @@ const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 export const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-class Checker {
+export class Checker {
   errors: string[] = [];
 
   fail(message: string): void {
@@ -193,7 +199,7 @@ function mission(c: Checker, v: unknown, where: string): MissionDetails {
     return '';
   };
   const list = (k: string, label: string) => c.texts(o[k] ?? [], `${where}: ${label}`);
-  return {
+  const m: MissionDetails = {
     client: text('client', 'client'),
     product: text('product', 'product'),
     from: date('from', 'first day'),
@@ -209,6 +215,14 @@ function mission(c: Checker, v: unknown, where: string): MissionDetails {
     weaknesses: list('weaknesses', 'area of improvement'),
     securityLevelReason: text('securityLevelReason', 'security level reason', LIMITS.longText),
   };
+  if (o.language !== undefined) {
+    m.language = c.oneOf(o.language, ['en', 'fr'], `${where}: report language`);
+  }
+  if (o.footerText !== undefined) m.footerText = text('footerText', 'footer text');
+  for (const key of ['sectionAgendas', 'appendix'] as const) {
+    if (o[key] !== undefined) m[key] = c.bool(o[key], `${where}: ${key}`);
+  }
+  return m;
 }
 
 /** A project's own categories: valid, unique codes that do not repeat a built-in one. */
@@ -303,6 +317,22 @@ function finding(c: Checker, v: unknown, i: number): Finding {
       justification: c.str(s.justification, `${where} override justification`, LIMITS.longText),
     };
   }
+  if (o.retest !== undefined) {
+    const r = c.obj(o.retest, `${where} retest`);
+    const date = r.date ?? '';
+    if (date !== '' && !(typeof date === 'string' && DATE.test(date))) {
+      c.fail(`${where} retest date must be a date (YYYY-MM-DD).`);
+    }
+    f.retest = {
+      result: c.oneOf<RetestResult>(r.result, RETEST_RESULTS, `${where} retest result`),
+      date: c.str(date, `${where} retest date`, 10),
+      note: c.str(r.note, `${where} retest note`, LIMITS.longText),
+    };
+  }
+  if (o.notes !== undefined) {
+    const notes = c.str(o.notes, `${where} notes`, LIMITS.longText);
+    if (notes) f.notes = notes;
+  }
   return f;
 }
 
@@ -333,8 +363,13 @@ function step(c: Checker, v: unknown, where: string): ScenarioStep {
     note: c.str(o.note, `${where} note`, LIMITS.longText),
     chainBreaker: c.bool(o.chainBreaker, `${where} chain breaker`),
   };
-  if (kind === 'finding') s.findingId = c.id(o.findingId, `${where} vulnerability`);
-  else s.technique = c.str(o.technique, `${where} technique`);
+  if (kind === 'finding') {
+    s.findingId = c.id(o.findingId, `${where} vulnerability`);
+    if (o.title !== undefined) {
+      const title = c.str(o.title, `${where} title`);
+      if (title) s.title = title;
+    }
+  } else s.technique = c.str(o.technique, `${where} technique`);
   if (o.mitreId !== undefined) s.mitreId = c.str(o.mitreId, `${where} MITRE id`, 20);
   if (o.next !== undefined) {
     s.next = c.list(o.next, `${where} links`, LIMITS.steps).map((id) => c.id(id, `${where} link`));
@@ -374,6 +409,45 @@ function recommendation(c: Checker, v: unknown, i: number): Recommendation {
     else c.fail(`${where} ${key} must be 1, 2 or 3.`);
   }
   return r;
+}
+
+/** The entries of the vulnerability library, in a full backup or a library file. */
+export function libraryEntries(c: Checker, v: unknown): LibraryEntry[] {
+  const seen = new Set<string>();
+  return c.list(v, 'Library', LIMITS.library).map((item, i) => {
+    const entry = libraryEntry(c, item, `Library entry ${i + 1}`);
+    if (entry.id && seen.has(entry.id)) {
+      c.fail(`Library entry ${i + 1} uses an id that appears twice.`);
+    }
+    seen.add(entry.id);
+    return entry;
+  });
+}
+
+function libraryEntry(c: Checker, v: unknown, where: string): LibraryEntry {
+  const o = c.obj(v, where);
+  const e: LibraryEntry = {
+    id: c.id(o.id, where),
+    title: c.str(o.title, `${where} title`),
+    description: c.str(o.description, `${where} description`, LIMITS.longText),
+    impact: c.str(o.impact, `${where} impact`, LIMITS.longText),
+    steps: c.texts(o.steps, `${where} step`),
+    references: c.texts(o.references, `${where} reference`),
+    cvss: cvss(c, o.cvss, where),
+    language: c.oneOf(o.language, ['en', 'fr'], `${where} language`),
+    createdAt: c.time(o.createdAt, where),
+    updatedAt: c.time(o.updatedAt, where),
+  };
+  if (o.category !== undefined) e.category = categoryCode(c, o.category, where);
+  if (o.cvssRated !== undefined) e.cvssRated = c.bool(o.cvssRated, `${where} CVSS set`);
+  if (o.recommendation !== undefined) {
+    const r = c.obj(o.recommendation, `${where} recommendation`);
+    e.recommendation = {
+      title: c.str(r.title, `${where} recommendation title`),
+      description: c.str(r.description, `${where} recommendation description`, LIMITS.longText),
+    };
+  }
+  return e;
 }
 
 /** A 1–5 rating; files before version 3 used Critical, High, Medium, Low (5 to 2). */
@@ -466,7 +540,10 @@ export function validateMission(
   const recommendations = c
     .list(data.recommendations ?? [], 'Recommendations', LIMITS.recommendations)
     .map((v, i) => recommendation(c, v, i));
-  if (projects.length === 0) c.fail('The file contains no audit.');
+  // Only full backups carry the library; anywhere else it is dropped like any unknown field.
+  const library =
+    scope === 'all' && data.library !== undefined ? libraryEntries(c, data.library) : [];
+  if (projects.length === 0 && library.length === 0) c.fail('The file contains no audit.');
 
   // Ids must be unique, and every record must point at something in the file.
   const seen = new Set<string>();
@@ -588,5 +665,6 @@ export function validateMission(
     }),
   };
   if (theme) content.theme = theme;
+  if (library.length) content.library = library;
   return { ok: true, content };
 }

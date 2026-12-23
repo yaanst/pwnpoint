@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { buildXlsx, templateSheets } from '../../src/import/testing';
-import { expect, openWithNewVault, test, createAudit, showField } from './fixtures';
+import { expect, openPage, openWithNewVault, test, createAudit, showField } from './fixtures';
 
 /**
  * Accessibility audit with axe-core (WCAG 2.1 A and AA rules) on every page, in light and dark
@@ -73,7 +73,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto((await import('./fixtures')).APP_URL);
     await audit(page, 'setup');
     await openWithNewVault(page);
-    await audit(page, 'vulnerabilities (no audit)');
+    await audit(page, 'start screen');
 
     await page.getByTestId('excel-file').setInputFiles({
       name: 'book.xlsx',
@@ -101,7 +101,13 @@ for (const scheme of ['light', 'dark'] as const) {
     await pasteImage(page);
     await expect(page.getByLabel('Caption for evidence 1')).toBeVisible();
     await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
+    await page.getByLabel('Retest', { exact: true }).selectOption('fixed');
     await audit(page, 'vulnerability editor');
+    await page.getByRole('button', { name: 'Save to library…' }).click();
+    await expect(page.getByLabel('Language')).toBeVisible();
+    await audit(page, 'save to library dialog');
+    await page.getByRole('dialog').getByRole('button', { name: /^Save/ }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
     await page.getByRole('button', { name: 'Redact / crop evidence 1' }).click();
     await audit(page, 'redaction editor');
     await page.keyboard.press('Escape');
@@ -109,7 +115,12 @@ for (const scheme of ['light', 'dark'] as const) {
 
     await page.getByRole('link', { name: '← Vulnerabilities' }).click();
     await expect(page.getByTestId('row-VLN.01')).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Select VLN.01' }).check();
     await audit(page, 'vulnerabilities list');
+    await page.getByRole('button', { name: 'From the library…' }).click();
+    await expect(page.getByRole('dialog').getByRole('checkbox').first()).toBeVisible();
+    await audit(page, 'library picker');
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await page.getByRole('button', { name: 'Categories…' }).click();
     await audit(page, 'categories dialog');
     await page.getByRole('button', { name: 'Close' }).click();
@@ -145,9 +156,16 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('row-REC.01')).toBeVisible();
     await audit(page, 'recommendations list');
 
-    await page.getByRole('link', { name: 'Report', exact: true }).click();
-    await page.getByLabel('Client').fill('ACME');
+    await openPage(page, 'Audit details');
+    await page.getByLabel('Client', { exact: true }).fill('ACME');
+    await expect(page.getByTestId('report-checks')).toBeVisible();
+    await audit(page, 'audit details');
+    await openPage(page, 'Report');
+    await expect(page.getByRole('list', { name: 'Report slides' })).toBeVisible();
     await audit(page, 'report');
+
+    await openPage(page, 'Library');
+    await audit(page, 'library');
 
     await page.getByRole('link', { name: 'CVSS calculator' }).click();
     // Environmental metrics (behind the cvssAdvanced flag): audit them open.
@@ -155,7 +173,12 @@ for (const scheme of ['light', 'dark'] as const) {
     if (await environmental.count()) await environmental.click();
     await audit(page, 'CVSS calculator');
     await page.getByRole('link', { name: 'Settings' }).click();
-    await audit(page, 'settings');
+    await audit(page, 'settings: appearance');
+    for (const section of ['Report template', 'Backup', 'Security']) {
+      await page.getByRole('link', { name: section }).click();
+      await expect(page.getByText('Loading…')).toHaveCount(0);
+      await audit(page, `settings: ${section}`);
+    }
     await page.reload();
     await audit(page, 'unlock screen');
   });

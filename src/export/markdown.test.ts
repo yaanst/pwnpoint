@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type Finding, newFinding } from '../findings/model';
-import { cell, findingMarkdown, projectMarkdown } from './markdown';
+import { cell, findingMarkdown } from './markdown';
 
 const finding = (patch: Partial<Finding> = {}): Finding => ({
   ...newFinding('f1', 'p1', 4, 0),
@@ -119,17 +119,14 @@ describe('findingMarkdown severity', () => {
   });
 });
 
-describe('projectMarkdown', () => {
-  it('starts with the project title and count, then each vulnerability', () => {
-    const md = projectMarkdown(
-      'Acme',
-      [
-        { finding: finding(), captions: [] },
-        { finding: finding({ id: 'f2', number: 5, title: 'Weak TLS' }), captions: [] },
-      ],
-      'en',
-    );
-    expect(md.startsWith('# Acme\n\n2 vulnerabilities\n\n## VLN.04 Stored XSS')).toBe(true);
-    expect(md).toContain('\n## VLN.05 Weak TLS');
+describe('findingMarkdown retest', () => {
+  it('says the result, the date and the note, never the private notes', () => {
+    const f = finding({
+      retest: { result: 'partial', date: '2026-11-02', note: 'Still open on\nweb02.' },
+      notes: 'Private',
+    });
+    const md = findingMarkdown(f, [], 'en');
+    expect(md).toContain('**Retest:** Partially fixed (2 November 2026). Still open on web02.');
+    expect(md).not.toContain('Private');
   });
 });

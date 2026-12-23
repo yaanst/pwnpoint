@@ -22,7 +22,7 @@ import {
  *
  * - `pwnpoint.json`: manifest `{ format, version, encrypted }`, plus the KDF and cipher
  *   parameters when encrypted.
- * - Plain file: `data.json` (projects, findings, image metadata, scenarios, theme) and
+ * - Plain file: `data.json` (projects, findings, image metadata, scenarios, theme, library) and
  *   `images/<evidence id>.png`, next to the manifest.
  * - Encrypted file: `payload.bin`, the plain archive's `data.json` and images zipped then
  *   encrypted with AES-GCM 256 under a key derived from a passphrase (PBKDF2-SHA256).
@@ -58,6 +58,8 @@ function innerEntries(content: MissionContent, appVersion: string, now: number):
     scenarios: content.projects.flatMap((p) => p.scenarios),
     recommendations: content.projects.flatMap((p) => p.recommendations),
     theme: content.theme ? themeFileObject(content.theme) : null,
+    // Never in a single audit's file: the client gets that one.
+    ...(content.scope === 'all' && content.library ? { library: content.library } : {}),
   };
   return [
     { name: DATA, data: utf8.encode(JSON.stringify(data)) },

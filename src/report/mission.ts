@@ -29,6 +29,14 @@ export interface MissionDetails {
   weaknesses: string[];
   /** Completes "<product>'s security level is <level>, as <reason>." */
   securityLevelReason: string;
+  /** Language of this audit's report. Missing: the report template's. */
+  language?: 'en' | 'fr';
+  /** Footer text of this audit's report. Missing: the report template's. */
+  footerText?: string;
+  /** Repeat the agenda before each section. Missing: yes. */
+  sectionAgendas?: boolean;
+  /** Add the appendix (rating scales). Missing: yes. */
+  appendix?: boolean;
 }
 
 export const EMPTY_MISSION: MissionDetails = {

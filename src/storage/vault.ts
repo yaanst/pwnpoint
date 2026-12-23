@@ -143,6 +143,18 @@ export class Vault {
     await this.db.put('meta', keyring, 'keyring');
   }
 
+  private readonly listeners = new Set<() => void>();
+
+  /** Calls `listener` after every record written or deleted (e.g. to refresh the navigation). */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private changed(): void {
+    for (const l of this.listeners) l();
+  }
+
   /**
    * Stores a record. `bytes` (optional) is binary content sealed separately; when omitted, the
    * record keeps the bytes it already had, so metadata edits never rewrite large images.
@@ -162,6 +174,7 @@ export class Vault {
       if (existing?.bytes) encoded.bytes = existing.bytes;
     }
     await this.db.put(store, encoded);
+    this.changed();
   }
 
   /** The binary content of a record, decrypted, or undefined if it has none. */
@@ -189,7 +202,7 @@ export class Vault {
   async list<T>(store: ContentStore, projectId?: string): Promise<(RecordMeta & { value: T })[]> {
     const key = this.activeKey();
     const stored =
-      projectId !== undefined && store !== 'projects' && store !== 'themes'
+      projectId !== undefined && store !== 'projects' && store !== 'themes' && store !== 'library'
         ? await this.db.getAllFromIndex(store, 'projectId', projectId)
         : await this.db.getAll(store);
     const decoded = await Promise.all(stored.map((s) => decode(key, store, s)));
@@ -198,9 +211,21 @@ export class Vault {
       .map(({ bytes: _bytes, ...d }) => ({ ...d, value: d.value as T }));
   }
 
+  /** Number of screenshots of each vulnerability, from the index alone: no image is read. */
+  async evidenceCounts(): Promise<Map<string, number>> {
+    this.activeKey();
+    const counts = new Map<string, number>();
+    const index = this.db.transaction('evidence').store.index('findingId');
+    for (let c = await index.openKeyCursor(); c; c = await c.continue()) {
+      counts.set(c.key, (counts.get(c.key) ?? 0) + 1);
+    }
+    return counts;
+  }
+
   async delete(store: ContentStore, id: string): Promise<void> {
     this.activeKey();
     await this.db.delete(store, id);
+    this.changed();
   }
 
   private async keyring(): Promise<Keyring> {

@@ -1,32 +1,15 @@
-import {
-  findingSeverity,
-  type Finding,
-  findingCvss,
-  findingRef,
-  type Project,
-  sortForReport,
-} from '../findings/model';
+import { type Finding, sortForReport } from '../findings/model';
 import {
   QUADRANTS,
   type Quadrant,
   quadrantOf,
   type Recommendation,
   recommendationRef,
-  recommendationRows,
   sortForPlan,
 } from '../recommendations/model';
-import { scenarioFlow } from '../scenarios/layout';
 import { type Scenario, scenarioRef } from '../scenarios/model';
 import { RATINGS, scenarioSeverity, SEVERITY_COLOURS } from '../scenarios/rating';
-import {
-  type EvidenceRef,
-  fitImage,
-  LINE_HEIGHT,
-  ptToIn,
-  type SlideElement,
-  textBox,
-} from '../slides/layout';
-import { cellParagraphs, recommendationCells, recommendationWidths } from '../slides/table';
+import { countLines, LINE_HEIGHT, ptToIn, type SlideElement, textBox } from '../slides/layout';
 import { LABELS } from '../slides/theme';
 import {
   type Cell,
@@ -34,14 +17,15 @@ import {
   CONTENT_TOP,
   CONTENT_W,
   type Ctx,
+  fitTable,
   MARGIN,
   para,
-  table,
-  type TableResult,
 } from './draw';
 import type { MissionDetails } from './mission';
 
-/** Report deck section slides: attack scenarios, vulnerabilities, action plan. Pure. */
+/** Report deck section slides: the scenario matrix and the action plan. Pure. */
+
+export { MAX_FINDING_IMAGES } from './findingSlides';
 
 /** What a content slide needs before the header is added: title, body and warnings. */
 export interface SlideBody {
@@ -60,7 +44,7 @@ const scenarioOrder = (a: Scenario, b: Scenario) => {
   return rank(b) - rank(a) || a.number - b.number;
 };
 
-const severityCell = (ctx: Ctx, s: Scenario): Cell => {
+export const scenarioSeverityCell = (ctx: Ctx, s: Scenario): Cell => {
   const S = LABELS[ctx.theme.language].scenario;
   if (!s.exploitability || !s.impact) {
     return { text: S.notRated, align: 'center', color: ctx.theme.colors.muted };
@@ -70,32 +54,12 @@ const severityCell = (ctx: Ctx, s: Scenario): Cell => {
   return { text: S.levels.severity[sev], fill: c.bg, color: c.fg, align: 'center', bold: true };
 };
 
-/** Takes as many rows as fit below `y` (after the header rows); the rest go on the next slide. */
-function splitRows(
-  ctx: Ctx,
-  x: number,
-  y: number,
-  widths: number[],
-  head: Cell[][],
-  rows: Cell[][],
-  opts: Parameters<typeof table>[5] = {},
-): { first: TableResult; taken: number } {
-  let taken = rows.length;
-  let t = table(ctx, x, y, widths, [...head, ...rows], opts);
-  while (t.overflow && taken > 1) {
-    taken--;
-    t = table(ctx, x, y, widths, [...head, ...rows.slice(0, taken)], opts);
-  }
-  return { first: t, taken };
-}
-
 // --- Attack scenarios -------------------------------------------------------------------
 
 export function scenarioSummary(ctx: Ctx, scenarios: Scenario[]): SlideBody[] {
   const L = ctx.L.scenarios;
   const S = LABELS[ctx.theme.language].scenario;
   const elements: SlideElement[] = [];
-  const warnings: string[] = [];
   const small = ctx.pt(10);
 
   // Exploitability × impact matrix, each scenario's reference in its cell.
@@ -149,7 +113,7 @@ export function scenarioSummary(ctx: Ctx, scenarios: Scenario[]): SlideBody[] {
         w: cell,
         h: cell,
         fill: c.bg,
-        stroke: '#ffffff',
+        stroke: ctx.background,
         strokePt: 1,
       });
       const here = scenarios
@@ -235,397 +199,27 @@ export function scenarioSummary(ctx: Ctx, scenarios: Scenario[]): SlideBody[] {
     .map((s): Cell[] => [
       { text: scenarioRef(s), align: 'center', bold: true },
       { text: s.title.trim() || S.untitled },
-      severityCell(ctx, s),
+      scenarioSeverityCell(ctx, s),
     ]);
   const bodies: SlideBody[] = [];
   let rest = rows;
-  let first = true;
-  while (first || rest.length) {
-    const { first: t, taken } = splitRows(
+  while (rest.length) {
+    const first = !bodies.length;
+    const t = fitTable(
       ctx,
       first ? x : MARGIN,
       CONTENT_TOP,
       first ? widths : [1.6, CONTENT_W - 3.6, 2],
       head,
       rest,
+      { split: true },
     );
     bodies.push({
-      title: first ? L.title : `${L.title} ${ctx.L.vulns.continued}`,
-      elements: first ? [...elements, ...t.elements] : t.elements,
-      warnings: first ? warnings : [],
+      title: L.title,
+      elements: [...(first ? elements : []), ...(t.table?.elements ?? [])],
+      warnings: [],
     });
-    rest = rest.slice(taken);
-    first = false;
-  }
-  return bodies;
-}
-
-export function scenarioDetail(ctx: Ctx, s: Scenario, findings: Map<string, Finding>): SlideBody {
-  const L = ctx.L.scenarios;
-  const S = LABELS[ctx.theme.language].scenario;
-  const label = (text: string): Cell => ({
-    text,
-    fill: ctx.style.primary,
-    color: ctx.style.onPrimary,
-    bold: true,
-  });
-  const text = (t: string): string => t.trim() || '—';
-  const rows: Cell[][] = [
-    [label(L.description), { text: paragraphs(s.context), colSpan: 3 }],
-    [
-      label(S.exploitability),
-      { text: s.exploitability ? S.levels.exploitability[s.exploitability] : S.notRated },
-      label(L.rationale),
-      { text: text(s.exploitabilityRationale) },
-    ],
-    [
-      label(S.impact),
-      { text: s.impact ? S.levels.impact[s.impact] : S.notRated },
-      label(L.rationale),
-      { text: text(s.impactRationale) },
-    ],
-    [label(L.severity), { ...severityCell(ctx, s), align: 'left', colSpan: 3 }],
-  ];
-  const warnings: string[] = [];
-  const t = table(ctx, MARGIN, CONTENT_TOP, [1.8, 2.4, 1.6, CONTENT_W - 5.8], rows, {
-    maxBottom: 4.2,
-  });
-  if (t.overflow) warnings.push('The description and rationales take too much room. Shorten them.');
-  const boxY = Math.max(t.bottom, 2.6) + 0.2;
-  const boxH = CONTENT_BOTTOM - boxY;
-  const elements: SlideElement[] = [
-    ...t.elements,
-    {
-      kind: 'rect',
-      x: MARGIN,
-      y: boxY,
-      w: CONTENT_W,
-      h: boxH,
-      fill: '#ffffff',
-      stroke: ctx.style.primary,
-      strokePt: 1,
-    },
-    textBox(
-      [para(L.main, true)],
-      {
-        role: 'main-scenario',
-        x: MARGIN + 0.12,
-        y: boxY + 0.08,
-        w: 4,
-        h: 0.3,
-        sizePt: ctx.pt(11),
-        color: ctx.style.primary,
-        ...ctx.body,
-      },
-      ctx.measure,
-    ),
-  ];
-  const flow = scenarioFlow(
-    s,
-    findings,
-    { x: MARGIN + 0.2, y: boxY + 0.45, w: CONTENT_W - 0.4, h: boxH - 0.6 },
-    ctx.theme,
-    ctx.measure,
-  );
-  elements.push(...flow.elements);
-  if (!flow.fits) warnings.push('The attack path does not fit in the box. Shorten the steps.');
-  return {
-    title: `${scenarioRef(s)} – ${s.title.trim() || S.untitled}`,
-    elements,
-    warnings,
-  };
-}
-
-// --- Vulnerabilities ----------------------------------------------------------------------
-
-/** Screenshots shown on a finding's slide. */
-export const MAX_FINDING_IMAGES = 4;
-const MAX_EVIDENCE = MAX_FINDING_IMAGES;
-
-/** Markdown-lite text → table-cell paragraphs. */
-export const paragraphs = cellParagraphs;
-
-/** The CVSS letters as shown: modified metrics replace base ones when the environmental score applies. */
-function vectorLetters(f: Finding, environmental: boolean): { key: string; value: string }[] {
-  const order = ['AV', 'AC', 'PR', 'UI', 'C', 'I', 'A', 'S'] as const;
-  const env = (environmental ? f.cvssEnv : undefined) ?? {};
-  const modified: Record<string, string | undefined> = {
-    AV: env.MAV,
-    AC: env.MAC,
-    PR: env.MPR,
-    UI: env.MUI,
-    C: env.MC,
-    I: env.MI,
-    A: env.MA,
-    S: env.MS,
-  };
-  return order.map((key) => ({ key, value: modified[key] ?? f.cvss[key] }));
-}
-
-export function vulnerabilitySlides(
-  ctx: Ctx,
-  f: Finding,
-  evidence: EvidenceRef[],
-  recs: Recommendation[],
-  project: Project,
-): SlideBody[] {
-  const L = ctx.L.vulns;
-  const sevLabel = ctx.L.appendix.severityNames;
-  const cvss = findingCvss(f);
-  const view = findingSeverity(f);
-  const severity = view === 'NotRated' ? 'None' : view;
-  const sevColours =
-    view === 'NotRated'
-      ? { bg: ctx.theme.colors.muted, fg: '#ffffff' }
-      : ctx.theme.severity[severity];
-  const name = {
-    NotRated: LABELS[ctx.theme.language].scenario.notRated,
-    None: sevLabel.info,
-    Low: sevLabel.low,
-    Medium: sevLabel.medium,
-    High: sevLabel.high,
-    Critical: sevLabel.critical,
-  }[view];
-  const warnings: string[] = [];
-  if (view === 'NotRated') warnings.push('This vulnerability has no CVSS score yet.');
-  const title = `${findingRef(f)} – ${f.title.trim() || LABELS[ctx.theme.language].untitled}`;
-
-  // CVSS block: the 8 metric letters, the score and the severity.
-  const env = cvss.kind === 'environmental';
-  const hot = ctx.theme.severity.Medium;
-  const letters = vectorLetters(f, env).map(({ key, value }): Cell => {
-    if (view === 'NotRated') return { text: '–', align: 'center' };
-    const strong =
-      (['C', 'I', 'A'].includes(key) && value !== 'N') || (key === 'S' && value === 'C');
-    return strong
-      ? { text: value, fill: hot.bg, color: hot.fg, align: 'center', bold: true }
-      : { text: value, align: 'center' };
-  });
-  const cvssTable = table(
-    ctx,
-    MARGIN,
-    CONTENT_TOP,
-    [...Array(8).fill(0.42), 1.3, 1.3] as number[],
-    [
-      [
-        {
-          text: L.vector,
-          colSpan: 8,
-          fill: ctx.style.primary,
-          color: ctx.style.onPrimary,
-          bold: true,
-          sizePt: 9,
-        },
-        {
-          text: env ? L.envScore : L.baseScore,
-          fill: ctx.style.primary,
-          color: ctx.style.onPrimary,
-          bold: true,
-          align: 'center',
-          sizePt: 9,
-        },
-        {
-          text: L.severity,
-          fill: ctx.style.primary,
-          color: ctx.style.onPrimary,
-          bold: true,
-          align: 'center',
-          sizePt: 9,
-        },
-      ],
-      [
-        ...letters,
-        { text: view === 'NotRated' ? '–' : cvss.score.toFixed(1), align: 'center', bold: true },
-        { text: name, fill: sevColours.bg, color: sevColours.fg, align: 'center', bold: true },
-      ],
-    ],
-    { sizePt: 10, minRowH: 0.3 },
-  );
-
-  // Recommendations table at the bottom; rows that do not fit go on continuation slides.
-  const widths = recommendationWidths(CONTENT_W);
-  const head: Cell[][] = [
-    [L.reference, L.category, L.recommendation, L.description].map((text): Cell => ({
-      text,
-      fill: ctx.style.primary,
-      color: ctx.style.onPrimary,
-      bold: true,
-      align: 'center',
-    })),
-  ];
-  const rows = recommendationCells(recommendationRows(f.id, recs, project));
-  const MIN_TABLE_TOP = 4.3;
-  let tableTop = CONTENT_BOTTOM;
-  let recoElements: SlideElement[] = [];
-  let rest: Cell[][] = [];
-  if (rows.length) {
-    const whole = table(ctx, MARGIN, 0, widths, [...head, ...rows]);
-    tableTop = Math.max(MIN_TABLE_TOP, CONTENT_BOTTOM - whole.bottom);
-    const { first, taken } = splitRows(ctx, MARGIN, tableTop, widths, head, rows);
-    recoElements = first.elements;
-    rest = rows.slice(taken);
-  }
-  const bodyBottom = tableTop - 0.2;
-
-  // Affected assets, description, impact and steps to reproduce on the left, evidence on the
-  // right. With only a description, it goes without a heading (the report template's look).
-  const left = 6.0;
-  const S = LABELS[ctx.theme.language];
-  const parts: [string, string][] = [
-    [S.assets, f.assets.map((x) => `- ${x}`).join('\n')],
-    [S.description, f.description],
-    [S.impact, f.impact],
-    [
-      S.steps,
-      f.steps
-        .map((x) => x.replace(/\s+/g, ' ').trim())
-        .filter(Boolean)
-        .map((x, i) => `${i + 1}. ${x}`)
-        .join('\n'),
-    ],
-  ];
-  const filled = parts.filter(([, text]) => text.trim());
-  const withHeadings =
-    filled.length > 1 || (filled[0] !== undefined && filled[0][0] !== S.description);
-  const body = ctx.pt(11);
-  const lineH = ptToIn(body) * LINE_HEIGHT;
-  const elements: SlideElement[] = [...cvssTable.elements];
-  let y = cvssTable.bottom + 0.2;
-  for (const [label, text] of withHeadings ? filled : [[S.description, f.description] as const]) {
-    if (withHeadings) {
-      if (y + lineH > bodyBottom) {
-        warnings.push(`“${label}” does not fit next to the evidence. Shorten the text.`);
-        continue;
-      }
-      elements.push(
-        textBox(
-          [para(label, true)],
-          {
-            role: 'heading',
-            x: MARGIN,
-            y,
-            w: left,
-            h: lineH,
-            sizePt: body,
-            color: ctx.style.primary,
-            ...ctx.body,
-          },
-          ctx.measure,
-        ),
-      );
-      y += lineH;
-    }
-    const box = textBox(
-      paragraphs(text),
-      {
-        role: label === S.description ? 'description' : 'section',
-        x: MARGIN,
-        y,
-        w: left,
-        h: Math.max(0, bodyBottom - y),
-        sizePt: body,
-        color: ctx.theme.colors.text,
-        ...ctx.body,
-      },
-      ctx.measure,
-    );
-    box.h = box.lines.length * lineH;
-    elements.push(box);
-    if (box.hiddenLines) {
-      warnings.push(
-        label === S.description
-          ? 'The description does not fit next to the evidence. Shorten it.'
-          : `“${label}” does not fit next to the evidence. Shorten it.`,
-      );
-    }
-    y += box.h + 0.12;
-  }
-  const shown = evidence.slice(0, MAX_EVIDENCE);
-  if (evidence.length > MAX_EVIDENCE) {
-    warnings.push(`${evidence.length - MAX_EVIDENCE} more image(s) are not shown: 4 at most.`);
-  }
-  const ex = MARGIN + left + 0.3;
-  const ew = MARGIN + CONTENT_W - ex;
-  const small = ctx.pt(9);
-  const captionBox = (text: string, role: string, x: number, y: number, w: number, bold = false) =>
-    textBox(
-      [para(text, bold)],
-      {
-        role,
-        x,
-        y,
-        w,
-        h: ptToIn(small) * LINE_HEIGHT * 2,
-        sizePt: small,
-        color: ctx.theme.colors.muted,
-        align: 'center',
-        ...ctx.body,
-      },
-      ctx.measure,
-    );
-  // The caption for all the evidence sits under the images (up to 2 lines).
-  const groupCaption = shown.length ? (f.evidenceCaption?.trim() ?? '') : '';
-  const groupH = groupCaption ? ptToIn(small) * LINE_HEIGHT * 2 + 0.08 : 0;
-  const eh = bodyBottom - CONTENT_TOP - groupH;
-  const cols = shown.length > 1 ? 2 : 1;
-  const rowsN = shown.length > 2 ? 2 : 1;
-  const gap = 0.15;
-  const tooLong: number[] = [];
-  shown.forEach((e, i) => {
-    const box = {
-      x: ex + (i % cols) * ((ew + gap) / cols),
-      y: CONTENT_TOP + Math.floor(i / cols) * ((eh + gap) / rowsN),
-      w: (ew - (cols - 1) * gap) / cols,
-      h: (eh - (rowsN - 1) * gap) / rowsN,
-    };
-    // Each image's caption right under it; image and caption centred together in the box.
-    const caption = e.caption.trim();
-    const capH = caption ? ptToIn(small) * LINE_HEIGHT * 2 + 0.04 : 0;
-    const fitted = fitImage(e.width, e.height, { ...box, h: box.h - capH });
-    const top = box.y + (box.h - fitted.h - capH) / 2;
-    elements.push({
-      kind: 'image',
-      source: e.id,
-      alt: caption || `${findingRef(f)} evidence ${i + 1}`,
-      ...fitted,
-      y: top,
-    });
-    if (caption) {
-      const t = captionBox(caption, 'caption', box.x, top + fitted.h + 0.04, box.w);
-      t.h = Math.max(1, t.lines.length) * ptToIn(small) * LINE_HEIGHT; // the lines it uses
-      elements.push(t);
-      if (t.hiddenLines) tooLong.push(i + 1);
-    }
-  });
-  if (shown.length > 2) {
-    warnings.push(
-      `${shown.length} images share the evidence area: they are small, and text in them may be hard to read. Crop them or use fewer.`,
-    );
-  }
-  if (tooLong.length) {
-    warnings.push(`The caption of image ${tooLong.join(', ')} is too long. Shorten it.`);
-  }
-  if (groupCaption) {
-    // Right under the lowest image or caption, so it reads as part of the evidence.
-    const below = Math.max(
-      ...elements.flatMap((e) => {
-        if (e.kind === 'image') return [e.y + e.h];
-        if (e.kind === 'text' && e.role === 'caption') return [e.y + e.h];
-        return [];
-      }),
-    );
-    const y = Math.min(below + 0.08, bodyBottom - groupH + 0.08);
-    const t = captionBox(groupCaption, 'evidence-caption', ex, y, ew, true);
-    elements.push(t);
-    if (t.hiddenLines) warnings.push('The caption for all the evidence is too long. Shorten it.');
-  }
-  elements.push(...recoElements);
-
-  const bodies: SlideBody[] = [{ title, elements, warnings }];
-  while (rest.length) {
-    const { first, taken } = splitRows(ctx, MARGIN, CONTENT_TOP, widths, head, rest);
-    bodies.push({ title: `${title} ${L.continued}`, elements: first.elements, warnings: [] });
-    rest = rest.slice(taken);
+    rest = t.rest;
   }
   return bodies;
 }
@@ -643,6 +237,13 @@ const QUADRANT_FILL: Record<Quadrant, string> = {
   'side-action': '#ebf8c8',
   'can-be-delayed': '#e2dcf7',
 };
+const QUADRANT_HEAD: Record<Quadrant, string> = {
+  'quick-win': '#8fe3ae',
+  'heavy-project': '#ff9f92',
+  'side-action': '#d2eb86',
+  'can-be-delayed': '#c0b4ec',
+};
+const QUADRANT_TEXT = '#1a1d23';
 
 export function actionPlan(ctx: Ctx, recs: Recommendation[], m: MissionDetails): SlideBody[] {
   const L = ctx.L.plan;
@@ -675,32 +276,34 @@ export function actionPlan(ctx: Ctx, recs: Recommendation[], m: MissionDetails):
         }
       : { text: '—', align: 'center' },
   ]);
-  const footnoteY = 6.35;
-  const { first, taken } = splitRows(ctx, MARGIN, CONTENT_TOP, widths, head, rows, {
-    maxBottom: footnoteY - 0.15,
-  });
+  const small = ctx.pt(8);
+  const noteLine = ptToIn(small) * LINE_HEIGHT;
+  const unrated = ordered.filter((r) => !quadrantOf(r));
+  const notes = [
+    ...(unrated.length
+      ? [para(L.unclassified(unrated.map(recommendationRef).join(', ')), true)]
+      : []),
+    para(L.footnote(m.client.trim())),
+  ];
+  const noteFont = { ...ctx.body, sizePt: small };
+  const noteLines = Math.min(6, countLines(notes, CONTENT_W, noteFont, ctx.measure));
+  const footnoteY = CONTENT_BOTTOM - noteLines * noteLine;
+  const maxBottom = footnoteY - 0.15;
 
   // Quadrants: quick win and heavy project on top (priority 3), then side action and delayed.
-  const qx = MARGIN + tableW + 0.5;
-  const qw = (MARGIN + CONTENT_W - qx) / 2;
+  const qx = MARGIN + tableW + 0.4;
+  const gap = 0.1;
+  const qw = (MARGIN + CONTENT_W - qx - gap) / 2;
   const hh = 0.35;
-  const qh = (footnoteY - 0.15 - CONTENT_TOP - 2 * hh) / 2;
-  const elements: SlideElement[] = [...first.elements];
+  const qh = (maxBottom - CONTENT_TOP - 2 * hh - gap) / 2;
+  const elements: SlideElement[] = [];
   QUADRANTS.forEach((q, i) => {
-    const x = qx + (i % 2) * qw;
-    const y = CONTENT_TOP + Math.floor(i / 2) * (hh + qh);
-    const refs = ordered.filter((r) => quadrantOf(r) === q).map(recommendationRef);
+    const x = qx + (i % 2) * (qw + gap);
+    const y = CONTENT_TOP + Math.floor(i / 2) * (hh + qh + gap);
+    const here = ordered.filter((r) => quadrantOf(r) === q);
     elements.push(
-      {
-        kind: 'rect',
-        x,
-        y,
-        w: qw,
-        h: hh,
-        fill: QUADRANT_FILL[q],
-        stroke: ctx.theme.colors.text,
-        strokePt: 0.75,
-      },
+      { kind: 'rect', x, y, w: qw, h: hh + qh, fill: QUADRANT_FILL[q] },
+      { kind: 'rect', x, y, w: qw, h: hh, fill: QUADRANT_HEAD[q] },
       textBox(
         [para(ctx.L.quadrants[q], true)],
         {
@@ -709,76 +312,78 @@ export function actionPlan(ctx: Ctx, recs: Recommendation[], m: MissionDetails):
           y,
           w: qw,
           h: hh,
-          sizePt: ctx.pt(11),
-          color: '#000000',
+          sizePt: ctx.pt(12),
+          color: QUADRANT_TEXT,
           align: 'center',
           valign: 'middle',
           ...ctx.body,
         },
         ctx.measure,
       ),
-      {
-        kind: 'rect',
-        x,
-        y: y + hh,
-        w: qw,
-        h: qh,
-        fill: QUADRANT_FILL[q],
-        stroke: ctx.theme.colors.text,
-        strokePt: 0.75,
-      },
     );
-    if (refs.length) {
-      const box = textBox(
-        [para(refs.join(', '))],
-        {
-          role: 'quadrant-refs',
-          x: x + 0.15,
-          y: y + hh + 0.1,
-          w: qw - 0.3,
-          h: qh - 0.2,
-          sizePt: ctx.pt(11),
-          color: '#000000',
-          align: 'center',
-          valign: 'middle',
-          ...ctx.body,
-        },
-        ctx.measure,
-      );
-      elements.push(box);
-    }
+    if (!here.length) return;
+    const box = {
+      role: 'quadrant-refs',
+      x: x + 0.12,
+      y: y + hh + 0.1,
+      w: qw - 0.24,
+      h: qh - 0.2,
+      sizePt: ctx.pt(10),
+      color: QUADRANT_TEXT,
+      ...ctx.body,
+    };
+    // References with their names; references only when there are too many for the quadrant.
+    const named = textBox(
+      here.map((r) => ({
+        runs: [{ text: recommendationRef(r), bold: true }, { text: `  ${r.title.trim()}` }],
+      })),
+      box,
+      ctx.measure,
+    );
+    elements.push(
+      named.hiddenLines
+        ? textBox([para(here.map(recommendationRef).join(', '))], box, ctx.measure)
+        : named,
+    );
   });
-  const client = m.client.trim() || '—';
   elements.push(
     textBox(
-      [para(L.footnote(client))],
+      notes,
       {
         role: 'footnote',
         x: MARGIN,
         y: footnoteY,
         w: CONTENT_W,
-        h: ptToIn(ctx.pt(8)) * LINE_HEIGHT * 3,
-        sizePt: ctx.pt(8),
+        h: noteLines * noteLine,
+        sizePt: small,
         color: ctx.theme.colors.muted,
         ...ctx.body,
       },
       ctx.measure,
     ),
   );
-  const unrated = ordered.filter((r) => !quadrantOf(r)).length;
-  const warnings = unrated
-    ? [`${unrated} recommendation(s) are not rated and are left out of the quadrants.`]
+  const warnings = unrated.length
+    ? [`${unrated.length} recommendation(s) are not rated and are left out of the quadrants.`]
     : [];
-  const bodies: SlideBody[] = [{ title: L.title, elements, warnings }];
-  let rest = rows.slice(taken);
+  const bodies: SlideBody[] = [];
+  let rest = rows;
   while (rest.length) {
-    const next = splitRows(ctx, MARGIN, CONTENT_TOP, widths, head, rest);
+    const first = !bodies.length;
+    const t = fitTable(
+      ctx,
+      MARGIN,
+      CONTENT_TOP,
+      first ? widths : [1.6, CONTENT_W - 3.6, 2],
+      head,
+      rest,
+      { split: true, ...(first ? { maxBottom } : {}) },
+    );
     bodies.push({
-      title: `${L.title} ${ctx.L.vulns.continued}`,
-      elements: next.first.elements,
-      warnings: [],
+      title: L.title,
+      elements: [...(t.table?.elements ?? []), ...(first ? elements : [])],
+      warnings: first ? warnings : [],
     });
-    rest = rest.slice(next.taken);
+    rest = t.rest;
   }
   return bodies;
 }

@@ -1,9 +1,11 @@
 import { isLinear, successors } from '../scenarios/graph';
 import { findingSeverity, type Finding, findingRef, findingCvss } from '../findings/model';
 import type { Recommendation, RecommendationRow } from '../recommendations/model';
+import { REPORT_LABELS } from '../report/labels';
+import { formatDateRange } from '../report/mission';
 import { type Scenario, scenarioRef, stepView } from '../scenarios/model';
 import { scenarioSeverity } from '../scenarios/rating';
-import { LABELS, type SlideLabels, type SlideLanguage } from '../slides/theme';
+import { LABELS, severityText, type SlideLabels, type SlideLanguage } from '../slides/theme';
 
 /** Markdown-lite (bold, code, bullets) is a subset of Markdown, so user text is kept as is. */
 const block = (title: string, body: string) =>
@@ -63,6 +65,13 @@ export function findingMarkdown(
   ];
   const reason = f.severityOverride?.justification.trim();
   if (reason) lines.push('', `**${L.overrideReason}:** ${reason.replace(/\n+/g, ' ')}`);
+  if (f.retest) {
+    const R = REPORT_LABELS[language].retest;
+    const date = formatDateRange(f.retest.date, f.retest.date, language);
+    const note = f.retest.note.replace(/\s+/g, ' ').trim();
+    const what = `${R.results[f.retest.result]}${date ? ` (${date})` : ''}`;
+    lines.push('', `**${R.title}:** ${what}${note ? `. ${note}` : ''}`);
+  }
   const sections = [
     block(L.assets, list(f.assets)),
     block(L.description, f.description),
@@ -91,26 +100,6 @@ export function findingMarkdown(
   );
 }
 
-/** A whole project: title, each finding in report order, then the attack scenarios. */
-export function projectMarkdown(
-  projectName: string,
-  findings: { finding: Finding; captions: string[]; recommendations?: RecommendationRow[] }[],
-  language: SlideLanguage,
-  scenarios: Scenario[] = [],
-  allFindings: Map<string, Finding> = new Map(findings.map((x) => [x.finding.id, x.finding])),
-  recs: Recommendation[] = [],
-): string {
-  const L = LABELS[language];
-  const head = `# ${projectName.trim() || L.untitled}\n\n${L.findingCount(findings.length)}\n`;
-  return [
-    head,
-    ...findings.map((x) =>
-      findingMarkdown(x.finding, x.captions, language, 2, x.recommendations ?? []),
-    ),
-    ...scenarios.map((s) => scenarioMarkdown(s, allFindings, language, 2, recs)),
-  ].join('\n');
-}
-
 /** One attack scenario as Markdown: header, ordered path, context and "Break the chain". */
 export function scenarioMarkdown(
   s: Scenario,
@@ -130,7 +119,7 @@ export function scenarioMarkdown(
     const st = s.steps[i];
     if (!v || !st || v.missing) return `*${S.missing}*`;
     if (st.kind === 'finding') {
-      const sev = v.severity ? ` (${L.severity[v.severity]})` : '';
+      const sev = v.severity ? ` (${severityText(language, v.severity)})` : '';
       return `**${v.tag} ${one(v.title) || L.untitled}**${sev}`;
     }
     return `**${S.technique}: ${one(v.title) || '…'}**${v.tag ? ` (${v.tag})` : ''}`;

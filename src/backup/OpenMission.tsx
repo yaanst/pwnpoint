@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ImageImportError } from '../evidence/image';
 import type { Project } from '../findings/model';
 import { Errors } from '../storage/PassphraseFields';
+import { mergeMessage } from '../library/model';
 import type { Vault } from '../storage/vault';
 import { canvasReencode } from './files';
 import {
@@ -136,7 +137,8 @@ export function OpenMissionDialog(props: {
         `Imported ${plural(c.projects, 'audit')} (${plural(c.findings, 'vulnerability', 'vulnerabilities')}, ` +
           `${plural(c.images, 'image')}, ${plural(c.scenarios, 'scenario')}` +
           (c.recommendations ? `, ${plural(c.recommendations, 'recommendation')})` : ')') +
-          (result.themeRestored ? ' and the slide theme.' : '.'),
+          (result.themeRestored ? ' and the report template.' : '.') +
+          (result.library ? ` ${mergeMessage(result.library)}` : ''),
       );
     } catch (e) {
       setErrors([
@@ -244,7 +246,13 @@ function Review(p: {
             {plural(evidence.length, 'image')}, {plural(scenarios.length, 'scenario')}
           </li>
         ))}
-        {content.theme && <li>The slide theme “{content.theme.name}”</li>}
+        {content.theme && <li>The report template “{content.theme.name}”</li>}
+        {content.library && (
+          <li>
+            The library: {plural(content.library.length, 'entry', 'entries')}, added to this
+            browser's library (the most recent version of each entry is kept)
+          </li>
+        )}
       </ul>
 
       {existing.length > 0 && (
@@ -285,7 +293,7 @@ function Review(p: {
             checked={p.withTheme}
             onChange={(e) => p.onTheme(e.currentTarget.checked)}
           />
-          Also use the file's slide theme (replaces the current one)
+          Also use the file's report template (replaces the current one)
         </label>
       )}
 

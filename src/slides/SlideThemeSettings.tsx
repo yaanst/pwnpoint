@@ -5,10 +5,10 @@ import { trackSave } from '../findings/pendingSaves';
 import type { Vault } from '../storage/vault';
 import { contrastRatio } from '../util/contrast';
 import { createDebouncer } from '../ui/debounce';
-import { emit } from '../ui/events';
-import { buildFindingSlides } from '../report/deck';
+import { emit, on } from '../ui/events';
+import { slidesOf } from '../report/deck';
 import { canvasMeasure } from './measure';
-import { SAMPLE_FINDING, SAMPLE_PROJECT, SAMPLE_RECOMMENDATIONS } from './sample';
+import { buildSampleDeck } from './sample';
 import { SlideSvg } from './SlideSvg';
 import { DEFAULT_THEME, LABELS, safeFontName, type SlideTheme } from './theme';
 import { canvasReencode } from '../backup/files';
@@ -17,6 +17,14 @@ import { isEnabled } from '../flags';
 import { ReportStyleFields } from './ReportStyleFields';
 import { exportTheme, importTheme, loadTheme, saveTheme } from './themeStore';
 import { useSlideImages } from './useSlideImages';
+
+/** Slides of the sample report: one of each design. */
+const SAMPLES = [
+  ['finding', 'Vulnerability'],
+  ['cover', 'Cover'],
+  ['scenario', 'Attack scenario'],
+  ['plan', 'Action plan'],
+] as const;
 
 const SEVERITIES: Severity[] = ['Critical', 'High', 'Medium', 'Low', 'None'];
 const FONT_SUGGESTIONS = [
@@ -46,7 +54,7 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
         const t = latest.current;
         if (!t) return;
         void trackSave(saveTheme(vault, t)).then(() => {
-          setMessage('Theme saved.');
+          setMessage('Template saved.');
           emit('theme-changed');
         });
       }, 400),
@@ -54,27 +62,23 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
   );
   useEffect(() => {
     void loadTheme(vault).then(setTheme);
-    return () => saver.flush();
+    const off = on('flush-saves', () => saver.flush());
+    return () => {
+      off();
+      saver.flush();
+    };
   }, [vault, saver]);
 
   const urls = useSlideImages(vault, [], theme);
-  const slide = useMemo(
-    () =>
-      theme
-        ? (buildFindingSlides(
-            {
-              project: SAMPLE_PROJECT,
-              finding: SAMPLE_FINDING,
-              evidence: [],
-              recommendations: SAMPLE_RECOMMENDATIONS,
-            },
-            theme,
-            canvasMeasure,
-          )[0] ?? null)
-        : null,
-    [theme],
-  );
-  if (!theme || !slide) return <p aria-busy="true">Loading…</p>;
+  const slides = useMemo(() => {
+    if (!theme) return [];
+    const deck = buildSampleDeck(theme, canvasMeasure);
+    return SAMPLES.flatMap(([kind, name]) => {
+      const slide = slidesOf(deck, kind)[0]?.slide;
+      return slide ? [{ name, slide }] : [];
+    });
+  }, [theme]);
+  if (!theme || !slides.length) return <p aria-busy="true">Loading…</p>;
 
   const update = (next: SlideTheme, now = false) => {
     // The saver reads `latest`: set it now, or an immediate save would store the previous theme.
@@ -105,13 +109,14 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
 
   return (
     <section class="panel" aria-labelledby="theme-title">
-      <h2 id="theme-title">Slide theme</h2>
+      <h2 id="theme-title">Report template</h2>
       <p class="muted">
-        Match your company or client template. Only fonts installed on this computer are used.
+        How every report looks. Match your company or client template; only fonts installed on this
+        computer are used.
       </p>
       <div class="theme-grid">
         <div class="stack">
-          <label for="theme-language">Slide language</label>
+          <label for="theme-language">Default report language</label>
           <select
             id="theme-language"
             value={theme.language}
@@ -152,7 +157,7 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
             ))}
           </datalist>
 
-          <label for="theme-footer">Footer text</label>
+          <label for="theme-footer">Default footer text</label>
           <input
             id="theme-footer"
             type="text"
@@ -303,13 +308,13 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
             />
           )}
 
-          <span class="field-label">Share this theme</span>
+          <span class="field-label">Share this template</span>
           <p class="row">
             <button type="button" class="small" onClick={download}>
-              Export theme…
+              Export template…
             </button>
             <button type="button" class="small" onClick={() => importInput.current?.click()}>
-              Import theme…
+              Import template…
             </button>
             <button type="button" class="small" onClick={() => update({ ...DEFAULT_THEME }, true)}>
               Reset to default
@@ -326,7 +331,7 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
               e.currentTarget.value = '';
               if (!file) return;
               const result = file.size > 5 * 1024 * 1024 ? null : importTheme(await file.text());
-              if (!result) setErrors(['This file is too large to be a theme.']);
+              if (!result) setErrors(['This file is too large to be a template.']);
               else if (!result.ok) setErrors(result.errors);
               else {
                 let imported = result.theme;
@@ -334,12 +339,12 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
                 try {
                   imported = await reencodeTheme(imported, canvasReencode);
                 } catch {
-                  setErrors(['An image in this theme file could not be read.']);
+                  setErrors(['An image in this template file could not be read.']);
                   return;
                 }
                 setErrors([]);
                 update(imported, true);
-                setMessage('Theme imported.');
+                setMessage('Template imported.');
               }
             }}
           />
@@ -356,16 +361,20 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
             {message}
           </p>
         </div>
-        <div>
-          <span class="field-label">Sample slide</span>
-          <div class="slide-frame">
-            <SlideSvg
-              slide={slide}
-              images={urls}
-              label="Sample slide with this theme"
-              showOverflow={false}
-            />
-          </div>
+        <div role="region" aria-label="Sample report" tabIndex={0}>
+          {slides.map(({ name, slide }) => (
+            <div key={name} class="sample">
+              <span class="field-label">{name}</span>
+              <div class="slide-frame">
+                <SlideSvg
+                  slide={slide}
+                  images={urls}
+                  label={`Sample slide: ${name}`}
+                  showOverflow={false}
+                />
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </section>

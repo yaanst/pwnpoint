@@ -2,15 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { type Finding, newFinding } from '../findings/model';
 import type { RectElement, Slide, TextElement } from '../slides/layout';
 import { SLIDE_H, SLIDE_W } from '../slides/layout';
-import { fakeMeasure } from '../slides/testing';
 import { DEFAULT_THEME } from '../slides/theme';
 import { lineText } from '../slides/wrap';
-import { layoutScenario, mix, snakeCell } from './layout';
+import { scenarioSlidesOf } from '../report/testing';
+import { fakeMeasure, narrowMeasure } from '../slides/testing';
+import { mix, snakeCell } from './layout';
 import { findingStep, newScenario, type Scenario, techniqueStep } from './model';
 
 const high = { AV: 'N', AC: 'L', PR: 'N', UI: 'N', S: 'U', C: 'H', I: 'N', A: 'N' } as const;
 const findings = new Map<string, Finding>(
-  Array.from({ length: 20 }, (_, i) => {
+  Array.from({ length: 40 }, (_, i) => {
     const f = {
       ...newFinding(`f${i}`, 'p', i + 1, 0),
       title: `Vulnerability ${i + 1}`,
@@ -37,8 +38,13 @@ function scenario(n: number, title = (i: number) => `Step ${i + 1}`, gains = 'Fo
   };
 }
 
-const nodes = (s: Slide) =>
-  s.elements.filter((e): e is RectElement => e.kind === 'rect' && !!e.stroke);
+/** The boxes of the attack path: outlined, but not the frame around it nor table cells. */
+const nodes = (s: Slide) => {
+  const from = s.elements.findIndex((e) => e.kind === 'text' && e.role === 'main-scenario');
+  return s.elements.filter(
+    (e, i): e is RectElement => from >= 0 && i > from && e.kind === 'rect' && !!e.stroke,
+  );
+};
 const texts = (s: Slide, role: string) =>
   s.elements.filter((e): e is TextElement => e.kind === 'text' && e.role === role);
 const textOf = (e: TextElement | undefined) =>
@@ -66,140 +72,116 @@ describe('snakeCell', () => {
   });
 });
 
-describe('layoutScenario', () => {
-  for (const n of [3, 6, 10, 15]) {
+const slidesFor = (s: Scenario, theme = DEFAULT_THEME, measure = fakeMeasure) =>
+  scenarioSlidesOf(s, [...findings.values()], { theme, measure });
+/** Text sizes in the attack path. */
+const sizes = (slides: Slide[]) =>
+  slides.flatMap((s) => texts(s, 'step-title').map((e) => e.sizePt));
+
+describe('scenario slides', () => {
+  for (const n of [1, 3, 6, 10, 15, 20, 40]) {
     it(`lays out ${n} steps without overlap, inside the slide`, () => {
-      const out = layoutScenario(scenario(n), findings, DEFAULT_THEME, fakeMeasure);
-      expect(out.blocked).toBe(false);
-      expect(out.slides.length).toBeLessThanOrEqual(2);
-      expect(out.fontPt).toBeGreaterThanOrEqual(DEFAULT_THEME.minFontPt);
-      const all = out.slides.flatMap(nodes);
-      expect(all).toHaveLength(n);
-      for (const s of out.slides) {
+      const out = slidesFor(scenario(n));
+      expect(out.flatMap(nodes)).toHaveLength(n + 2); // and the starting position and the goal
+      for (const s of out) {
         expect(inside(s)).toBe(true);
         const ns = nodes(s);
         ns.forEach((a, i) => ns.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)));
-        // n - 1 arrows overall, minus the one crossing the slide boundary.
         expect(s.elements.filter((e) => e.kind === 'line' && e.arrowEnd)).toHaveLength(
           Math.max(0, ns.length - 1),
         );
       }
+      expect(Math.min(...sizes(out))).toBeGreaterThanOrEqual(DEFAULT_THEME.minFontPt);
+      expect(out.flatMap((s) => s.warnings)).toEqual([]);
     });
   }
 
-  it('keeps 3 steps on one row at the full font size', () => {
-    const out = layoutScenario(scenario(3), findings, DEFAULT_THEME, fakeMeasure);
-    expect(out.slides).toHaveLength(1);
-    expect(out.fontPt).toBe(12);
-    expect(new Set(nodes(out.slides[0] as Slide).map((r) => r.y)).size).toBe(1);
+  it('keeps 3 steps and the two ends on one row', () => {
+    const out = slidesFor(scenario(3), DEFAULT_THEME, narrowMeasure);
+    expect(out).toHaveLength(1);
+    expect(new Set(nodes(out[0] as Slide).map((r) => r.y)).size).toBe(1);
   });
 
-  it('wraps 6 steps as a snake on two rows', () => {
-    const out = layoutScenario(scenario(6), findings, DEFAULT_THEME, fakeMeasure);
-    const ns = nodes(out.slides[0] as Slide);
-    expect(new Set(ns.map((r) => r.y)).size).toBe(2);
-    // Step 4 (first of row 2) sits under step 3 (last of row 1).
-    expect(ns[3]?.x).toBeCloseTo(ns[2]?.x ?? -1);
-  });
-
-  it('shows tags, titles, gains and the chain breaker, and lists it under “Break the chain”', () => {
-    const out = layoutScenario(scenario(3), findings, DEFAULT_THEME, fakeMeasure);
-    const s = out.slides[0] as Slide;
-    expect(textOf(texts(s, 'step-tag')[0])).toBe('1. VLN.01 · High · Chain breaker');
-    expect(textOf(texts(s, 'step-tag')[1])).toBe('2. Technique · T1110.003');
+  it('shows tags, titles, gains, both ends and the fixes that break the chain', () => {
+    const [s] = slidesFor(scenario(3)) as [Slide];
+    expect(texts(s, 'step-tag').map(textOf)).toEqual([
+      'Starting position',
+      '1. VLN.01 · High · Chain breaker',
+      '2. Technique · T1110.003',
+      '3. VLN.03 · High',
+      'Goal',
+    ]);
     expect(textOf(texts(s, 'step-title')[0])).toBe('Vulnerability 1');
     expect(textOf(texts(s, 'step-gains')[0])).toBe('→ Foothold');
-    const sections = texts(s, 'section').map(textOf);
-    expect(sections).toContain('Internal test, two days.');
-    expect(sections.some((t) => t.startsWith('VLN.01 Vulnerability 1'))).toBe(true);
-    expect(textOf(texts(s, 'start')[0])).toBe('Starting position: Guest Wi-Fi');
-    expect(s.warnings).toEqual([]);
+    expect(textOf(texts(s, 'start')[0])).toBe('Guest Wi-Fi');
+    expect(textOf(texts(s, 'goal')[0])).toBe('Domain admin');
+    expect(texts(s, 'heading').map(textOf)).toEqual(['Break the chain']);
+    expect(textOf(texts(s, 'fixes')[0])).toBe('1. VLN.01 Vulnerability 1');
   });
 
-  it('reduces the font, then splits long labels onto a second slide with markers', () => {
+  it('uses the title given to a step in this scenario', () => {
+    const s = scenario(1);
+    const [step] = s.steps;
+    const [slide] = slidesFor({ ...s, steps: step ? [{ ...step, title: 'Read the wiki' }] : [] });
+    expect(textOf(texts(slide as Slide, 'step-title')[0])).toBe('Read the wiki');
+  });
+
+  it('continues a long chain on numbered slides, with the fixes on the last one', () => {
     const long = (i: number) =>
       `A very long technique name number ${i + 1} that wraps on several lines`;
-    const out = layoutScenario(
-      scenario(12, long, 'Credentials of a privileged service account'),
-      findings,
-      DEFAULT_THEME,
-      fakeMeasure,
+    const out = slidesFor(scenario(12, long, 'Credentials of a privileged service account'));
+    expect(out.length).toBeGreaterThan(1);
+    const [first, second] = out as [Slide, Slide];
+    expect(textOf(texts(first, 'continued')[0])).toBe('Continued on the next slide →');
+    expect(first.title).toMatch(/^SCN\.02 – From guest Wi-Fi to domain admin \(1\/\d\)$/);
+    expect(textOf(texts(second, 'path-ends')[0])).toBe('← Continued from the previous slide');
+    expect(texts(first, 'fixes')).toHaveLength(0);
+    expect(texts(out.at(-1) as Slide, 'fixes')).toHaveLength(1);
+    const numbers = out.flatMap((s) => texts(s, 'step-tag').map((e) => parseInt(textOf(e), 10)));
+    expect(numbers.filter((n) => !Number.isNaN(n))).toEqual(
+      Array.from({ length: 12 }, (_, i) => i + 1),
     );
-    expect(out.blocked).toBe(false);
-    expect(out.slides).toHaveLength(2);
-    expect(out.fontPt).toBeGreaterThanOrEqual(DEFAULT_THEME.minFontPt);
-    const [first, second] = out.slides as [Slide, Slide];
-    expect(textOf(texts(first, 'continued-on')[0])).toBe('Continued on the next slide →');
-    expect(textOf(texts(second, 'continued-from')[0])).toBe('← Continued from the previous slide');
-    expect(textOf(texts(second, 'title')[0])).toBe('From guest Wi-Fi to domain admin');
-    // Context and “Break the chain” only on the last slide.
-    expect(texts(first, 'section')).toHaveLength(0);
-    expect(texts(second, 'section').length).toBeGreaterThan(0);
-    // Split at a step boundary: numbering continues on slide 2.
-    const firstTag = textOf(texts(second, 'step-tag')[0]);
-    expect(firstTag.startsWith(`${(out.splitAt ?? 0) + 1}.`)).toBe(true);
-    for (const pt of out.slides.flatMap((s) =>
-      s.elements.flatMap((e) => (e.kind === 'text' ? [e.sizePt] : [])),
-    )) {
-      expect(pt).toBeGreaterThanOrEqual(DEFAULT_THEME.minFontPt);
-    }
   });
 
-  it('blocks export when even two slides are not enough', () => {
-    const out = layoutScenario(
-      scenario(40, (i) => `Technique ${i} `.repeat(6)),
-      findings,
-      DEFAULT_THEME,
-      fakeMeasure,
-    );
-    expect(out.blocked).toBe(true);
-    expect(out.slides).toHaveLength(2);
-    expect(out.slides[0]?.warnings[0]).toMatch(/does not fit on 2 slides.*Export is blocked/);
+  it('puts a long description and long rationales on their own slide, uncut', () => {
+    const words = Array.from({ length: 600 }, (_, i) => `word${i}`).join(' ');
+    const out = slidesFor({ ...scenario(3), context: words, exploitabilityRationale: words });
+    expect(out.length).toBeGreaterThan(1);
+    expect(nodes(out[0] as Slide)).toHaveLength(0);
+    const all = out.flatMap((s) => texts(s, 'section').map(textOf)).join(' ');
+    expect(all.match(/word599\b/g)).toHaveLength(2);
+    expect(out.every(inside)).toBe(true);
   });
 
   it('respects a larger theme minimum font size', () => {
-    const theme = { ...DEFAULT_THEME, minFontPt: 14 };
-    const out = layoutScenario(scenario(6), findings, theme, fakeMeasure);
-    const sizes = out.slides.flatMap((s) =>
+    const out = slidesFor(scenario(6), { ...DEFAULT_THEME, minFontPt: 14 });
+    const all = out.flatMap((s) =>
       s.elements.flatMap((e) => (e.kind === 'text' ? [e.sizePt] : [])),
     );
-    expect(Math.min(...sizes)).toBe(14);
+    expect(Math.min(...all)).toBe(14);
   });
 
-  it('shows a deleted vulnerability as a dashed “missing” placeholder and warns', () => {
+  it('cuts a step that no slide could hold, and says which', () => {
+    const s = scenario(3, () => 'Endless '.repeat(2000));
+    const out = slidesFor(s);
+    expect(out.every(inside)).toBe(true);
+    expect(out.flatMap((x) => x.warnings)).toContain('Step 2 is too long for its box. Shorten it.');
+  });
+
+  it('shows a deleted vulnerability as a dashed box and warns', () => {
     const s = scenario(3);
-    const out = layoutScenario(
-      { ...s, steps: s.steps.map((st, i) => (i === 2 ? { ...st, findingId: 'gone' } : st)) },
-      findings,
-      DEFAULT_THEME,
-      fakeMeasure,
-    );
-    const slide = out.slides[0] as Slide;
-    expect(nodes(slide)[2]?.dashed).toBe(true);
-    expect(textOf(texts(slide, 'step-tag')[2])).toBe('3. Missing vulnerability');
-    expect(slide.warnings).toContain('Step 3 points to a deleted vulnerability.');
+    const steps = s.steps.map((st, i) => (i === 2 ? { ...st, findingId: 'gone' } : st));
+    const [slide] = slidesFor({ ...s, steps }) as [Slide];
+    expect(nodes(slide)[3]?.dashed).toBe(true);
+    expect(textOf(texts(slide, 'step-tag')[3])).toBe('3. Missing vulnerability');
+    expect(slide.warnings).toEqual(['Step 3 points to a deleted vulnerability.']);
   });
 
-  it('warns when no step is a chain breaker, and handles an empty scenario', () => {
-    const s = scenario(2);
-    const none = layoutScenario(
-      { ...s, steps: s.steps.map((st) => ({ ...st, chainBreaker: false })) },
-      findings,
-      DEFAULT_THEME,
-      fakeMeasure,
-    );
-    expect(none.slides[0]?.warnings).toContain(
-      'No step is marked as a chain breaker: “Break the chain” is empty.',
-    );
-    const empty = layoutScenario(
-      { ...s, steps: [] },
-      findings,
-      { ...DEFAULT_THEME, language: 'fr' },
-      fakeMeasure,
-    );
-    expect(empty.slides).toHaveLength(1);
-    expect(textOf(texts(empty.slides[0] as Slide, 'empty')[0])).toBe(
-      'Aucune étape pour l’instant.',
+  it('says that there are no steps instead of showing an empty box', () => {
+    const out = slidesFor({ ...scenario(0) }, { ...DEFAULT_THEME, language: 'fr' });
+    expect(out).toHaveLength(1);
+    expect(textOf(texts(out[0] as Slide, 'empty')[0])).toBe(
+      'Position de départ : Guest Wi-Fi  →  Objectif : Domain admin Aucun chemin d’attaque n’est décrit pour ce scénario.',
     );
   });
 });

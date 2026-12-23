@@ -1,5 +1,6 @@
 import {
   expect,
+  openPage,
   openWithNewVault,
   test,
   TEST_PASSPHRASE,
@@ -13,10 +14,11 @@ test('creates an audit and a vulnerability, edits every field, and keeps it afte
   page,
 }) => {
   await openWithNewVault(page);
-  await expect(page.getByText('Start with an audit')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Start an audit' })).toBeVisible();
   await page.getByLabel('Audit name').fill('ACME internal 2026');
   await page.getByRole('button', { name: 'Create audit' }).click();
   await expect(page.getByRole('button', { name: 'Audit: ACME internal 2026' })).toBeVisible();
+  await openPage(page, 'Vulnerabilities');
 
   await page.getByRole('button', { name: '+ New vulnerability' }).click();
   await expect(page.getByRole('heading', { name: /VLN\.01 Untitled vulnerability/ })).toBeVisible();
@@ -45,7 +47,7 @@ test('creates an audit and a vulnerability, edits every field, and keeps it afte
       .getByRole('radio', { name: /High/ })
       .click();
   }
-  await expect(page.getByTestId('finding-severity')).toHaveText('Critical');
+  await expect(page.getByTestId('finding-severity')).toHaveText('Critical 9.8');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 
   // Preview renders formatting as elements and the payload as plain text.
@@ -115,7 +117,7 @@ test('a new vulnerability is not rated until its CVSS is set; 0.0 is Info', asyn
     .getByLabel('Set from a vector string')
     .fill('CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:N');
   await page.getByRole('button', { name: 'Apply' }).click();
-  await expect(page.getByTestId('finding-severity')).toHaveText('Info');
+  await expect(page.getByTestId('finding-severity')).toHaveText('Info 0.0');
   await expect(page.getByTestId('cvss-score')).toHaveText('0.0');
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 

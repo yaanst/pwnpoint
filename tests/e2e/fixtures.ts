@@ -65,11 +65,11 @@ export async function openWithNewVault(page: import('@playwright/test').Page): P
   await expect(appHome(page)).toBeVisible();
 }
 
-/** The first screen once the vault is ready. */
+/** The first screen once the vault is ready and there is no audit yet. */
 export const appHome = (page: import('@playwright/test').Page) =>
-  page.getByRole('heading', { name: 'Vulnerabilities', level: 2 });
+  page.getByRole('heading', { name: 'Start an audit', level: 2 });
 
-/** Creates an audit from the menu next to "PwnPoint" (it becomes the current one). */
+/** Creates an audit from the audit menu (it becomes the current one) and opens its vulnerabilities. */
 export async function createAudit(page: import('@playwright/test').Page, name: string) {
   await page.getByRole('button', { name: /^Audit:/ }).click();
   await page.getByRole('button', { name: '+ New audit…' }).click();
@@ -77,6 +77,16 @@ export async function createAudit(page: import('@playwright/test').Page, name: s
   await dialog.getByLabel('Audit name').fill(name);
   await dialog.getByRole('button', { name: 'Create audit' }).click();
   await expect(page.getByRole('button', { name: `Audit: ${name}` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Audit details', level: 2 })).toBeVisible();
+  await openPage(page, 'Vulnerabilities');
+}
+
+/** Opens a page from the navigation. */
+export async function openPage(page: import('@playwright/test').Page, name: string) {
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name, exact: true })
+    .click();
 }
 
 /** Switches an optional vulnerability field on (its switch is off by default), once. */

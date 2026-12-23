@@ -1,9 +1,12 @@
+import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { type BaseMetrics } from './cvss/cvss31';
 import { CvssCalculator } from './cvss/CvssCalculator';
 import type { EnvMetrics } from './cvss/environmental';
 import { FindingEditorPage } from './findings/FindingEditor';
 import { FindingsPage } from './findings/FindingsPage';
+import { LibraryEntryPage } from './library/LibraryEntryPage';
+import { LibraryPage } from './library/LibraryPage';
 import { ScenarioEditorPage } from './scenarios/ScenarioEditor';
 import { ScenariosPage } from './scenarios/ScenariosPage';
 import { RecommendationEditorPage } from './recommendations/RecommendationEditor';
@@ -11,25 +14,30 @@ import { RecommendationsPage } from './recommendations/RecommendationsPage';
 import { ReportPage } from './report/ReportPage';
 import { DEFAULT_CVSS } from './findings/model';
 import { guardUnloadWhileSaving } from './findings/pendingSaves';
-import { AppearanceSettings } from './settings/AppearanceSettings';
-import { BackupSettings } from './settings/BackupSettings';
-import { SecuritySettings } from './settings/SecuritySettings';
-import { SlideThemeSettings } from './slides/SlideThemeSettings';
+import { AuditPage } from './audit/AuditPage';
+import { SettingsPage } from './settings/SettingsPage';
 import type { Vault } from './storage/vault';
 import { VaultGate } from './storage/VaultGate';
 import { setAuditMessage, useAudits } from './ui/audits';
-import { AuditSwitcher } from './ui/AuditSwitcher';
-import { matchRoute, type Page, useHashRoute } from './ui/router';
+import { on } from './ui/events';
+import { Logo } from './ui/Logo';
+import { PageHeader } from './ui/PageHeader';
+import { matchRoute, useHashRoute } from './ui/router';
+import { Sidebar } from './ui/Sidebar';
 
 export function App() {
   const page = matchRoute(useHashRoute());
   const [metrics, setMetrics] = useState<BaseMetrics>(DEFAULT_CVSS);
   const [env, setEnv] = useState<EnvMetrics>({});
   useEffect(guardUnloadWhileSaving, []);
-  const current = (names: Page['name'][]) => (names.includes(page.name) ? 'page' : undefined);
+  // An imported or restored audit may replace what the page shows: open the page again.
+  const [imports, setImports] = useState(0);
+  useEffect(() => on('audit-imported', () => setImports((n) => n + 1)), []);
 
-  const render = (vault: Vault) => {
+  const pageOf = (vault: Vault) => {
     switch (page.name) {
+      case 'audit':
+        return <AuditPage vault={vault} />;
       case 'findings':
         return <FindingsPage vault={vault} />;
       case 'finding':
@@ -42,72 +50,68 @@ export function App() {
         return <RecommendationsPage vault={vault} />;
       case 'recommendation':
         return <RecommendationEditorPage vault={vault} id={page.id} from={page.from} />;
+      case 'library':
+        return <LibraryPage vault={vault} />;
+      case 'library-entry':
+        return <LibraryEntryPage vault={vault} id={page.id} />;
       case 'report':
         return <ReportPage vault={vault} />;
       case 'cvss':
         return (
-          <CvssCalculator value={metrics} onChange={setMetrics} env={env} onEnvChange={setEnv} />
+          <section aria-labelledby="cvss-title">
+            <PageHeader
+              id="cvss-title"
+              title="CVSS calculator"
+              summary="For a quick score. Nothing here is saved: a vulnerability has its own calculator."
+            />
+            <CvssCalculator value={metrics} onChange={setMetrics} env={env} onEnvChange={setEnv} />
+          </section>
         );
       case 'settings':
-        return (
-          <div class="stack-sections">
-            <AppearanceSettings />
-            <SlideThemeSettings vault={vault} />
-            <BackupSettings vault={vault} />
-            <SecuritySettings vault={vault} />
-          </div>
-        );
+        return <SettingsPage vault={vault} section={page.section} />;
       default:
         return (
           <p role="alert">
-            This page does not exist. <a href="#/vulnerabilities">Go to vulnerabilities</a>
+            This page does not exist. <a href="#/audit">Go to the audit</a>
           </p>
         );
     }
   };
 
+  const render = (vault: Vault) => <Fragment key={imports}>{pageOf(vault)}</Fragment>;
+
   return (
     <VaultGate
-      frame={(vault, content) => (
-        <>
-          <header class="shell topbar">
+      frame={(vault, content) =>
+        vault ? (
+          <div class="app">
+            <a
+              class="skip-link"
+              href="#main"
+              onClick={(e) => {
+                e.preventDefault(); // the hash is the route
+                document.getElementById('main')?.focus();
+              }}
+            >
+              Skip to content
+            </a>
+            <Sidebar vault={vault} page={page.name} />
+            <main class="main" id="main" tabIndex={-1}>
+              <AuditMessage vault={vault} />
+              {content}
+            </main>
+          </div>
+        ) : (
+          <div class="gate">
             <div class="brand">
+              <Logo size={36} />
               <h1>PwnPoint</h1>
-              {vault && <AuditSwitcher vault={vault} page={page.name} />}
             </div>
-            {vault && (
-              <nav aria-label="Main">
-                <a href="#/vulnerabilities" aria-current={current(['findings', 'finding'])}>
-                  Vulnerabilities
-                </a>
-                <a href="#/scenarios" aria-current={current(['scenarios', 'scenario'])}>
-                  Scenarios
-                </a>
-                <a
-                  href="#/recommendations"
-                  aria-current={current(['recommendations', 'recommendation'])}
-                >
-                  Recommendations
-                </a>
-                <a href="#/report" aria-current={current(['report'])}>
-                  Report
-                </a>
-                <a href="#/cvss" aria-current={current(['cvss'])}>
-                  CVSS calculator
-                </a>
-                <a href="#/settings" aria-current={current(['settings'])}>
-                  Settings
-                </a>
-              </nav>
-            )}
-          </header>
-          <main class="shell">
-            {vault && <AuditMessage vault={vault} />}
-            {content}
-          </main>
-          <footer class="shell footer">PwnPoint v{__APP_VERSION__}</footer>
-        </>
-      )}
+            <main>{content}</main>
+            <footer class="muted small-text">PwnPoint v{__APP_VERSION__}</footer>
+          </div>
+        )
+      }
     >
       {render}
     </VaultGate>
@@ -117,15 +121,28 @@ export function App() {
 /** Result of the last audit action (file saved or opened), dismissible. */
 function AuditMessage({ vault }: { vault: Vault }) {
   const { message } = useAudits(vault);
+  // It answers the last action, so it goes when the auditor moves on. An action that opens a page
+  // itself (an import) does so at once: that move does not count.
+  useEffect(() => {
+    if (!message) return;
+    const shown = Date.now();
+    const leave = () => {
+      if (Date.now() - shown > 1000) setAuditMessage('');
+    };
+    addEventListener('hashchange', leave);
+    return () => removeEventListener('hashchange', leave);
+  }, [message]);
   return (
-    <div class="audit-message" role="status">
+    <div role="status">
       {message && (
-        <p class="row spread">
-          <span>{message}</span>
-          <button type="button" class="small" onClick={() => setAuditMessage('')}>
-            Dismiss
-          </button>
-        </p>
+        <div class="notice done">
+          <p class="row spread">
+            <span>{message}</span>
+            <button type="button" class="small" onClick={() => setAuditMessage('')}>
+              Dismiss
+            </button>
+          </p>
+        </div>
       )}
     </div>
   );
