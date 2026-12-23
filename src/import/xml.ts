@@ -36,8 +36,15 @@ const decode = (text: string): string =>
 
 const localName = (name: string) => name.slice(name.indexOf(':') + 1);
 
-/** Parses `xml` into its root element. `maxNodes` bounds the work on hostile input. */
-export function parseXml(xml: string, maxNodes = 5_000_000): XmlElement {
+/**
+ * Parses `xml` into its root element. `maxNodes` bounds the work on hostile input. A document type
+ * declaration is refused, or with `skipDoctype` ignored: the entities it declares stay as text.
+ */
+export function parseXml(
+  xml: string,
+  maxNodes = 5_000_000,
+  options: { skipDoctype?: boolean } = {},
+): XmlElement {
   const root: XmlElement = { name: '#document', local: '#document', attrs: {}, children: [] };
   const stack: XmlElement[] = [root];
   let nodes = 0;
@@ -74,6 +81,13 @@ export function parseXml(xml: string, maxNodes = 5_000_000): XmlElement {
       count();
       top().children.push(xml.slice(lt + 9, end));
       at = end + 3;
+    } else if (options.skipDoctype && stack.length === 1 && xml.startsWith('<!DOCTYPE', lt)) {
+      const close = xml.indexOf('>', lt);
+      const inner = xml.indexOf('[', lt);
+      const subset = inner >= 0 && inner < close;
+      const end = subset ? /\]\s*>/.exec(xml.slice(inner)) : null;
+      if (close < 0 || (subset && !end)) throw new XmlError('Unclosed document type.');
+      at = end ? inner + end.index + end[0].length : close + 1;
     } else if (xml.startsWith('<!', lt)) {
       throw new XmlError('Document type declarations are not allowed.');
     } else if (xml.startsWith('</', lt)) {

@@ -13,7 +13,7 @@ import { type SlideTheme, themeImages } from '../slides/theme';
 import { loadTheme } from '../slides/themeStore';
 import type { Vault } from '../storage/vault';
 import { on } from '../ui/events';
-import { buildReportDeck, type ReportDeck } from './deck';
+import { buildReportDeck, type ReportDeck, type ReportKind } from './deck';
 import { MAX_FINDING_IMAGES, reportFindings } from './sections';
 
 /** The record being edited: shown instead of the saved one, as the auditor types. */
@@ -80,7 +80,9 @@ async function loadRecords(
     const list = await listEvidence(vault, id);
     evidence.set(id, list);
     if (!allImages && id !== editedFinding) continue;
-    for (const e of list.slice(0, MAX_FINDING_IMAGES)) {
+    const shownAt = (retest: boolean) =>
+      list.filter((e) => !!e.retest === retest).slice(0, MAX_FINDING_IMAGES);
+    for (const e of [...shownAt(false), ...shownAt(true)]) {
       const b = await getEvidenceBytes(vault, e.id);
       if (b) bytes[e.id] = b;
     }
@@ -96,9 +98,10 @@ async function loadRecords(
 export function useReportDeck(
   vault: Vault,
   project: Project | null | undefined,
-  edited: Edited = {},
+  edited: Edited | undefined,
+  kind: ReportKind = 'audit',
 ): ReportData | null {
-  const { finding, scenario, recommendation } = edited;
+  const { finding, scenario, recommendation } = edited ?? {};
   const editing = !!(finding || scenario || recommendation);
   const projectId = project?.id;
   const [template, setTemplate] = useState<SlideTheme | null>(null);
@@ -149,6 +152,7 @@ export function useReportDeck(
     const recommendations = swap(records.recommendations, recommendation);
     const deck = buildReportDeck(
       {
+        kind,
         project,
         findings,
         scenarios,
@@ -165,11 +169,16 @@ export function useReportDeck(
   latest.current = build;
 
   const [built, setBuilt] = useState<ReturnType<typeof build>>(null);
-  const loaded = useRef<{ records: Records | null; template: SlideTheme | null }>(null);
+  const loaded = useRef<{
+    records: Records | null;
+    template: SlideTheme | null;
+    kind: ReportKind;
+  }>(null);
   useEffect(() => {
-    // Now after loading; a little later while typing.
-    const now = loaded.current?.records !== records || loaded.current.template !== template;
-    loaded.current = { records, template };
+    // Now after loading or for the other report; a little later while typing.
+    const last = loaded.current;
+    const now = last?.records !== records || last.template !== template || last.kind !== kind;
+    loaded.current = { records, template, kind };
     if (now) {
       setBuilt(latest.current());
       return;
@@ -179,6 +188,7 @@ export function useReportDeck(
   }, [
     records,
     template,
+    kind,
     project?.mission,
     project?.recommendationCategories,
     finding,

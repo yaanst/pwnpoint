@@ -40,6 +40,8 @@ export interface Project {
   mission?: MissionDetails;
   /** Next scenario number (SCN.NN). Missing on projects created before scenarios: starts at 1. */
   nextScenarioNumber?: number;
+  /** Deleted records (id → when), so that merging a colleague's file does not bring them back. */
+  deleted?: Record<string, number>;
   createdAt: number;
 }
 

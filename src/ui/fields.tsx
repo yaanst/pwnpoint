@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MarkdownLite } from '../text/MarkdownLite';
+import { TextArea } from './textLang';
 
 /** Lines of a textarea → list entries (trimmed, empty lines dropped). */
 export function parseLines(text: string): string[] {
@@ -54,7 +55,7 @@ export function RichTextField({
           {value.trim() ? <MarkdownLite text={value} /> : <p class="muted">Nothing yet.</p>}
         </div>
       ) : (
-        <textarea
+        <TextArea
           id={id}
           rows={rows}
           value={value}
@@ -84,7 +85,7 @@ export function LinesField(props: {
       <label for={props.id} class={props.labelHidden ? 'visually-hidden' : undefined}>
         {props.label}
       </label>
-      <textarea
+      <TextArea
         id={props.id}
         rows={3}
         value={text}
@@ -122,7 +123,7 @@ export function StepsField(props: {
       <ol class="steps">
         {steps.map((step, i) => (
           <li key={i}>
-            <textarea
+            <TextArea
               rows={2}
               aria-label={`Step ${i + 1}`}
               value={step}

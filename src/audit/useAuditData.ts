@@ -7,7 +7,7 @@ import { listRecommendations } from '../recommendations/repository';
 import { type Check, reportChecks } from '../report/checks';
 import type { Scenario } from '../scenarios/model';
 import { listScenarios } from '../scenarios/repository';
-import type { Vault } from '../storage/vault';
+import type { FileState, Vault } from '../storage/vault';
 
 export interface AuditData {
   projectId: string;
@@ -15,6 +15,8 @@ export interface AuditData {
   scenarios: Scenario[];
   recommendations: Recommendation[];
   evidenceCounts: Map<string, number>;
+  /** Whether a file on disk has the latest work. */
+  file: FileState;
 }
 
 async function load(vault: Vault, projectId: string): Promise<AuditData> {
@@ -25,6 +27,7 @@ async function load(vault: Vault, projectId: string): Promise<AuditData> {
     scenarios: await listScenarios(vault, projectId),
     recommendations: await listRecommendations(vault, projectId),
     evidenceCounts: await vault.evidenceCounts(),
+    file: await vault.fileState(projectId),
   };
 }
 

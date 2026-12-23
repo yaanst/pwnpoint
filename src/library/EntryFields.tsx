@@ -1,5 +1,6 @@
 import { DEFAULT_CATEGORIES } from '../findings/categories';
 import { LinesField, RichTextField, StepsField } from '../ui/fields';
+import { TextLangProvider } from '../ui/textLang';
 import {
   LANGUAGE_NAMES,
   type LibraryEntry,
@@ -21,7 +22,7 @@ export function EntryFields(props: {
   };
   const known = DEFAULT_CATEGORIES.some((c) => c.code === e.category);
   return (
-    <>
+    <TextLangProvider value={e.language}>
       <div class="field">
         <label for="lib-title">Title</label>
         <input
@@ -109,6 +110,6 @@ export function EntryFields(props: {
           onChange={(description) => setRecommendation({ description })}
         />
       </fieldset>
-    </>
+    </TextLangProvider>
   );
 }

@@ -3,6 +3,7 @@ import { LABELS } from '../slides/theme';
 import type { Scenario } from './model';
 import { ScenarioSeverityBadge } from './ScenarioSeverityBadge';
 import { isRating, type Rating, RATINGS, scenarioSeverity, suggestRating } from './rating';
+import { TextArea } from '../ui/textLang';
 
 const S = LABELS.en.scenario;
 
@@ -44,7 +45,7 @@ export function RatingFields(props: {
   const rationale = (key: 'exploitabilityRationale' | 'impactRationale', label: string) => (
     <div class="field">
       <label for={`s-${key}`}>{label}</label>
-      <textarea
+      <TextArea
         id={`s-${key}`}
         rows={2}
         value={s[key]}

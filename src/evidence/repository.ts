@@ -1,3 +1,4 @@
+import { rememberDeleted } from '../findings/deletions';
 import type { Vault } from '../storage/vault';
 
 /** Metadata of one evidence image. The PNG bytes are stored (sealed) next to it. */
@@ -11,7 +12,13 @@ export interface Evidence {
   width: number;
   height: number;
   byteLength: number;
+  /** Taken at the retest: shown in the retest report only. */
+  retest?: boolean;
   createdAt: number;
+  /** Last change of the caption, order or image. Missing: never changed since it was added. */
+  updatedAt?: number;
+  /** Last change of the image itself (redaction, crop). Missing: as it was added. */
+  imageAt?: number;
 }
 
 const newId = () => globalThis.crypto.randomUUID();
@@ -50,8 +57,10 @@ export function getEvidenceBytes(vault: Vault, id: string) {
 }
 
 /** Saves metadata only (caption, order); the image bytes are kept as they are. */
-export function saveEvidence(vault: Vault, evidence: Evidence): Promise<void> {
-  return vault.put('evidence', meta(evidence), evidence);
+export async function saveEvidence(vault: Vault, evidence: Evidence): Promise<Evidence> {
+  const next = { ...evidence, updatedAt: Date.now() };
+  await vault.put('evidence', meta(next), next);
+  return next;
 }
 
 /** Replaces the image of an evidence (e.g. after redaction). */
@@ -65,21 +74,22 @@ export function replaceEvidenceImage(
     width: image.width,
     height: image.height,
     byteLength: image.bytes.byteLength,
+    updatedAt: Date.now(),
+    imageAt: Date.now(),
   };
   return vault.put('evidence', meta(next), next, image.bytes).then(() => next);
 }
 
 /** Writes the given order (index in the array) for every item whose position changed. */
 export async function saveOrder(vault: Vault, items: Evidence[]): Promise<Evidence[]> {
-  const next = items.map((e, order) => ({ ...e, order }));
-  await Promise.all(
-    next.filter((e, i) => items[i]?.order !== e.order).map((e) => saveEvidence(vault, e)),
+  return Promise.all(
+    items.map((e, order) => (e.order === order ? e : saveEvidence(vault, { ...e, order }))),
   );
-  return next;
 }
 
 export async function deleteEvidence(vault: Vault, evidence: Evidence): Promise<void> {
   await vault.delete('evidence', evidence.id);
+  await rememberDeleted(vault, evidence.projectId, [evidence.id]);
   const rest = await listEvidence(vault, evidence.findingId);
   await saveOrder(vault, rest);
 }
@@ -93,7 +103,8 @@ export async function copyEvidence(
   fromFindingId: string,
   to: { id: string; projectId: string },
 ) {
-  for (const e of await listEvidence(vault, fromFindingId)) {
+  // The screenshots of a retest belong to the original, like its result.
+  for (const e of (await listEvidence(vault, fromFindingId)).filter((x) => !x.retest)) {
     const bytes = await getEvidenceBytes(vault, e.id);
     if (!bytes) continue;
     const copy: Evidence = { ...e, id: newId(), findingId: to.id, projectId: to.projectId };

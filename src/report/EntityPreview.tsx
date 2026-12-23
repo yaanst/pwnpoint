@@ -8,8 +8,10 @@ import { type Scenario, scenarioRef } from '../scenarios/model';
 import type { Slide, SlideElement } from '../slides/layout';
 import { SlideSvg } from '../slides/SlideSvg';
 import type { Vault } from '../storage/vault';
-import { type ReportDeck, slidesOf } from './deck';
+import { type ReportDeck, type ReportKind, slidesOf } from './deck';
 import { reportFindingMarkdown, slidesPptx } from './exportReport';
+import { KindSwitch } from './KindSwitch';
+import { hasRetest } from './retest';
 import { type Edited, type ReportData, useReportDeck } from './useReportDeck';
 
 type Kind = 'finding' | 'scenario' | 'recommendation';
@@ -63,7 +65,12 @@ export function EntityPreview<K extends Kind>(props: {
 }) {
   const { vault, project, kind, id } = props;
   const record = { [kind]: props.edited } as Edited;
-  const report = useReportDeck(vault, project, record);
+  const [wanted, setWanted] = useState<ReportKind>('audit');
+  const f = record.finding;
+  // A draft is shown as if it were in the report, like its slides.
+  const retested = !!f && hasRetest([{ ...f, status: 'validated' }]);
+  const shownKind = retested ? wanted : 'audit';
+  const report = useReportDeck(vault, project, record, shownKind);
   const [index, setIndex] = useState(0);
   const pages = report ? pagesOf(kind, report.deck, id, record) : [];
   const at = Math.min(index, Math.max(0, pages.length - 1));
@@ -88,15 +95,30 @@ export function EntityPreview<K extends Kind>(props: {
   return (
     <section class="slide-preview" aria-labelledby="slide-preview-title">
       <h3 id="slide-preview-title">Slide preview</h3>
+      {retested && (
+        <KindSwitch
+          kind={shownKind}
+          onChange={(next) => {
+            setWanted(next);
+            setIndex(0);
+          }}
+        />
+      )}
       {!report ? (
         <p aria-busy="true">Loading…</p>
       ) : !shown ? (
-        <p class="muted">No slide of the report shows this record.</p>
+        <p class="muted">
+          {shownKind === 'retest'
+            ? 'Fixed, and nothing more to say: it is only in the table of the results.'
+            : 'No slide of the report shows this record.'}
+        </p>
       ) : (
         <>
           <div class="row spread slide-position">
             <span class="muted small-text" data-testid="slide-position">
-              {report.draft ? 'Draft: not in the report' : `Slide ${shown.page} in the report`}
+              {report.draft
+                ? 'Draft: not in the report'
+                : `Slide ${shown.page} in the ${shownKind === 'retest' ? 'retest ' : ''}report`}
               {several ? ` (${at + 1} of ${pages.length})` : ''}
             </span>
             {several && (

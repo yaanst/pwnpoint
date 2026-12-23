@@ -104,7 +104,8 @@ test('saves an encrypted audit file and opens it again as a copy', async ({ page
   await expect(open.getByTestId('mission-contents')).toContainText(
     'ACME 2026: 1 vulnerability, 1 image, 0 scenarios',
   );
-  await expect(open.getByLabel('Keep both (import as a copy)')).toBeChecked();
+  await expect(open.getByRole('radio', { name: /^Merge the two versions/ })).toBeChecked();
+  await open.getByLabel('Keep both (import as a copy)').check();
   await open.getByRole('button', { name: 'Import' }).click();
   await expect(open).toBeHidden();
 

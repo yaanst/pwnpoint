@@ -95,6 +95,7 @@ when behaviour changes.
 - `src/storage/schema.ts`: IndexedDB schema. `MIGRATIONS[n]` upgrades version n → n+1; never edit a
   released migration, append one.
 - `src/storage/vault.ts`: the only way to read/write user data (setup / locked / ready, seals records).
+  `fileState` / `markSaved`: whether an audit changed since it was last saved to a file.
 - `src/storage/VaultGate.tsx`: first-run setup, unlock screen; renders the app only when ready.
   e2e tests start with `openWithNewVault(page)` from the fixtures.
 - `src/text/markdownLite.ts`: the only free-text formatting (bold, code, bullets) → a tree, never
@@ -150,7 +151,9 @@ when behaviour changes.
   `sections.ts` (matrix, action plan), `flow.ts` (text blocks continued over columns and slides), `draw.ts`
   (header, footer, tables), `labels.ts` (EN/FR). `useReportDeck.ts` (loads the audit, swaps in the record
   being edited, image URLs), `EntityPreview.tsx` (one record's slides, page numbers, exports),
-  `exportReport.ts` (.pptx and Markdown), `checks.ts` (pure `reportChecks`: what to fix before sending),
+  `exportReport.ts` (.pptx and Markdown). Two reports: `ReportInput.kind` `audit` or `retest`
+  (`retest.ts`: pure, scenarios still possible and level after; `retestDeck.ts`: its slides;
+  `KindSwitch.tsx`); `Evidence.retest` images are in the retest report only, `checks.ts` (pure `reportChecks`: what to fix before sending),
   `ReportPage.tsx` (viewer, checks, exports). `wysiwyg.test.ts` checks bounds, cuts and .pptx text. Look: `SlideTheme.report`
   (`ReportStyle`: colours, cover image and cover logo stored as their own `themes` records), edited
   in `slides/ReportStyleFields.tsx`. Branded themes are local files: never commit one.
@@ -173,19 +176,26 @@ when behaviour changes.
   workbooks with `testing.ts` (`buildXlsx`, `templateSheets`: made-up data, never a real file).
   `repository.ts` (`writePlan`: new audit or an empty one; drafts; counters past every imported
   number; scenarios with several steps get `stepsUnordered` until the auditor confirms the order),
-  `ImportDialog.tsx` (sheets → columns → review; `ImportExcelButton`, `afterImport`). Entry points:
+  `ImportDialog.tsx` (sheets → columns → review; `ImportExcelButton`, `afterImport`).
+  Scanners: `scan.ts` (pure `readScan`: Nessus v2 and Burp XML → issues grouped by plugin),
+  `plainText.ts` (scanner text and HTML → Markdown-lite), `scanRepository.ts`, `ScanDialog.tsx`. Entry points:
   the audit menu and the Findings empty state. Never write the HTML comment opener as one string
   literal in app code: the single-file build refuses it.
-- `src/backup/`: mission files (`.pwnp`, format version 9; versions 1–8 still read, a finding's old
-  free-text `recommendation` is ignored; 8 added kept `ref`s, 9 step titles, retest, private notes and per-audit report options). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
+- `src/backup/`: mission files (`.pwnp`, format version 10; versions 1–9 still read, a finding's old
+  free-text `recommendation` is ignored; 8 added kept `ref`s, 9 step titles, retest, private notes and per-audit report options, 10 retest
+  screenshots and conclusion, image dates, deletions and a chosen security level). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
   PBKDF2 key, `encryptWithPassphrase` in `crypto.ts`), `validate.ts` (strict field-by-field rebuild,
   limits, cross-references; never trust the file), `repository.ts` (collect, restore with replace /
   copy, re-encode every image before writing), `files.ts` (native save dialog or download),
-  `SaveMissionDialog.tsx`, `OpenMission.tsx`. `unzipStored` is hardened for untrusted input.
+  `SaveMissionDialog.tsx`, `OpenMission.tsx`. `merge.ts` (pure `mergeAudits`: two versions of an audit matched by
+  record id, most recent `updatedAt` unless the auditor chose; `Project.deleted` keeps deletions, written by
+  `findings/deletions.ts`: every new way to delete a record must call `rememberDeleted`), `MergeReview.tsx`. `unzipStored` is hardened for untrusted input.
 - Local Firefox e2e: `PLAYWRIGHT_BROWSERS_PATH=<dir> npx playwright install firefox`, then run
   `npm run test:e2e -- --project=firefox` with the same variable.
 - `src/findings/pendingSaves.ts`: wrap every async save in `trackSave()`; readers call `whenSaved()`. A
   delayed save must also run on the `flush-saves` event (sent before locking).
+- `src/ui/jump.ts` (pure) and `JumpDialog.tsx`: “Go to…” (Ctrl+K). `src/ui/textLang.tsx`: use its
+  `<TextArea>` for report text, so that the browser checks spelling in the report's language.
 - `src/ui/prefs.ts`: localStorage UI preferences (colour mode), safe when storage is blocked.
 - Accessibility: `tests/e2e/a11y.spec.ts` runs axe-core (dev dependency, injected by the test, never
   shipped) on every page in light and dark mode. Add new pages and dialogs to it.

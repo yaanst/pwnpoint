@@ -24,7 +24,9 @@ test('previews and exports the report deck with the report style', async ({ page
   await expect(slides.nth(4)).toContainText('MFA on every account');
   await expect(slides.nth(2)).toContainText('Restricted');
   await page.getByTestId('report-problems').locator('summary').click();
-  await expect(page.getByTestId('report-problems')).toContainText('Rate at least one scenario');
+  await expect(page.getByTestId('report-problems')).toContainText(
+    'Rate a scenario, or choose the level',
+  );
 
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export report (.pptx)' }).click();

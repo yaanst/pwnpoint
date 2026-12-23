@@ -24,6 +24,7 @@ import { Logo } from './ui/Logo';
 import { PageHeader } from './ui/PageHeader';
 import { matchRoute, useHashRoute } from './ui/router';
 import { Sidebar } from './ui/Sidebar';
+import { AuditTextLang } from './ui/textLang';
 
 export function App() {
   const page = matchRoute(useHashRoute());
@@ -78,7 +79,11 @@ export function App() {
     }
   };
 
-  const render = (vault: Vault) => <Fragment key={imports}>{pageOf(vault)}</Fragment>;
+  const render = (vault: Vault) => (
+    <AuditTextLang vault={vault}>
+      <Fragment key={imports}>{pageOf(vault)}</Fragment>
+    </AuditTextLang>
+  );
 
   return (
     <VaultGate

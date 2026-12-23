@@ -10,7 +10,7 @@ test('fills the mission details and executive summary; the security level follow
   await expect(page.getByTestId('security-level')).toHaveText('Not rated');
   await expect(page.getByTestId('security-basis')).toContainText('No rated attack scenario yet');
   await expect(page.getByTestId('security-sentence')).toHaveText(
-    'The security level is not rated yet: rate at least one attack scenario.',
+    'The security level is not rated yet: rate an attack scenario, or choose a level.',
   );
   await expect(page.getByTestId('report-checks')).toContainText('Add the client’s name.');
 
@@ -23,7 +23,7 @@ test('fills the mission details and executive summary; the security level follow
   await page.getByLabel('Strengths').fill('MFA everywhere');
   await page.getByLabel('Why (completes the sentence above)').fill('one major scenario was found');
   await expect(page.getByTestId('report-checks')).toHaveText(
-    /^To doRate at least one scenario: [^.]*\.Open$/,
+    /^To doThe report says that the security level is not rated\. [^.]*\.Open$/,
   );
   await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
 

@@ -5,6 +5,7 @@ import { findingHref } from '../ui/router';
 import { SeverityBadge } from '../ui/SeverityBadge';
 import { cleanLinks, isLinear, successors } from './graph';
 import { moveStep, type ScenarioStep, stepView, validMitreId } from './model';
+import { TextArea } from '../ui/textLang';
 
 /**
  * Ordered scenario steps, one line each; Edit opens a step's fields. Reorder by dragging a step's handle, with the ↑/↓ buttons, or with
@@ -254,7 +255,7 @@ export function StepList({
                       Note
                       <Of n={n} />
                     </label>
-                    <textarea
+                    <TextArea
                       id={`st-note-${step.id}`}
                       rows={2}
                       value={step.note}

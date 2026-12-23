@@ -29,6 +29,10 @@ export interface MissionDetails {
   weaknesses: string[];
   /** Completes "<product>'s security level is <level>, as <reason>." */
   securityLevelReason: string;
+  /** Level chosen by the auditor, used only while no attack scenario is rated. */
+  securityLevel?: SecurityLevel;
+  /** Conclusion of the retest, on the first slide of the retest report. Markdown-lite. */
+  retestSummary?: string;
   /** Language of this audit's report. Missing: the report template's. */
   language?: 'en' | 'fr';
   /** Footer text of this audit's report. Missing: the report template's. */
@@ -80,16 +84,24 @@ const BY_WORST: Record<ScenarioSeverity, SecurityLevel> = {
 };
 
 export interface SecurityStatus {
-  /** null until at least one scenario is rated: the report never claims a level nobody gave. */
+  /** null until a scenario is rated or a level chosen: the report never claims one nobody gave. */
   level: SecurityLevel | null;
+  /** The level was chosen by the auditor, because no scenario is rated. */
+  chosen: boolean;
   /** The scenarios with the worst severity, which set the level. */
   worst: Scenario[];
   /** Scenarios without a rating: they do not count until they are rated. */
   unrated: Scenario[];
 }
 
-/** The global security status: set by the worst rated attack scenario. */
-export function securityStatus(scenarios: Scenario[]): SecurityStatus {
+/**
+ * The global security status: set by the worst rated attack scenario. Without any, the level the
+ * auditor chose in the audit details, if there is one.
+ */
+export function securityStatus(
+  scenarios: Scenario[],
+  mission?: Pick<MissionDetails, 'securityLevel'>,
+): SecurityStatus {
   const rated = scenarios.flatMap((s) =>
     s.exploitability && s.impact
       ? [{ s, severity: scenarioSeverity(s.exploitability, s.impact) }]
@@ -100,8 +112,10 @@ export function securityStatus(scenarios: Scenario[]): SecurityStatus {
     (w, r) => (order.indexOf(r.severity) > order.indexOf(w) ? r.severity : w),
     'Minor',
   );
+  const chosen = rated.length ? undefined : mission?.securityLevel;
   return {
-    level: rated.length ? BY_WORST[worst] : null,
+    level: rated.length ? BY_WORST[worst] : (chosen ?? null),
+    chosen: !!chosen,
     worst: rated.filter((r) => r.severity === worst).map((r) => r.s),
     unrated: scenarios.filter((s) => !s.exploitability || !s.impact),
   };
@@ -110,7 +124,8 @@ export function securityStatus(scenarios: Scenario[]): SecurityStatus {
 /** "<product>'s security level is <level>, as <reason>." */
 export function securitySentence(m: MissionDetails, level: SecurityLevel | null): string {
   const product = m.product.trim() || 'The assessed scope';
-  if (!level) return 'The security level is not rated yet: rate at least one attack scenario.';
+  if (!level)
+    return 'The security level is not rated yet: rate an attack scenario, or choose a level.';
   const reason = m.securityLevelReason.trim().replace(/\.$/, '');
   const owner = product.endsWith('s') ? `${product}’` : `${product}’s`;
   return `${owner} security level is ${level}${reason ? `, as ${reason}` : ''}.`;
@@ -164,21 +179,4 @@ export function formatDateRange(from: string, to: string, language: 'en' | 'fr' 
   if (start.y === b.y && start.m === b.m) return `${start.day}–${b.day} ${month(b.m)} ${b.y}`;
   if (start.y === b.y) return `${start.day} ${month(start.m)} – ${one(b)}`;
   return `${one(start)} – ${one(b)}`;
-}
-
-/** What is missing before the report, phrased for the user. */
-export function missionProblems(m: MissionDetails, status: SecurityStatus): string[] {
-  const problems: string[] = [];
-  if (!m.client.trim()) problems.push('Add the client.');
-  if (!m.product.trim()) problems.push('Add the product or system assessed.');
-  if (!m.from || !m.to) problems.push('Add the assessment dates.');
-  else if (m.from > m.to) problems.push('The first day is after the last day.');
-  if (!status.level) problems.push('Rate at least one attack scenario to set the security level.');
-  if (!m.securityLevelReason.trim()) problems.push('Explain the security level.');
-  if (status.unrated.length) {
-    problems.push(
-      `${status.unrated.length} scenario${status.unrated.length > 1 ? 's are' : ' is'} not rated and not counted in the security level.`,
-    );
-  }
-  return problems;
 }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { OpenMissionDialog } from '../backup/OpenMission';
+import { ConfirmDialog } from './ConfirmDialog';
 import { emit } from './events';
+import { whenSaved } from '../findings/pendingSaves';
 import { MISSION_EXTENSION } from '../backup/mission';
 import { SaveMissionDialog } from '../backup/SaveMissionDialog';
 import { createProject, renameProject } from '../findings/repository';
@@ -16,7 +18,7 @@ const LIST_OF: Partial<Record<Page['name'], string>> = {
   recommendation: '#/recommendations',
 };
 
-type Dialog = 'save' | 'rename' | 'new' | null;
+type Dialog = 'save' | 'rename' | 'delete' | 'new' | null;
 
 /** At the top of the sidebar: the current audit and a menu for everything about audits. */
 export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'] }) {
@@ -109,6 +111,9 @@ export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'
               <button type="button" class="item" onClick={act(() => setDialog('rename'))}>
                 Rename…
               </button>
+              <button type="button" class="item danger" onClick={act(() => setDialog('delete'))}>
+                Delete…
+              </button>
               <hr />
             </>
           )}
@@ -195,6 +200,34 @@ export function AuditSwitcher({ vault, page }: { vault: Vault; page: Page['name'
             setDialog(null);
           }}
         />
+      )}
+      {dialog === 'delete' && project && (
+        <ConfirmDialog
+          title={`Delete ${project.name}?`}
+          confirmLabel="Delete audit"
+          danger
+          onCancel={() => setDialog(null)}
+          onConfirm={() => {
+            setDialog(null);
+            emit('flush-saves');
+            void whenSaved()
+              .then(() => vault.deleteAudit(project.id))
+              .then(() => {
+                location.hash = AUDIT_HREF;
+                return refreshAudits(vault);
+              })
+              .then(() => setAuditMessage(`Audit deleted: ${project.name}.`));
+          }}
+        >
+          <p>
+            Its vulnerabilities, screenshots, scenarios and recommendations are removed from this
+            browser. This cannot be undone.
+          </p>
+          <p>
+            Files you saved are not touched. If you may need this audit again, cancel and save an
+            audit file first.
+          </p>
+        </ConfirmDialog>
       )}
       {dialog === 'new' && (
         <NameDialog

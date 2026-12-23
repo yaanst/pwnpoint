@@ -35,6 +35,16 @@ export interface RecordMeta {
   updatedAt?: number;
 }
 
+/** When an audit last changed, and when it was last saved to a file (or opened from one). */
+export interface FileState {
+  changedAt?: number;
+  savedAt?: number;
+}
+
+/** The audit a record belongs to: the library and the report template belong to none. */
+const auditOf = (store: ContentStore, r: { id: string; projectId?: string | undefined }) =>
+  store === 'projects' ? r.id : r.projectId;
+
 export class VaultLockedError extends Error {
   constructor() {
     super('The vault is locked. Enter your passphrase first.');
@@ -173,7 +183,13 @@ export class Vault {
       const existing = await this.db.get(store, meta.id);
       if (existing?.bytes) encoded.bytes = existing.bytes;
     }
-    await this.db.put(store, encoded);
+    const tx = this.db.transaction([store, 'meta'], 'readwrite');
+    const audit = auditOf(store, meta);
+    await Promise.all([
+      tx.objectStore(store).put(encoded),
+      ...(audit ? [tx.objectStore('meta').put(Date.now(), `changed:${audit}`)] : []),
+      tx.done,
+    ]);
     this.changed();
   }
 
@@ -224,7 +240,49 @@ export class Vault {
 
   async delete(store: ContentStore, id: string): Promise<void> {
     this.activeKey();
-    await this.db.delete(store, id);
+    const stored = await this.db.get(store, id);
+    if (!stored) return;
+    const tx = this.db.transaction([store, 'meta'], 'readwrite');
+    const audit = auditOf(store, stored);
+    await Promise.all([
+      tx.objectStore(store).delete(id),
+      ...(audit ? [tx.objectStore('meta').put(Date.now(), `changed:${audit}`)] : []),
+      tx.done,
+    ]);
+    this.changed();
+  }
+
+  /** Deletes an audit with every record that belongs to it, in one transaction. */
+  async deleteAudit(projectId: string): Promise<void> {
+    this.activeKey();
+    const stores = ['findings', 'evidence', 'scenarios', 'recommendations'] as const;
+    const tx = this.db.transaction(['meta', 'projects', ...stores], 'readwrite');
+    for (const store of stores) {
+      const keys = await tx.objectStore(store).index('projectId').getAllKeys(projectId);
+      await Promise.all(keys.map((k) => tx.objectStore(store).delete(k)));
+    }
+    await Promise.all([
+      tx.objectStore('projects').delete(projectId),
+      tx.objectStore('meta').delete(`changed:${projectId}`),
+      tx.objectStore('meta').delete(`saved:${projectId}`),
+    ]);
+    await tx.done;
+    this.changed();
+  }
+
+  /** When an audit last changed and was last saved to a file. Empty for older data. */
+  async fileState(projectId: string): Promise<FileState> {
+    const at = async (key: 'changed' | 'saved') => {
+      const v = await this.db.get('meta', `${key}:${projectId}`);
+      return typeof v === 'number' ? v : undefined;
+    };
+    const [changedAt, savedAt] = [await at('changed'), await at('saved')];
+    return { ...(changedAt ? { changedAt } : {}), ...(savedAt ? { savedAt } : {}) };
+  }
+
+  /** Remembers that everything in an audit up to `at` is in a file. */
+  async markSaved(projectId: string, at = Date.now()): Promise<void> {
+    await this.db.put('meta', at, `saved:${projectId}`);
     this.changed();
   }
 

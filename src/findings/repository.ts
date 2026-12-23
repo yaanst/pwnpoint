@@ -2,6 +2,7 @@ import { copyEvidence, deleteEvidenceOf } from '../evidence/repository';
 import { unlinkFinding } from '../recommendations/repository';
 import type { Vault } from '../storage/vault';
 import { type Category, type CategoryKind, categoryProblem } from './categories';
+import { rememberDeleted } from './deletions';
 import {
   duplicateOf,
   type Finding,
@@ -189,4 +190,5 @@ export async function deleteFinding(vault: Vault, id: string): Promise<void> {
   if (finding) await unlinkFinding(vault, finding.projectId, id);
   await deleteEvidenceOf(vault, id);
   await vault.delete('findings', id);
+  if (finding) await rememberDeleted(vault, finding.projectId, [id]);
 }

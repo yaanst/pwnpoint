@@ -4,7 +4,13 @@ import type { Project } from '../findings/model';
 import { Errors } from '../storage/PassphraseFields';
 import { mergeMessage } from '../library/model';
 import type { Vault } from '../storage/vault';
+import { emit } from '../ui/events';
+import { currentAudit } from '../ui/audits';
+import { plural } from '../ui/plural';
+import { whenSaved } from '../findings/pendingSaves';
 import { canvasReencode } from './files';
+import { type MergeOutcome, nothingToMerge, type Side } from './merge';
+import { mergedMessage, MergeReview } from './MergeReview';
 import {
   MAX_MISSION_BYTES,
   MISSION_EXTENSION,
@@ -14,7 +20,9 @@ import {
 import {
   type ConflictMode,
   existingProjects,
+  mergeIntoAudit,
   missionCounts,
+  previewMerge,
   type RestoreResult,
   restoreMission,
 } from './repository';
@@ -63,14 +71,31 @@ export function OpenMissionButton({ vault, label, class: className, onImported }
   );
 }
 
+interface Reviewing {
+  name: 'review';
+  content: MissionContent;
+  existing: Project[];
+}
+
+/** What to do with the file: `merge` into the audit of this browser named by `mergeTarget`. */
+type Action = ConflictMode | 'merge';
+
 type Step =
   | { name: 'reading' }
   | { name: 'error'; errors: string[] }
   | { name: 'passphrase'; open: (p: string) => Promise<OpenedMission>; errors: string[] }
-  | { name: 'review'; content: MissionContent; existing: Project[] }
+  | Reviewing
+  | { name: 'merge'; review: Reviewing; target: Project; outcome: MergeOutcome }
   | { name: 'importing' };
 
-const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+/**
+ * The audit a file can be merged into: its own version in this browser, or the current audit for
+ * a file this browser does not know. Full backups are restored, not merged.
+ */
+function mergeTarget({ content, existing }: Reviewing): Project | null {
+  if (content.scope !== 'project' || content.projects.length !== 1) return null;
+  return existing[0] ?? currentAudit();
+}
 
 export function OpenMissionDialog(props: {
   vault: Vault;
@@ -81,7 +106,8 @@ export function OpenMissionDialog(props: {
   const ref = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<Step>({ name: 'reading' });
   const [passphrase, setPassphrase] = useState('');
-  const [conflict, setConflict] = useState<ConflictMode>('copy');
+  const [action, setAction] = useState<Action>('copy');
+  const [choices, setChoices] = useState<ReadonlyMap<string, Side>>(new Map());
   const [withTheme, setWithTheme] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
@@ -90,11 +116,14 @@ export function OpenMissionDialog(props: {
     else if (opened.status === 'needs-passphrase') {
       setStep({ name: 'passphrase', open: opened.open, errors: [] });
     } else {
-      setStep({
+      const review: Reviewing = {
         name: 'review',
         content: opened.content,
         existing: await existingProjects(vault, opened.content),
-      });
+      };
+      // Two versions of one audit: merging is the choice that loses nothing.
+      if (review.existing.length && mergeTarget(review)) setAction('merge');
+      setStep(review);
     }
   };
 
@@ -121,13 +150,61 @@ export function OpenMissionDialog(props: {
     } else await handle(opened);
   };
 
+  const showMerge = async (review: Reviewing, picked: ReadonlyMap<string, Side>) => {
+    const target = mergeTarget(review);
+    const [file] = review.content.projects;
+    if (!target || !file) return;
+    try {
+      // What is being typed in the page behind counts too.
+      emit('flush-saves');
+      await whenSaved();
+      const { outcome } = await previewMerge(vault, target.id, file, picked);
+      setChoices(picked);
+      setStep({ name: 'merge', review, target, outcome });
+    } catch (e) {
+      setStep({
+        name: 'error',
+        errors: [e instanceof Error ? e.message : 'The two versions could not be compared.'],
+      });
+    }
+  };
+
+  const mergeNow = async () => {
+    if (step.name !== 'merge') return;
+    const { target, review, outcome } = step;
+    const [file] = review.content.projects;
+    if (!file) return;
+    if (nothingToMerge(outcome) && !outcome.differences.length) return onClose();
+    setStep({ name: 'importing' });
+    try {
+      const done = await mergeIntoAudit(vault, target.id, file, {
+        choices,
+        reencode: canvasReencode,
+      });
+      onClose(
+        { projects: [done.content.project], replaced: 0, copied: 0, themeRestored: false },
+        mergedMessage(target.name, done),
+      );
+    } catch (e) {
+      setStep({
+        name: 'error',
+        errors: [
+          e instanceof ImageImportError
+            ? `An image in the file could not be processed: ${e.message} Nothing was merged.`
+            : 'The merge did not finish. Check the audit, then try again.',
+        ],
+      });
+    }
+  };
+
   const importNow = async () => {
     if (step.name !== 'review') return;
+    if (action === 'merge') return showMerge(step, new Map());
     const { content } = step;
     setStep({ name: 'importing' });
     try {
       const result = await restoreMission(vault, content, {
-        conflict,
+        conflict: action,
         theme: withTheme,
         reencode: canvasReencode,
       });
@@ -208,12 +285,27 @@ export function OpenMissionDialog(props: {
         <Review
           content={step.content}
           existing={step.existing}
-          conflict={conflict}
-          onConflict={setConflict}
+          target={mergeTarget(step)}
+          action={action}
+          onAction={setAction}
           withTheme={withTheme}
           onTheme={setWithTheme}
           onCancel={() => onClose()}
           onImport={() => void importNow()}
+        />
+      )}
+
+      {step.name === 'merge' && (
+        <MergeReview
+          auditName={step.target.name}
+          outcome={step.outcome}
+          onChoose={(ids, use) => {
+            const next = new Map(choices);
+            for (const id of ids) next.set(id, use);
+            void showMerge(step.review, next);
+          }}
+          onBack={() => setStep(step.review)}
+          onMerge={() => void mergeNow()}
         />
       )}
     </dialog>
@@ -223,14 +315,27 @@ export function OpenMissionDialog(props: {
 function Review(p: {
   content: MissionContent;
   existing: Project[];
-  conflict: ConflictMode;
-  onConflict: (c: ConflictMode) => void;
+  target: Project | null;
+  action: Action;
+  onAction: (a: Action) => void;
   withTheme: boolean;
   onTheme: (v: boolean) => void;
   onCancel: () => void;
   onImport: () => void;
 }) {
-  const { content, existing } = p;
+  const { content, existing, target } = p;
+  const merging = p.action === 'merge';
+  const option = (action: Action, label: string) => (
+    <label class="checkbox">
+      <input
+        type="radio"
+        name="conflict"
+        checked={p.action === action}
+        onChange={() => p.onAction(action)}
+      />
+      {label}
+    </label>
+  );
   const saved = content.exportedAt ? new Date(content.exportedAt).toLocaleString() : 'unknown';
   return (
     <div class="stack">
@@ -260,33 +365,25 @@ function Review(p: {
           <legend>
             Already in this browser: {existing.map((e) => e.name).join(', ')}. What should happen?
           </legend>
-          <label class="checkbox">
-            <input
-              type="radio"
-              name="conflict"
-              checked={p.conflict === 'copy'}
-              onChange={() => p.onConflict('copy')}
-            />
-            Keep both (import as a copy)
-          </label>
-          <label class="checkbox">
-            <input
-              type="radio"
-              name="conflict"
-              checked={p.conflict === 'replace'}
-              onChange={() => p.onConflict('replace')}
-            />
-            Replace with the file's version
-          </label>
-          {p.conflict === 'replace' && (
+          {target && option('merge', 'Merge the two versions (you check the changes first)')}
+          {option('copy', 'Keep both (import as a copy)')}
+          {option('replace', "Replace with the file's version")}
+          {p.action === 'replace' && (
             <p class="warning">
               ⚠️ Changes made in this browser since the file was saved will be lost.
             </p>
           )}
         </fieldset>
       )}
+      {existing.length === 0 && target && (
+        <fieldset>
+          <legend>Where should it go?</legend>
+          {option('copy', 'Open it as an audit of its own')}
+          {option('merge', `Add its content to “${target.name}”`)}
+        </fieldset>
+      )}
 
-      {content.theme && (
+      {content.theme && !merging && (
         <label class="checkbox">
           <input
             type="checkbox"
@@ -303,7 +400,7 @@ function Review(p: {
           Cancel
         </button>
         <button type="button" class="primary" onClick={p.onImport}>
-          Import
+          {merging ? 'Next: check the changes' : 'Import'}
         </button>
       </div>
     </div>

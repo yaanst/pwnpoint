@@ -2,8 +2,9 @@ import { type Finding, findingRef, findingSeverity, type Project } from '../find
 import { quadrantOf, type Recommendation, recommendationRef } from '../recommendations/model';
 import { type Scenario, scenarioRef } from '../scenarios/model';
 import { findingHref, recommendationHref, scenarioHref, VULNERABILITIES_HREF } from '../ui/router';
-import { CONTENT_WARNINGS, type ReportDeck } from './deck';
+import { CONTENT_WARNINGS, type ReportDeck, type ReportKind } from './deck';
 import { DATE, EMPTY_MISSION, securityStatus } from './mission';
+import { hasRetest } from './retest';
 
 /** What to look at before sending the report. Pure: records + deck → checks. */
 
@@ -27,6 +28,8 @@ export interface ChecksInput {
   recommendations: Recommendation[];
   /** Number of screenshots per vulnerability id. Without it, evidence is not checked. */
   evidenceCounts?: ReadonlyMap<string, number>;
+  /** The report they are for. The retest report has no use for unfinished audit write-ups. */
+  kind?: ReportKind;
   /** Adds the warnings of its slides. */
   deck?: Pick<ReportDeck, 'slides'>;
 }
@@ -48,7 +51,7 @@ export function reportChecks(input: ChecksInput): Check[] {
   const m = { ...EMPTY_MISSION, ...project.mission };
   const byId = new Map(findings.map((f) => [f.id, f]));
   const reported = findings.filter((f) => f.status === 'validated');
-  const status = securityStatus(scenarios);
+  const status = securityStatus(scenarios, m);
   const checks: Check[] = [];
   const add = (
     level: Check['level'],
@@ -147,6 +150,33 @@ export function reportChecks(input: ChecksInput): Check[] {
     }
   }
 
+  // Retest, once something was retested.
+  if (hasRetest(reported)) {
+    const missing = reported.filter((f) => !f.retest);
+    if (missing.length) {
+      add(
+        'todo',
+        'findings',
+        'retest-missing',
+        `${refList(missing.map(findingRef))} ${missing.length === 1 ? 'has' : 'have'} no retest result: the retest report says “Not retested”.`,
+        VULNERABILITIES_HREF,
+        missing.length,
+      );
+    }
+    for (const f of reported) {
+      if (!f.retest || f.retest.note.trim()) continue;
+      if (f.retest.result === 'not-fixed' || f.retest.result === 'partial') {
+        add(
+          'todo',
+          'findings',
+          `retest-note:${f.id}`,
+          `${findingRef(f)} is still open after the retest: say what was checked.`,
+          findingHref(f.id),
+        );
+      }
+    }
+  }
+
   // Scenarios.
   for (const s of scenarios) {
     const ref = scenarioRef(s);
@@ -214,7 +244,7 @@ export function reportChecks(input: ChecksInput): Check[] {
       'todo',
       'scenarios',
       'no-level',
-      'Rate at least one scenario: the report says that the security level is not rated.',
+      'The report says that the security level is not rated. Rate a scenario, or choose the level in the audit details.',
       '#/scenarios',
     );
   }
@@ -249,8 +279,12 @@ export function reportChecks(input: ChecksInput): Check[] {
       'blocker',
       'report',
       'severe-mismatch',
-      `The security level is Satisfactory, but the report has ${severe.length} Critical or High ${severe.length === 1 ? 'vulnerability' : 'vulnerabilities'} (${refList(severe.map(findingRef))}). Add or rate the scenarios that use ${severe.length === 1 ? 'it' : 'them'}.`,
-      '#/scenarios',
+      `The security level is Satisfactory, but the report has ${severe.length} Critical or High ${severe.length === 1 ? 'vulnerability' : 'vulnerabilities'} (${refList(severe.map(findingRef))}). ${
+        status.chosen
+          ? 'Choose another level.'
+          : `Add or rate the scenarios that use ${severe.length === 1 ? 'it' : 'them'}.`
+      }`,
+      status.chosen ? DETAILS_HREF : '#/scenarios',
       severe.length,
     );
   }
@@ -264,14 +298,17 @@ export function reportChecks(input: ChecksInput): Check[] {
             ? findingHref(id)
             : kind === 'scenario' && id
               ? scenarioHref(id)
-              : kind === 'details' || kind === 'summary' || kind === 'cover'
+              : kind === 'details' || kind === 'summary' || kind === 'cover' || kind === 'retest'
                 ? DETAILS_HREF
                 : REPORT_HREF;
         add('todo', 'report', `slide:${i + 1}:${k}`, `Slide ${i + 1}: ${w}`, href);
       }),
   );
-  return [
-    ...checks.filter((c) => c.level === 'blocker'),
-    ...checks.filter((c) => c.level === 'todo'),
-  ];
+  const kept =
+    input.kind === 'retest'
+      ? checks.filter(
+          (c) => c.level === 'blocker' || c.id.startsWith('retest-') || c.id.startsWith('slide:'),
+        )
+      : checks;
+  return [...kept.filter((c) => c.level === 'blocker'), ...kept.filter((c) => c.level === 'todo')];
 }

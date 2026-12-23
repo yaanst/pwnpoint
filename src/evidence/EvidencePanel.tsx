@@ -133,6 +133,13 @@ export function EvidencePanel({ vault, finding }: { vault: Vault; finding: Findi
     }
   };
 
+  const setRetest = async (e: Evidence, on: boolean) => {
+    const { retest: _old, ...rest } = e;
+    const next = await trackSave(saveEvidence(vault, on ? { ...rest, retest: true } : rest));
+    setItems((list) => list.map((x) => (x.id === e.id ? next : x)));
+    emit('evidence-changed');
+  };
+
   const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
 
   return (
@@ -232,8 +239,7 @@ export function EvidencePanel({ vault, finding }: { vault: Vault; finding: Findi
                   evidence={e}
                   index={i}
                   onSave={async (caption) => {
-                    const next = { ...e, caption };
-                    await trackSave(saveEvidence(vault, next));
+                    const next = await trackSave(saveEvidence(vault, { ...e, caption }));
                     setItems((list) => list.map((x) => (x.id === e.id ? next : x)));
                     setMessage('Caption saved.');
                     emit('evidence-changed');
@@ -242,6 +248,17 @@ export function EvidencePanel({ vault, finding }: { vault: Vault; finding: Findi
                 <span class="muted small-text">
                   {e.width} × {e.height} px · {formatBytes(e.byteLength)}
                 </span>
+                {(finding.retest || e.retest) && (
+                  <label class="checkbox small-text">
+                    <input
+                      type="checkbox"
+                      aria-label={`Evidence ${i + 1}: Taken at the retest (retest report only)`}
+                      checked={!!e.retest}
+                      onChange={(ev) => void setRetest(e, ev.currentTarget.checked)}
+                    />
+                    Taken at the retest (retest report only)
+                  </label>
+                )}
                 <span class="row">
                   <button
                     type="button"

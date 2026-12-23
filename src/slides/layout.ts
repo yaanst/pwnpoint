@@ -112,6 +112,7 @@ export interface SlideSource {
     | 'details'
     | 'summary'
     | 'overview'
+    | 'retest'
     | 'appendix'
     | 'closing';
   /** The vulnerability or scenario shown. */
@@ -137,6 +138,8 @@ export interface EvidenceRef {
   width: number;
   height: number;
   caption: string;
+  /** Taken at the retest: in the retest report only. */
+  retest?: boolean;
 }
 
 function inlineRuns(nodes: Inline[], bold = false): TextRun[] {

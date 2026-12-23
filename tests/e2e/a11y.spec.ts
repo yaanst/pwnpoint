@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { buildXlsx, templateSheets } from '../../src/import/testing';
+import { buildXlsx, NESSUS_SAMPLE, templateSheets } from '../../src/import/testing';
 import { expect, openPage, openWithNewVault, test, createAudit, showField } from './fixtures';
 
 /**
@@ -129,6 +129,22 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Save audit file…' }).click();
     await audit(page, 'save audit dialog');
     await page.getByRole('button', { name: 'Cancel' }).click();
+
+    await page.getByTestId('scan-file').setInputFiles({
+      name: 'scan.nessus',
+      mimeType: 'text/xml',
+      buffer: Buffer.from(NESSUS_SAMPLE),
+    });
+    const scanDialog = page.getByRole('dialog', { name: 'Import from a scanner' });
+    await expect(
+      scanDialog.getByRole('button', { name: 'Import 2 vulnerabilities' }),
+    ).toBeVisible();
+    await audit(page, 'scanner import');
+    await scanDialog.getByRole('button', { name: 'Cancel' }).click();
+    await page.keyboard.press('Control+k');
+    await expect(page.getByRole('dialog').getByRole('option')).toHaveCount(1);
+    await audit(page, 'go to dialog');
+    await page.keyboard.press('Escape');
 
     await page.getByRole('link', { name: 'Scenarios' }).click();
     await audit(page, 'scenarios (empty)');

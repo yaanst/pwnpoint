@@ -3,13 +3,13 @@
 Turn a pentest vulnerability (CVSS 3.1 score + screenshot evidence) into a client-ready slide, and
 chain vulnerabilities into full compromise scenarios shown as a flow.
 
-> **Status:** v0.9. Audits and vulnerabilities (editor, list, filters, optional categories such as
+> **Status:** v0.10. Audits and vulnerabilities (editor, list, filters, optional categories such as
 > `VLN.NET.01`), CVSS 3.1 base and environmental scoring, evidence screenshots with redaction, a
 > live preview of the real report slides, export to PowerPoint, PNG and Markdown, attack
 > scenarios (straight or branching) rated on exploitability and impact, recommendations with an
-> action plan, a reusable vulnerability library, retest
-> results, a full report (cover, executive summary, scenarios, vulnerabilities, action
-> plan, appendices), import from Excel, encrypted audit files and backups, light and dark mode.
+> action plan, a reusable vulnerability library, a full report (cover, executive summary,
+> scenarios, vulnerabilities, action plan, appendices) and a retest report, import from Excel,
+> Nessus and Burp Suite, encrypted audit files that two auditors can merge, light and dark mode.
 
 ## Finding your way
 
@@ -21,13 +21,16 @@ The sidebar has two parts:
 - **PwnPoint itself**, the same for every audit: **Library**, **CVSS calculator** and
   **Settings**. **Lock** asks for the passphrase again.
 
+**Go to…** (Ctrl+K, or Cmd+K) opens any vulnerability, scenario or recommendation of the audit by
+its reference, its title or an affected asset, from any page.
+
 What changes with the client is in Audit details. What stays the same is in Settings.
 
 ## Audits
 
 Everything belongs to an **audit** (one per engagement). The current audit shows at the top of
-the sidebar; its menu switches audits, saves the audit file, renames it, creates a new audit or
-opens an audit file. Switching audit while editing a vulnerability,
+the sidebar; its menu switches audits, saves the audit file, renames or deletes the audit, creates
+a new one or opens an audit file. Switching audit while editing a vulnerability,
 scenario or recommendation goes to that page's list in the other audit.
 
 ### Import from Excel
@@ -51,6 +54,20 @@ vulnerabilities of a scenario, so imported scenarios are marked **order to check
 steps in attack order and confirm. The workbook is read in the browser; formulas are never run
 (PwnPoint uses the values Excel saved), and only `.xlsx` files are read (no CSV yet).
 
+### Import from Nessus or Burp Suite
+
+**From a scanner…** (Vulnerabilities page) reads a Nessus file (`.nessus`) or the issues Burp Suite
+exports as XML, and adds the ones you tick to the current audit:
+
+- **One vulnerability per kind of problem**, with every host and port, or web address, where it was
+  found. Issues of severity Info are hidden at first, and those whose title is already in the audit
+  are not ticked.
+- **Everything is a draft.** The CVSS 3 vector is used when the file has one (Burp has none: those
+  are not rated). References are kept as text.
+- **What the scanner printed** goes to the private notes, cut to about 4,000 characters.
+- **Each solution** becomes a recommendation, one per different text, linked to what it fixes. Untick
+  the box to do without.
+
 ## Vulnerabilities
 
 - **List:** click the **Ref**, **Severity**, **CVSS** or **Status** column header to sort; click
@@ -61,10 +78,11 @@ steps in attack order and confirm. The workbook is read in the browser; formulas
   sits behind a small switch, off by default. A field with content opens switched on; switching
   it off asks first, then empties it, so a field that is off is never on the slide.
 - **Several at once:** tick vulnerabilities in the list to validate them, put them back to
-  draft or delete them. Those without a title or a score are not validated, and are named.
+  draft, record the same retest result or delete them. Those without a title or a score are not validated, and are named.
 - **Review:** ← and → at the top of the editor go through the vulnerabilities in report order.
 - **Retest:** record the result (fixed, partially fixed, not fixed, not retested), its date and
-  what was checked. The report shows it next to the original severity, which does not change.
+  what was checked. The report shows it next to the original severity, which does not change. Tick
+  **Taken at the retest** under the screenshots of the retest. See [Retest report](#retest-report).
 - **Private notes** stay in PwnPoint and in audit files: they are never on slides or in exports.
   Remember them before sending an audit file to a client.
 
@@ -136,19 +154,23 @@ do before the report (each point links to where it is fixed), and what the first
 - **Conclusion:** strengths, areas of improvement, and the **security level**. The
   level is set by the worst rated attack scenario (unrated ones are listed and not counted):
 
-  | Worst scenario | Security level        |
-  | -------------- | --------------------- |
-  | None rated yet | Not rated             |
-  | Minor          | Satisfactory          |
-  | Moderate       | Pass                  |
-  | Major          | Improvements required |
-  | Severe         | Unsatisfactory        |
+  | Worst scenario | Security level            |
+  | -------------- | ------------------------- |
+  | None rated yet | Not rated, or your choice |
+  | Minor          | Satisfactory              |
+  | Moderate       | Pass                      |
+  | Major          | Improvements required     |
+  | Severe         | Unsatisfactory            |
 
+  For an audit without attack scenarios, you choose the level yourself, and the slide says so.
   You explain it in one sentence: "Customer portal's security level is Improvements required,
   as …".
 
 - **Report options**, for this audit only: report language (English or French), version, footer
   text, and whether to repeat the agenda before each section and to add the appendix.
+- **Retest**, once there is one: the conclusion shown first in the retest report.
+
+The top of the page also says whether the latest work is in an audit file.
 
 ## Report
 
@@ -178,6 +200,24 @@ never block the export.
 Long content continues on numbered slides, such as “(2/3)”.
 
 Sections with nothing to show are left out. For a PDF, save the PowerPoint file as PDF.
+
+### Retest report
+
+Once a validated vulnerability has a retest result, the Report page also has a **Retest report**, a
+deck of its own with only what changed:
+
+1. **Results:** the count per result, the security level before and after, your conclusion, and every
+   vulnerability with its result, what is still open first.
+2. **Attack scenarios after the retest:** _no longer possible_ (every path goes through a fixed
+   vulnerability), _possible by another path_, or _still possible_. A partial fix counts as open.
+3. **Vulnerabilities** that are not fixed, or with something to say: what was checked, and the
+   screenshots of the retest. A fixed one without a note is in the table only.
+4. **Remaining actions:** the action plan without what is done.
+
+The level after the retest comes from the scenarios that are still possible: Satisfactory when none
+is. PwnPoint warns when that looks too good, because a severe vulnerability is still open.
+
+### Look
 
 The look comes from **Settings → Report template**: fonts, colours, severity colours, default
 language and footer, logo, cover background and cover logo. Export the template to reuse it, and
@@ -225,15 +265,15 @@ their page number there (a draft is marked as not in the report). Previews, expo
 report are the same slides. Text is never shrunk under the theme's minimum: long text continues on the
 next slides, and the preview says what is still too long.
 
-**Settings → Slide theme** sets the language of the slide labels (English or French), system
+**Settings → Report template** sets the language of the slide labels (English or French), system
 fonts, colours (with a contrast check), severity badge colours, the footer, the smallest font
-size and an optional logo. Themes can be exported and imported as JSON files.
+size and an optional logo. Templates can be exported and imported as JSON files.
 
 ### Export
 
 - **One vulnerability or scenario** (under its preview): download a `.pptx`, download or copy the
   slides as PNG (1920 × 1080), or copy it as Markdown.
-- **The whole audit:** see [Report deck](#report-deck).
+- **The whole audit:** see [Report](#report).
 
 PowerPoint files are written by PwnPoint itself (no third-party library): every title, text
 box, badge and line is a native, editable shape, and images carry their caption as alternative
@@ -311,13 +351,31 @@ Browser storage is not a backup. Save your work to `.pwnp` files:
   with PBKDF2-SHA256, 600,000 iterations). Unticking the box saves a plain file, with a warning.
 - Chrome and Edge open the native save dialog; Firefox downloads the file.
 - **Open audit file…** (audit menu) or **Restore from a file…** (Settings) imports a file. You
-  see what it contains first. If an audit already exists, keep both (the file is imported as a
-  copy) or replace it with the file's version.
-- Files saved by this version (format 9) need this version of PwnPoint or later; files saved
+  see what it contains first. If an audit already exists, merge the two versions, keep both (the
+  file is imported as a copy) or replace it with the file's version.
+- Files saved by this version (format 10) need this version of PwnPoint or later; files saved
   by older versions still open.
 - Import is strict: the file is a plain ZIP (`pwnpoint.json`, `data.json`, `images/*.png`, or
   an encrypted `payload.bin`), every record is validated field by field, nothing in it is ever
   run, and every screenshot is re-encoded through a canvas.
+
+### Working with another auditor
+
+Give a colleague the audit file, work each on your side, then open their file and choose **Merge the
+two versions**. You see every change before anything is written:
+
+- What only one of you has is kept. What one of you deleted goes away, unless the other changed it
+  since.
+- When both versions of a vulnerability, scenario or recommendation differ, the most recent one is
+  chosen, and you can pick the other. Versions are not mixed: one of them is lost.
+- Two items with the same reference: the one from the file gets the next number.
+- Each screenshot keeps its latest redaction and its latest caption, whichever side made them. When
+  both of you redacted the same one, only the latest is kept and PwnPoint asks you to check it.
+  Redactions made before v0.10 have no date: check those screenshots after a merge.
+- Audit details: empty fields are filled, lists are joined, and what differs stays as it is here.
+
+To share the result, save the audit file again. A file from another audit can be added to the current
+one in the same way.
 
 ## Privacy model
 

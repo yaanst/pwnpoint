@@ -30,7 +30,15 @@ import {
   para,
   titleBox,
 } from './draw';
-import { findingSlides, findingsOverview, NO_TEXT_WARNING, UNRATED_WARNING } from './findingSlides';
+import {
+  findingSlides,
+  findingsOverview,
+  NO_NOTE_WARNING,
+  NO_TEXT_WARNING,
+  UNRATED_WARNING,
+} from './findingSlides';
+import { retestResult, retestView } from './retest';
+import { retestResults, retestScenarios } from './retestDeck';
 import { appendixSlides, LEVEL_SEVERITY } from './appendix';
 import { type Section, SECTIONS } from './labels';
 import { scenarioSlides } from './scenarioSlides';
@@ -50,7 +58,12 @@ import {
  * this deck (`slidesOf`). Pure: template + data + Measure → slides.
  */
 
+/** The report of the audit, or of the retest: what the fixes changed. */
+export type ReportKind = 'audit' | 'retest';
+
 export interface ReportInput {
+  /** Missing: the audit report. */
+  kind?: ReportKind;
   project: Project;
   scenarios: Scenario[];
   /** Every finding of the project (validated ones are reported; others resolve scenario steps). */
@@ -294,7 +307,7 @@ function modalitiesSlides(ctx: Ctx, m: MissionDetails): SlideBody[] {
 function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): SlideBody {
   const { style } = ctx;
   const L = ctx.L.summary;
-  const level = securityStatus(scenarios).level;
+  const { level, chosen } = securityStatus(scenarios, m);
   const levelName = level ? ctx.L.levels[level].name : LABELS[ctx.theme.language].scenario.notRated;
   const warnings: string[] = [];
   if (!level) warnings.push(NO_LEVEL_WARNING);
@@ -492,7 +505,7 @@ function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): Slide
   });
   elements.push(
     textBox(
-      [para(m.appendix === false ? L.footnoteAlone : L.footnote)],
+      [para(chosen ? L.footnoteChosen : m.appendix === false ? L.footnoteAlone : L.footnote)],
       {
         role: 'footnote',
         x,
@@ -516,10 +529,11 @@ export const CONTENT_WARNINGS: ReadonlySet<string> = new Set([
   NO_CLIENT_WARNING,
   NO_LEVEL_WARNING,
   NO_TEXT_WARNING,
+  NO_NOTE_WARNING,
   UNRATED_WARNING,
 ]);
 
-/** Builds the deck. Sections without slides are left out of the agenda. */
+/** Builds the deck: the audit report, or the retest report. */
 export function buildReportDeck(
   input: ReportInput,
   template: SlideTheme,
@@ -528,15 +542,22 @@ export function buildReportDeck(
   const theme = themeForAudit(template, input.project.mission);
   const ctx = makeCtx(theme, measure);
   const m = { ...EMPTY_MISSION, ...input.project.mission };
+  const findings = (input.findings ?? []).map((f) =>
+    f.id === input.draftId ? { ...f, status: 'validated' as const } : f,
+  );
+  return input.kind === 'retest'
+    ? retestReport(ctx, m, { ...input, findings })
+    : auditReport(ctx, m, { ...input, findings });
+}
+
+function auditReport(ctx: Ctx, m: MissionDetails, input: ReportInput): ReportDeck {
   const all = input.findings ?? [];
   const findings = new Map(all.map((f) => [f.id, f]));
-  const reported = reportFindings(
-    all.map((f) => (f.id === input.draftId ? { ...f, status: 'validated' as const } : f)),
-  );
+  const reported = reportFindings(all);
   const recs = input.recommendations ?? [];
   const slidesFor = (section: Section, source: SlideSource, bodies: SlideBody[]) =>
     contentSlides(ctx, m, section, source, bodies);
-  const content: Record<Section, Slide[]> = {
+  const content: Partial<Record<Section, Slide[]>> = {
     introduction: slidesFor('introduction', { kind: 'details' }, modalitiesSlides(ctx, m)),
     summary: slidesFor('summary', { kind: 'summary' }, [summarySlide(ctx, m, input.scenarios)]),
     scenarios: [
@@ -567,21 +588,94 @@ export function buildReportDeck(
         ? []
         : appendixSlides(ctx).flatMap((b) => slidesFor('appendix', { kind: 'appendix' }, [b])),
   };
-  const used = SECTIONS.filter((s) => content[s].length > 0);
-  const repeat = m.sectionAgendas !== false;
+  return assemble(
+    ctx,
+    m,
+    SECTIONS.map((s) => [s, content[s] ?? []]),
+    m.sectionAgendas !== false,
+  );
+}
+
+/** Only what the retest changed. The rest is in the audit report the client already has. */
+function retestReport(base: Ctx, mission: MissionDetails, input: ReportInput): ReportDeck {
+  const ctx: Ctx = { ...base, L: { ...base.L, title: base.L.retest.report } };
+  const recs = input.recommendations ?? [];
+  const view = retestView({
+    findings: input.findings ?? [],
+    scenarios: input.scenarios,
+    recommendations: recs,
+  });
+  // The cover has the dates of the retest, not of the audit.
+  const m = { ...mission, from: view.from, to: view.to };
+  const slidesFor = (section: Section, source: SlideSource, bodies: SlideBody[]) =>
+    contentSlides(ctx, m, section, source, bodies);
+  // A fixed vulnerability with nothing more to say is only in the table.
+  const detailed = view.findings.filter((f) => {
+    const evidence = input.evidence?.get(f.id) ?? [];
+    return (
+      f.id === input.draftId ||
+      (retestResult(f) !== 'not-tested' &&
+        (retestResult(f) !== 'fixed' || !!f.retest?.note.trim() || evidence.some((e) => e.retest)))
+    );
+  });
+  return assemble(
+    ctx,
+    m,
+    [
+      ['retest', slidesFor('retest', { kind: 'retest' }, retestResults(ctx, view, m))],
+      ['scenarios', slidesFor('scenarios', { kind: 'retest' }, retestScenarios(ctx, view))],
+      [
+        'vulnerabilities',
+        detailed.flatMap((f) =>
+          slidesFor(
+            'vulnerabilities',
+            { kind: 'finding', id: f.id },
+            findingSlides(
+              ctx,
+              f,
+              input.evidence?.get(f.id) ?? [],
+              retestResult(f) === 'fixed' ? [] : recs,
+              input.project,
+              true,
+            ),
+          ),
+        ),
+      ],
+      [
+        'recommendations',
+        slidesFor(
+          'recommendations',
+          { kind: 'plan' },
+          actionPlan(ctx, view.actions, m, ctx.L.retest.actions),
+        ),
+      ],
+    ],
+    false,
+  );
+}
+
+/** Cover, agenda (one, or one before each section), sections, closing slide, page numbers. */
+function assemble(
+  ctx: Ctx,
+  m: MissionDetails,
+  content: [Section, Slide[]][],
+  repeatAgenda: boolean,
+): ReportDeck {
+  // Sections without slides are left out of the agenda.
+  const used = content.filter(([, slides]) => slides.length > 0);
   // Page numbers: the cover, one agenda (or one per section), then each section's slides.
   const sections: ReportDeck['sections'] = [];
-  let page = repeat ? 1 : 2;
-  for (const s of used) {
-    if (repeat) page += 1;
-    sections.push({ section: s, page: page + 1 });
-    page += content[s].length;
+  let page = repeatAgenda ? 1 : 2;
+  for (const [section, slides] of used) {
+    if (repeatAgenda) page += 1;
+    sections.push({ section, page: page + 1 });
+    page += slides.length;
   }
   const slides: Slide[] = [coverSlide(ctx, m)];
-  if (!repeat) slides.push(agendaSlide(ctx, sections, undefined));
-  for (const s of used) {
-    if (repeat) slides.push(agendaSlide(ctx, sections, s));
-    slides.push(...content[s]);
+  if (!repeatAgenda) slides.push(agendaSlide(ctx, sections, undefined));
+  for (const [section, own] of used) {
+    if (repeatAgenda) slides.push(agendaSlide(ctx, sections, section));
+    slides.push(...own);
   }
   slides.push(...closingSlide(ctx));
   slides.forEach((slide, i) => {
@@ -593,5 +687,5 @@ export function buildReportDeck(
       slide.warnings.push('Some text is too long for the slide and ends with “…”. Shorten it.');
     }
   });
-  return { slides, sections, theme };
+  return { slides, sections, theme: ctx.theme };
 }

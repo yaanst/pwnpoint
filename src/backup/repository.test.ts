@@ -11,12 +11,23 @@ import {
 } from '../findings/repository';
 import { createRecommendation, listRecommendations } from '../recommendations/repository';
 import { findingStep } from '../scenarios/model';
-import { createScenario, listScenarios, saveScenario } from '../scenarios/repository';
+import {
+  createScenario,
+  deleteScenario,
+  listScenarios,
+  saveScenario,
+} from '../scenarios/repository';
 import { DEFAULT_THEME } from '../slides/theme';
 import { loadTheme, saveTheme } from '../slides/themeStore';
 import { Vault } from '../storage/vault';
 import { buildMissionFile, openMissionFile } from './mission';
-import { collectMission, existingProjects, missionCounts, restoreMission } from './repository';
+import {
+  collectMission,
+  existingProjects,
+  mergeIntoAudit,
+  missionCounts,
+  restoreMission,
+} from './repository';
 import { fakeReencode, TINY_PNG } from './testing';
 
 /** The first item, or a test failure. */
@@ -204,5 +215,96 @@ describe('backup repository', () => {
     const theme = await loadTheme(target);
     expect(theme.name).toBe('ACME');
     expect(theme.logo?.bytes).toEqual(TINY_PNG);
+  });
+});
+
+describe('merging a file into an audit', () => {
+  it('brings in a colleague’s work and keeps both sides’ own', async () => {
+    const vault = await readyVault();
+    const { p, f, s } = await seed(vault);
+    const sent = first((await roundTrip(vault, { projectId: p.id })).projects);
+    // Here: a new vulnerability, and the scenario is deleted. In the file: a longer title and one
+    // more image.
+    await createFinding(vault, p.id);
+    await deleteScenario(vault, s.id);
+    const theirs = {
+      ...sent,
+      findings: sent.findings.map((x) => ({
+        ...x,
+        title: 'Blind SQLi',
+        updatedAt: Date.now() + 9,
+      })),
+      evidence: [
+        ...sent.evidence,
+        { meta: { ...first(sent.evidence).meta, id: 'more', order: 1 }, bytes: TINY_PNG },
+      ],
+    };
+    const outcome = await mergeIntoAudit(vault, p.id, theirs, { reencode: fakeReencode });
+    expect(outcome.images.added).toBe(1);
+    const findings = await listFindings(vault, p.id);
+    expect(findings.map((x) => x.title).sort()).toEqual(['', 'Blind SQLi']);
+    expect(await listEvidence(vault, f.id)).toHaveLength(2);
+    expect(await listScenarios(vault, p.id)).toEqual([]);
+    vault.close();
+  });
+
+  it('writes nothing when an image of the file is bad', async () => {
+    const vault = await readyVault();
+    const { p } = await seed(vault);
+    const file = first((await roundTrip(vault, { projectId: p.id })).projects);
+    const bad = {
+      ...file,
+      findings: file.findings.map((x) => ({ ...x, title: 'New', updatedAt: Date.now() + 9 })),
+      evidence: [{ ...first(file.evidence), meta: { ...first(file.evidence).meta, id: 'bad' } }],
+    };
+    const reencode = () => Promise.reject(new Error('bad image'));
+    await expect(mergeIntoAudit(vault, p.id, bad, { reencode })).rejects.toThrow('bad image');
+    expect(first(await listFindings(vault, p.id)).title).toBe('SQL injection');
+    vault.close();
+  });
+
+  it('gives fresh ids to another audit’s records that this browser already has', async () => {
+    const vault = await readyVault();
+    const { p } = await seed(vault);
+    const other = await createProject(vault, 'Other');
+    const file = first((await roundTrip(vault, { projectId: p.id })).projects);
+    await mergeIntoAudit(vault, other.id, file, { reencode: fakeReencode });
+    expect(await listFindings(vault, p.id)).toHaveLength(1);
+    expect(await listFindings(vault, other.id)).toHaveLength(1);
+    expect(first(await listRecommendations(vault, other.id)).findingIds).toEqual([
+      first(await listFindings(vault, other.id)).id,
+    ]);
+    vault.close();
+  });
+});
+
+describe('deleting an audit', () => {
+  it('removes everything it holds and nothing else', async () => {
+    const vault = await readyVault();
+    const { p, f } = await seed(vault);
+    const { p: kept } = await seed(vault, 'Kept');
+    await vault.deleteAudit(p.id);
+    expect((await listProjects(vault)).map((x) => x.name)).toEqual(['Kept']);
+    expect(await listFindings(vault, p.id)).toEqual([]);
+    expect(await listEvidence(vault, f.id)).toEqual([]);
+    expect(await listFindings(vault, kept.id)).toHaveLength(1);
+    vault.close();
+  });
+});
+
+describe('file state', () => {
+  it('knows whether an audit changed since it was saved to a file', async () => {
+    const vault = await readyVault();
+    const { p, f } = await seed(vault);
+    expect(await vault.fileState(p.id)).toMatchObject({ changedAt: expect.any(Number) as number });
+    expect((await vault.fileState(p.id)).savedAt).toBeUndefined();
+    await vault.markSaved(p.id);
+    const saved = await vault.fileState(p.id);
+    expect(saved.savedAt).toBeGreaterThanOrEqual(saved.changedAt ?? 0);
+    await new Promise((r) => setTimeout(r, 5));
+    await vault.delete('evidence', first(await listEvidence(vault, f.id)).id);
+    const { changedAt, savedAt } = await vault.fileState(p.id);
+    expect(changedAt).toBeGreaterThan(savedAt ?? 0);
+    vault.close();
   });
 });

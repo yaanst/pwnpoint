@@ -33,8 +33,9 @@ export type StorageMode = 'encrypted' | 'plain';
 
 export interface PwnPointDB extends DBSchema {
   meta: {
-    key: 'mode' | 'keyring';
-    value: StorageMode | Keyring;
+    /** `changed:` and `saved:` + audit id: times of the last change and of the last file. */
+    key: 'mode' | 'keyring' | `changed:${string}` | `saved:${string}`;
+    value: StorageMode | Keyring | number;
   };
   projects: { key: string; value: StoredRecord };
   findings: { key: string; value: StoredRecord; indexes: { projectId: string } };

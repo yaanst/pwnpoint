@@ -553,3 +553,73 @@ export function templateSheets(): TestSheet[] {
     { name: 'Categories', rows: [['Risk management'], ['ID', 'Categories'], [1, 'Governance']] },
   ];
 }
+
+/** A made-up Nessus export: three plugins over two hosts of the documentation network. */
+export const NESSUS_SAMPLE = `<?xml version="1.0" ?>
+<NessusClientData_v2>
+<Policy><policyName>Basic</policyName></Policy>
+<Report name="Internal" xmlns:cm="http://www.nessus.org/cm">
+<ReportHost name="192.0.2.10"><HostProperties><tag name="host-ip">192.0.2.10</tag></HostProperties>
+<ReportItem port="0" svc_name="general" protocol="tcp" severity="0" pluginID="10180" pluginName="Ping Test" pluginFamily="Port scanners">
+<description>The host answers.</description><solution>n/a</solution><risk_factor>None</risk_factor>
+</ReportItem>
+<ReportItem port="8080" svc_name="www" protocol="tcp" severity="4" pluginID="900001" pluginName="Example Server &lt; 2.4.9 RCE" pluginFamily="Web Servers">
+<cve>CVE-2099-0001</cve>
+<cvss3_vector>CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H</cvss3_vector>
+<description>The remote server is older than 2.4.9 &amp; lets
+anyone run code.</description>
+<see_also>https://vendor.example/advisory</see_also>
+<solution>Upgrade to version 2.4.9 or later.</solution>
+<plugin_output>Installed version : 2.4.1</plugin_output>
+</ReportItem>
+<ReportItem port="443" svc_name="www" protocol="tcp" severity="2" pluginID="900002" pluginName="TLS Version 1.0 Detected" pluginFamily="Service detection">
+<cvss_base_score>5.0</cvss_base_score>
+<description>The service accepts TLS 1.0.</description>
+<solution>Enable TLS 1.2 and 1.3, and disable TLS 1.0.</solution>
+</ReportItem>
+</ReportHost>
+<ReportHost name="192.0.2.11">
+<ReportItem port="443" svc_name="www" protocol="tcp" severity="2" pluginID="900002" pluginName="TLS Version 1.0 Detected" pluginFamily="Service detection">
+<description>The service accepts TLS 1.0.</description>
+<plugin_output>TLSv1 is enabled</plugin_output>
+</ReportItem>
+</ReportHost>
+</Report>
+</NessusClientData_v2>`;
+
+const burpIssue = (o: {
+  type: string;
+  name: string;
+  severity: string;
+  location: string;
+  extra?: string;
+}) => `<issue>
+<serialNumber>1</serialNumber><type>${o.type}</type><name><![CDATA[${o.name}]]></name>
+<host ip="192.0.2.20">https://shop.example</host><path><![CDATA[/x]]></path>
+<location><![CDATA[${o.location}]]></location>
+<severity>${o.severity}</severity><confidence>Certain</confidence>${o.extra ?? ''}
+</issue>`;
+
+/** A made-up Burp Suite export, with the document type the real ones declare. */
+export const BURP_SAMPLE = `<?xml version="1.0"?>
+<!DOCTYPE issues [
+<!ELEMENT issues (issue*)>
+<!ATTLIST issues burpVersion CDATA "">
+<!ELEMENT issue (serialNumber, type, name)>
+]>
+<issues burpVersion="2099.1" exportTime="Mon Jan 01 00:00:00 UTC 2099">
+${burpIssue({ type: '5243392', name: 'Cookie without HttpOnly flag set', severity: 'Low', location: '/' })}
+${burpIssue({
+  type: '1049088',
+  name: 'SQL injection',
+  severity: 'High',
+  location: '/login [user parameter]',
+  extra: `<issueBackground><![CDATA[<p>User input is put in a query.</p>]]></issueBackground>
+<remediationBackground><![CDATA[<p>Use <b>parameterized queries</b> everywhere.</p>]]></remediationBackground>
+<references><![CDATA[<ul><li><a href="https://portswigger.example/sql">SQL</a></li></ul>]]></references>
+<vulnerabilityClassifications><![CDATA[<ul><li><a href="https://cwe.example/89">CWE-89: SQL Injection</a></li></ul>]]></vulnerabilityClassifications>
+<issueDetail><![CDATA[The <b>user</b> parameter appears to be vulnerable.]]></issueDetail>`,
+})}
+${burpIssue({ type: '1049088', name: 'SQL injection', severity: 'High', location: '/search [q parameter]' })}
+${burpIssue({ type: '7', name: 'Not a problem', severity: 'False positive', location: '/' })}
+</issues>`;

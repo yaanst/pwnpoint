@@ -1,4 +1,5 @@
 import { DATE } from '../report/mission';
+import { localToday } from '../util/today';
 import {
   type Finding,
   type Retest,
@@ -6,6 +7,7 @@ import {
   RETEST_RESULTS,
   type RetestResult,
 } from './model';
+import { TextArea } from '../ui/textLang';
 
 /** Outcome of the retest, once the client has worked on the fix. Hidden until one is set. */
 export function RetestFields(props: {
@@ -28,7 +30,7 @@ export function RetestFields(props: {
             props.onChange((prev) => {
               const { retest: old, ...rest } = prev;
               if (!result) return rest;
-              return { ...rest, retest: { date: '', note: '', ...old, result } };
+              return { ...rest, retest: { date: localToday(), note: '', ...old, result } };
             });
           }}
         >
@@ -40,7 +42,8 @@ export function RetestFields(props: {
           ))}
         </select>
         <p class="hint" id="f-retest-hint">
-          Shown in the report next to the original severity, which stays as it was.
+          Shown in the report next to the original severity, which stays as it was. Once a
+          vulnerability is retested, the Report page also has a retest report.
         </p>
       </div>
       {retest && (
@@ -60,12 +63,17 @@ export function RetestFields(props: {
           </div>
           <div class="field">
             <label for="f-retest-note">What was checked</label>
-            <textarea
+            <TextArea
               id="f-retest-note"
+              aria-describedby="f-retest-note-hint"
               rows={2}
               value={retest.note}
               onInput={(e) => patch({ note: e.currentTarget.value })}
             />
+            <p class="hint" id="f-retest-note-hint">
+              For screenshots of the retest, tick “Taken at the retest” under each of them in
+              Evidence.
+            </p>
           </div>
         </>
       )}

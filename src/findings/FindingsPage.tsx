@@ -14,7 +14,9 @@ import { findingHref } from '../ui/router';
 import { allCategories, type Category } from './categories';
 import { CategoriesDialog } from './CategoriesDialog';
 import { DeleteFindingDialog } from './DeleteFindingDialog';
+import { ImportScanButton } from '../import/ScanDialog';
 import { whenSaved } from './pendingSaves';
+import { localToday } from '../util/today';
 import {
   findingCvss,
   filterFindings,
@@ -25,6 +27,8 @@ import {
   type FindingStatus,
   NO_CATEGORY,
   RETEST_LABELS,
+  RETEST_RESULTS,
+  type RetestResult,
   type SeverityView,
   severityLabel,
   SEVERITY_VIEWS,
@@ -133,6 +137,21 @@ export function FindingsPage({ vault }: { vault: Vault }) {
     );
   };
 
+  /** Records the same retest result for every picked vulnerability. Notes and dates are kept. */
+  const bulkRetest = async (result: RetestResult) => {
+    for (const { id } of picked) {
+      const f = await getFinding(vault, id);
+      if (!f) continue;
+      const retest = { date: localToday(), note: '', ...f.retest, result };
+      await saveFinding(vault, { ...f, retest });
+    }
+    await reload();
+    setSelected(new Set());
+    setMessage(
+      `Retest of ${plural(picked.length, 'vulnerability', 'vulnerabilities')}: ${RETEST_LABELS[result]}.`,
+    );
+  };
+
   return (
     <section aria-labelledby="findings-title">
       <PageHeader
@@ -151,6 +170,11 @@ export function FindingsPage({ vault }: { vault: Vault }) {
             <button type="button" onClick={() => setPickLibrary(true)}>
               From the library…
             </button>
+            <ImportScanButton
+              vault={vault}
+              project={project}
+              onImported={(text) => void reload().then(() => setMessage(text))}
+            />
             <div class="split-button">
               <button type="button" class="primary" onClick={() => void addFinding('')}>
                 + New vulnerability
@@ -175,8 +199,8 @@ export function FindingsPage({ vault }: { vault: Vault }) {
         <EmptyState title="No vulnerabilities in this audit yet">
           <p>
             Add the first one with <strong>+ New vulnerability</strong>, or start from a write-up
-            saved in the library. Paste screenshots with Ctrl/Cmd+V: their metadata is removed and
-            you can redact them.
+            saved in the library, or from a Nessus or Burp Suite file. Paste screenshots with
+            Ctrl/Cmd+V: their metadata is removed and you can redact them.
           </p>
         </EmptyState>
       ) : (
@@ -203,6 +227,21 @@ export function FindingsPage({ vault }: { vault: Vault }) {
               <button type="button" class="small" onClick={() => void bulkStatus('draft')}>
                 Back to draft
               </button>
+              <select
+                aria-label="Retest result"
+                value=""
+                onChange={(e) => {
+                  const result = e.currentTarget.value as RetestResult | '';
+                  if (result) void bulkRetest(result);
+                }}
+              >
+                <option value="">Retest result…</option>
+                {RETEST_RESULTS.map((r) => (
+                  <option key={r} value={r}>
+                    {RETEST_LABELS[r]}
+                  </option>
+                ))}
+              </select>
               <button type="button" class="small danger" onClick={() => setBulkDelete(true)}>
                 Delete…
               </button>

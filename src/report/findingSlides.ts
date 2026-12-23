@@ -5,6 +5,7 @@ import {
   findingSeverity,
   type Project,
   type Retest,
+  type RetestResult,
   SEVERITY_VIEWS,
 } from '../findings/model';
 import type { Recommendation } from '../recommendations/model';
@@ -25,12 +26,14 @@ import {
   CONTENT_BOTTOM,
   CONTENT_TOP,
   CONTENT_W,
+  countTiles,
   type Ctx,
   fitTable,
   headRow,
   MARGIN,
   para,
   table,
+  TILE_H,
 } from './draw';
 import { type Box, blocksHeight, fillColumn, fillWidth, type TextBlock } from './flow';
 import { reportRecommendationRows } from './labels';
@@ -43,6 +46,7 @@ import type { SlideBody } from './sections';
 export const MAX_FINDING_IMAGES = 4;
 /** Shown when the slide has nothing but its table. */
 export const NO_TEXT_WARNING = 'This vulnerability has no description yet.';
+export const NO_NOTE_WARNING = 'The retest does not say what was checked.';
 export const UNRATED_WARNING = 'This vulnerability has no CVSS score yet.';
 
 /** Width of the text column when there is evidence next to it. */
@@ -68,30 +72,36 @@ function vectorLetters(f: Finding, environmental: boolean): { key: string; value
   return order.map((key) => ({ key, value: modified[key] ?? f.cvss[key] }));
 }
 
-function severityCell(ctx: Ctx, f: Finding): Cell {
+export function severityCell(ctx: Ctx, f: Finding): Cell {
   const view = findingSeverity(f);
   const c = severityColours(ctx.theme, view);
   const text = severityText(ctx.theme.language, view);
   return { text, fill: c.bg, color: c.fg, align: 'center', bold: true };
 }
 
-function retestCell(ctx: Ctx, retest: Retest | undefined): Cell {
-  if (!retest) return { text: '–', align: 'center' };
+export function resultColours(ctx: Ctx, result: RetestResult): { bg: string; fg: string } {
   const { Low, Medium, High } = ctx.theme.severity;
-  const c = {
+  return {
     fixed: Low,
     partial: Medium,
     'not-fixed': High,
     'not-tested': { bg: ctx.theme.colors.muted, fg: '#ffffff' },
-  }[retest.result];
+  }[result];
+}
+
+export function resultCell(ctx: Ctx, result: RetestResult): Cell {
+  const c = resultColours(ctx, result);
   return {
-    text: ctx.L.retest.results[retest.result],
+    text: ctx.L.retest.results[result],
     fill: c.bg,
     color: c.fg,
     align: 'center',
     bold: true,
   };
 }
+
+const retestCell = (ctx: Ctx, retest: Retest | undefined): Cell =>
+  retest ? resultCell(ctx, retest.result) : { text: '–', align: 'center' };
 
 /** The strip under the title: vector, score, severity and retest result. */
 function cvssStrip(ctx: Ctx, f: Finding) {
@@ -130,8 +140,11 @@ function cvssStrip(ctx: Ctx, f: Finding) {
   });
 }
 
-/** The vulnerability's text, in reading order. A description alone goes without a heading. */
-function textBlocks(ctx: Ctx, f: Finding): TextBlock[] {
+/**
+ * The vulnerability's text, in reading order. A description alone goes without a heading. The
+ * retest report says what was checked: the rest is in the audit report.
+ */
+function textBlocks(ctx: Ctx, f: Finding, retest: boolean): TextBlock[] {
   const S = LABELS[ctx.theme.language];
   const lang = ctx.theme.language;
   const list = (items: string[], mark: (i: number) => string): Paragraph[] =>
@@ -150,7 +163,23 @@ function textBlocks(ctx: Ctx, f: Finding): TextBlock[] {
   const add = (label: string, role: string, paragraphs: Paragraph[]) => {
     if (paragraphs.length) blocks.push({ label, role, paragraphs });
   };
+  const addRetest = () => {
+    if (!f.retest) return;
+    const date = formatDateRange(f.retest.date, f.retest.date, lang);
+    const note = toParagraphs(f.retest.note);
+    if (date || note.length) {
+      blocks.push({
+        label: date ? ctx.L.retest.on(date) : ctx.L.retest.title,
+        role: 'section',
+        paragraphs: note.length ? note : [para(ctx.L.retest.results[f.retest.result])],
+      });
+    }
+  };
   add(S.assets, 'section', compact(f.assets));
+  if (retest) {
+    addRetest();
+    return blocks;
+  }
   add(S.description, 'description', toParagraphs(f.description));
   add(S.impact, 'section', toParagraphs(f.impact));
   add(
@@ -171,17 +200,7 @@ function textBlocks(ctx: Ctx, f: Finding): TextBlock[] {
       ...more,
     ]);
   }
-  if (f.retest) {
-    const date = formatDateRange(f.retest.date, f.retest.date, lang);
-    const note = toParagraphs(f.retest.note);
-    if (date || note.length) {
-      blocks.push({
-        label: date ? ctx.L.retest.on(date) : ctx.L.retest.title,
-        role: 'section',
-        paragraphs: note.length ? note : [para(ctx.L.retest.results[f.retest.result])],
-      });
-    }
-  }
+  addRetest();
   add(S.references, 'section', compact(f.references));
   const [only] = blocks;
   if (blocks.length === 1 && only?.role === 'description') delete only.label;
@@ -284,19 +303,26 @@ function evidenceElements(ctx: Ctx, f: Finding, evidence: EvidenceRef[], box: Bo
   return { elements, warnings, bottom };
 }
 
-/** One vulnerability: as many slides as its text and its recommendations need. */
+/**
+ * One vulnerability: as many slides as its text and its recommendations need. With `retest`,
+ * only what the retest adds: its result, what was checked and the screenshots taken then.
+ */
 export function findingSlides(
   ctx: Ctx,
-  f: Finding,
-  evidence: EvidenceRef[],
+  finding: Finding,
+  allEvidence: EvidenceRef[],
   recs: Recommendation[],
   project: Project,
+  retest = false,
 ): SlideBody[] {
+  const { evidenceCaption, ...bare } = finding;
+  const f: Finding = retest || !evidenceCaption ? bare : { ...bare, evidenceCaption };
+  const evidence = allEvidence.filter((e) => !!e.retest === retest);
   const L = ctx.L.vulns;
   const title = `${findingRef(f)} – ${f.title.trim() || LABELS[ctx.theme.language].untitled}`;
   const strip = cvssStrip(ctx, f);
   const top = strip.bottom + 0.2;
-  let blocks = textBlocks(ctx, f);
+  let blocks = textBlocks(ctx, f, retest);
 
   const widths = recommendationWidths(CONTENT_W);
   const head = [headRow(ctx, [L.reference, L.category, L.recommendation, L.description])];
@@ -305,7 +331,9 @@ export function findingSlides(
 
   const warnings: string[] = [];
   if (findingSeverity(f) === 'NotRated') warnings.push(UNRATED_WARNING);
-  if (!f.description.trim()) warnings.push(NO_TEXT_WARNING);
+  if (retest) {
+    if (!f.retest?.note.trim()) warnings.push(NO_NOTE_WARNING);
+  } else if (!f.description.trim()) warnings.push(NO_TEXT_WARNING);
 
   const bodies: SlideBody[] = [];
   /** Adds a slide whose text ends at `bottom`: the table goes right under it when there is room. */
@@ -365,42 +393,17 @@ export function findingSlides(
 export function findingsOverview(ctx: Ctx, findings: Finding[]): SlideBody[] {
   if (!findings.length) return [];
   const L = ctx.L.vulns;
-  const elements: SlideElement[] = [];
   const views = SEVERITY_VIEWS.filter(
     (v) => v !== 'NotRated' || findings.some((f) => findingSeverity(f) === v),
   );
-  const gap = 0.15;
-  const w = (CONTENT_W - gap * (views.length - 1)) / views.length;
-  const h = 0.62;
-  views.forEach((v, i) => {
-    const count = findings.filter((f) => findingSeverity(f) === v).length;
-    const c = count
-      ? severityColours(ctx.theme, v)
-      : { bg: ctx.style.light, fg: ctx.theme.colors.muted };
-    const x = MARGIN + i * (w + gap);
-    const text = (value: string, role: string, x: number, w: number, size: number, right = false) =>
-      textBox(
-        [para(value, true)],
-        {
-          role,
-          x,
-          y: CONTENT_TOP,
-          w,
-          h,
-          sizePt: ctx.pt(size),
-          color: c.fg,
-          align: right ? 'right' : 'left',
-          valign: 'middle',
-          ...ctx.body,
-        },
-        ctx.measure,
-      );
-    elements.push(
-      { kind: 'rect', x, y: CONTENT_TOP, w, h, fill: c.bg },
-      text(severityText(ctx.theme.language, v), 'count-label', x + 0.15, w - 1, 13),
-      text(String(count), 'count', x + w - 0.85, 0.7, 24, true),
-    );
-  });
+  const elements = countTiles(
+    ctx,
+    views.map((v) => ({
+      label: severityText(ctx.theme.language, v),
+      count: findings.filter((f) => findingSeverity(f) === v).length,
+      ...severityColours(ctx.theme, v),
+    })),
+  );
   const retested = findings.some((f) => f.retest);
   const widths = [1.6, CONTENT_W - 1.6 - 1.4 - 1.2 - (retested ? 2 : 0), 1.4, 1.2];
   if (retested) widths.push(2);
@@ -425,7 +428,7 @@ export function findingsOverview(ctx: Ctx, findings: Finding[]): SlideBody[] {
   ]);
   const bodies: SlideBody[] = [];
   while (rows.length) {
-    const y = bodies.length ? CONTENT_TOP : CONTENT_TOP + h + 0.25;
+    const y = bodies.length ? CONTENT_TOP : CONTENT_TOP + TILE_H + 0.25;
     const t = fitTable(ctx, MARGIN, y, widths, head, rows, { split: true });
     bodies.push({
       title: L.overview,
