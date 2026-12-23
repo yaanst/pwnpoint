@@ -1,10 +1,6 @@
-import { flags } from '../../src/flags';
 import { unzipStored } from '../../src/export/zip';
 import { readFileSync } from 'node:fs';
 import { expect, openPage, openWithNewVault, test, createAudit } from './fixtures';
-
-// The feature ships behind the reportDeck flag; these tests run once it is switched on.
-test.skip(!flags.reportDeck, 'reportDeck is off');
 
 test('previews and exports the report deck with the report style', async ({ page }, testInfo) => {
   await openWithNewVault(page);

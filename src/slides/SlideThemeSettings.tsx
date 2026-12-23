@@ -13,7 +13,6 @@ import { SlideSvg } from './SlideSvg';
 import { DEFAULT_THEME, LABELS, safeFontName, type SlideTheme } from './theme';
 import { canvasReencode } from '../backup/files';
 import { reencodeTheme } from '../backup/repository';
-import { isEnabled } from '../flags';
 import { ReportStyleFields } from './ReportStyleFields';
 import { exportTheme, importTheme, loadTheme, saveTheme } from './themeStore';
 import { useSlideImages } from './useSlideImages';
@@ -300,13 +299,11 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
             }}
           />
 
-          {isEnabled('reportDeck') && (
-            <ReportStyleFields
-              theme={theme}
-              onChange={(next) => update(next, true)}
-              onError={(e) => setErrors(e ? [e] : [])}
-            />
-          )}
+          <ReportStyleFields
+            theme={theme}
+            onChange={(next) => update(next, true)}
+            onError={(e) => setErrors(e ? [e] : [])}
+          />
 
           <span class="field-label">Share this template</span>
           <p class="row">

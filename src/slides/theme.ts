@@ -12,7 +12,7 @@ export interface ThemeImage {
   height: number;
 }
 
-/** Look of the full report deck (reportDeck flag). The rest comes from the slide theme. */
+/** Look of the full report deck. The rest comes from the slide theme. */
 export interface ReportStyle {
   /** Titles, table headers, agenda numbers of the current section. */
   primary: string;

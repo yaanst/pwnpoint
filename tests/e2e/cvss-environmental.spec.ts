@@ -1,8 +1,4 @@
-import { flags } from '../../src/flags';
 import { expect, openWithNewVault, test, createAudit } from './fixtures';
-
-// The feature ships behind the cvssAdvanced flag; these tests run once it is switched on.
-test.skip(!flags.cvssAdvanced, 'cvssAdvanced is off');
 
 const ENV_VECTOR = 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H/CR:L/IR:L/AR:L';
 

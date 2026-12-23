@@ -1,6 +1,5 @@
 import type { BaseMetrics, Severity } from '../cvss/cvss31';
 import { type CvssResult, cvssResult, type EnvMetrics } from '../cvss/environmental';
-import { isEnabled } from '../flags';
 import type { MissionDetails } from '../report/mission';
 import type { Category } from './categories';
 import { compareRefs } from './refs';
@@ -170,10 +169,10 @@ export function newFinding(
 
 /**
  * The finding's CVSS score: the base score, or the environmental score when any environmental
- * metric is set (and the cvssAdvanced feature is on).
+ * metric is set.
  */
 export function findingCvss(finding: Pick<Finding, 'cvss' | 'cvssEnv'>): CvssResult {
-  return cvssResult(finding.cvss, isEnabled('cvssAdvanced') ? finding.cvssEnv : undefined);
+  return cvssResult(finding.cvss, finding.cvssEnv);
 }
 
 export function cvssSeverity(finding: Pick<Finding, 'cvss' | 'cvssEnv'>): Severity {

@@ -1,4 +1,3 @@
-import { isEnabled } from '../flags';
 import type { ScenarioStep } from './model';
 
 /**
@@ -7,13 +6,10 @@ import type { ScenarioStep } from './model';
  */
 
 /** For each step, the indices of the steps it leads to, in list order. */
-export function successors(
-  steps: Pick<ScenarioStep, 'id' | 'next'>[],
-  branches = isEnabled('scenarioBranches'),
-): number[][] {
+export function successors(steps: Pick<ScenarioStep, 'id' | 'next'>[]): number[][] {
   const index = new Map(steps.map((s, i) => [s.id, i]));
   return steps.map((s, i) => {
-    if (!branches || s.next === undefined) return i + 1 < steps.length ? [i + 1] : [];
+    if (s.next === undefined) return i + 1 < steps.length ? [i + 1] : [];
     const out = s.next
       .map((id) => index.get(id))
       .filter((j): j is number => j !== undefined && j > i);

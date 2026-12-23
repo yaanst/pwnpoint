@@ -65,7 +65,7 @@ when behaviour changes.
 
 ## Layout
 
-- `src/flags.ts`: feature flags.
+- `src/flags.ts`: feature flags (none in use now).
 - `tools/single-file.ts`: build plugin that inlines all JS/CSS and injects the hash-based CSP.
 - `tests/e2e/fixtures.ts`: the local-only guard. Every e2e test fails if a request leaves the
   device, a CSP violation fires or a page error occurs. Always import `test` from there.
@@ -73,7 +73,7 @@ when behaviour changes.
   app code in `src/` with `tsconfig.json` (no Node types).
 - `src/cvss/`: pure CVSS 3.1 module (`cvss31.ts`), FIRST definitions and the calculator UI.
   `environmental.ts`: environmental metrics and score (spec 7.3), full vector parse/write (temporal
-  metrics refused), behind the `cvssAdvanced` flag. A finding's score always comes from
+  metrics refused). A finding's score always comes from
   `findingCvss()` (`findings/model.ts`): base by default, environmental once any metric is set.
 - **Design ("Route")**: nodes joined by a line (logo, sidebar, scenario steps). One accent (plum); amber =
   to do, red = error or deletion, green = done; severity colours only for severities. Every page starts
@@ -133,7 +133,7 @@ when behaviour changes.
   slides, branches that do not fit become a numbered list),
   repository, `ScenarioEditor.tsx`, `StepList.tsx` (drag, buttons, Alt+arrows), `FindingPicker.tsx`
   (combobox), `ScenarioPreview.tsx` (its slides in the report). Routes `#/scenarios`, `#/scenarios/<id>`.
-  Branching (`scenarioBranches` flag): `graph.ts` (pure: `step.next` links, forward only so no loops;
+  Branching: `graph.ts` (pure: `step.next` links, forward only so no loops;
   no link = the next step, empty = the goal; columns by longest path, `canBypass` for chain
   breakers). The graph is drawn on one slide left to right; links that skip columns go round.
   Rating: `rating.ts` (pure: 5-level exploitability and impact, severity matrix, suggestion from the
@@ -145,8 +145,7 @@ when behaviour changes.
   editor). Routes `#/recommendations`, `#/recommendations/<id>`. IndexedDB store added by migration 1 → 2.
 - `src/report/`: `mission.ts` (pure: `Project.mission` details, security status from the worst rated
   scenario, executive sentence, date range EN/FR, missing items), `repository.ts` (`saveMission`
-  re-reads the project), `ReportPage.tsx` (route `#/report`). Full report deck (`reportDeck` flag,
-  on): `deck.ts` `buildReportDeck` (pure) is the only slide source: every preview and export is a
+  re-reads the project), `ReportPage.tsx` (route `#/report`). Full report deck: `deck.ts` `buildReportDeck` (pure) is the only slide source: every preview and export is a
   filtered view of it (`slidesOf(deck, kind, id)`). `findingSlides.ts`, `scenarioSlides.ts`,
   `sections.ts` (matrix, action plan), `flow.ts` (text blocks continued over columns and slides), `draw.ts`
   (header, footer, tables), `labels.ts` (EN/FR). `useReportDeck.ts` (loads the audit, swaps in the record
