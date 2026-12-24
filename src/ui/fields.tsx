@@ -23,6 +23,9 @@ interface TextProps {
   labelHidden?: boolean;
 }
 
+const FORMATTING =
+  'Formatting: **bold**, `code`, lines starting with "- " for bullets. For a request or a script, put ``` on the line before and the line after.';
+
 /** Markdown-lite text area with an Edit / Preview switch. */
 export function RichTextField({
   id,
@@ -64,7 +67,7 @@ export function RichTextField({
         />
       )}
       <p class="hint" id={`${id}-hint`}>
-        {hint ?? 'Formatting: **bold**, `code`, lines starting with "- " for bullets.'}
+        {hint ?? FORMATTING}
       </p>
     </div>
   );
@@ -124,7 +127,7 @@ export function StepsField(props: {
         {steps.map((step, i) => (
           <li key={i}>
             <TextArea
-              rows={2}
+              rows={Math.min(12, Math.max(2, step.split('\n').length))}
               aria-label={`Step ${i + 1}`}
               value={step}
               onInput={(e) => set(steps.map((s, j) => (j === i ? e.currentTarget.value : s)))}
@@ -163,6 +166,7 @@ export function StepsField(props: {
       <button type="button" class="small" onClick={() => set([...steps, ''])}>
         + Add step
       </button>
+      {steps.length > 0 && <p class="hint">{FORMATTING}</p>}
     </fieldset>
   );
 }

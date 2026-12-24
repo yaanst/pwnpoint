@@ -80,6 +80,10 @@ exports as XML, and adds the ones you tick to the current audit:
   it off asks first, then empties it, so a field that is off is never on the slide.
 - **Several at once:** tick vulnerabilities in the list to validate them, put them back to
   draft, record the same retest result or delete them. Those without a title or a score are not validated, and are named.
+- **Formatting:** `**bold**`, `` `code` ``, and lines starting with `- ` for bullets. For a request, a
+  script or a tool's output, put ` ``` ` on the line before and on the line after: slides, PowerPoint
+  and Markdown then show it in the monospaced font exactly as typed, with its indents and empty lines,
+  over several slides if needed. Lines too wide for the slide are wrapped.
 - **Review:** ← and → at the top of the editor go through the vulnerabilities in report order.
 - **Retest:** record the result (fixed, partially fixed, not fixed, not retested), its date and
   what was checked. The report shows it next to the original severity, which does not change. Tick

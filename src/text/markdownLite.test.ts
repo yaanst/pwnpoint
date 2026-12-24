@@ -81,3 +81,33 @@ describe('plain text', () => {
     expect(toPlainText(parseMarkdownLite('Intro\n- a\n- **b**'))).toBe('Intro\n\n• a\n• b');
   });
 });
+
+describe('code blocks', () => {
+  const request = 'POST /a HTTP/1.1\nHost: x\n\n  {"a": "**1**"}\n- --flag';
+
+  it('keeps every character between the fences', () => {
+    expect(parseMarkdownLite(`Send:\n\`\`\`http\n${request}\n\`\`\`\nThen wait`)).toEqual([
+      { type: 'paragraph', lines: [[t('Send:')]] },
+      { type: 'code', lines: request.split('\n') },
+      { type: 'paragraph', lines: [[t('Then wait')]] },
+    ]);
+  });
+
+  it('goes on to the end when it is not closed, and needs as many marks to close', () => {
+    expect(parseMarkdownLite('```\na\n\n')).toEqual([{ type: 'code', lines: ['a'] }]);
+    expect(parseMarkdownLite('````\n```\nb\n````')).toEqual([
+      { type: 'code', lines: ['```', 'b'] },
+    ]);
+  });
+
+  it('is not started by backticks inside a line, and leaves out an empty block', () => {
+    expect(parseMarkdownLite('Run ```ls``` now')).toMatchObject([{ type: 'paragraph' }]);
+    expect(parseMarkdownLite('```\n\n```')).toEqual([]);
+  });
+
+  it('drops the indent of the fence, not the one of the code', () => {
+    expect(parseMarkdownLite('  ```\n  if x:\n    y\n  ```')).toEqual([
+      { type: 'code', lines: ['if x:', '  y'] },
+    ]);
+  });
+});

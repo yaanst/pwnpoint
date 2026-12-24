@@ -102,8 +102,9 @@ when behaviour changes.
   `fileState` / `markSaved`: whether an audit changed since it was last saved to a file.
 - `src/storage/VaultGate.tsx`: first-run setup, unlock screen; renders the app only when ready.
   e2e tests start with `openWithNewVault(page)` from the fixtures.
-- `src/text/markdownLite.ts`: the only free-text formatting (bold, code, bullets) → a tree, never
-  HTML. Render it with `<MarkdownLite>`. ESLint bans `dangerouslySetInnerHTML`, `innerHTML` & co.
+- `src/text/markdownLite.ts`: the only free-text formatting (bold, code, bullets, fenced code blocks) → a tree, never
+  HTML. In the slide model a line of a code block is a `Paragraph` with `code`: spaces kept, empty lines too.
+  Render it with `<MarkdownLite>`. ESLint bans `dangerouslySetInnerHTML`, `innerHTML` & co.
 - `src/findings/`: finding model (`VLN.NN` / `VLN.NET.NN` refs via `findingRef(finding)`, effective
   severity, filters) and repository on the vault. Numbers come from per-project counters, one per
   category (`categories.ts`: built-in codes + `Project.categories`), and are never reused.

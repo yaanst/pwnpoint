@@ -35,6 +35,28 @@ describe('cell', () => {
   });
 });
 
+describe('code blocks', () => {
+  const code = '```\nGET / HTTP/1.1\n\n  a|b\\c\n```';
+
+  it('are kept in steps and notes, inside their item', () => {
+    const text = findingMarkdown(
+      {
+        ...finding(),
+        steps: [`Send\n${code}`],
+        retest: { result: 'fixed', date: '', note: `Sent again:\n${code}` },
+      },
+      [],
+      'en',
+    );
+    expect(text).toContain('1. Send\n   ```\n   GET / HTTP/1.1\n\n     a|b\\c\n   ```');
+    expect(text).toContain(`**Retest:** Fixed.\n\nSent again:\n${code}`);
+  });
+
+  it('become lines of inline code in a table', () => {
+    expect(cell(`Set\n${code}`)).toBe('Set<br>`GET / HTTP/1.1`<br>`  a\\|b\\c`');
+  });
+});
+
 describe('findingMarkdown', () => {
   it('writes every section in order, keeping Markdown-lite as is', () => {
     const recs = [

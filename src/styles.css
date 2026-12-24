@@ -1509,6 +1509,11 @@ th[aria-sort] .sort-mark {
   inset: 0;
 }
 
+/* Indents of code, as in the exports. */
+.slide-svg text {
+  white-space: pre;
+}
+
 .report-rail .slide-svg {
   border: 1px solid var(--border);
 }
@@ -2087,6 +2092,20 @@ input[type='color'] {
   background: var(--sunken);
   padding: 0.05em 0.3em;
   border-radius: 4px;
+}
+
+.md-lite pre {
+  margin: 0 0 0.6em;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.4rem 0.6rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.md-lite pre code {
+  background: none;
+  padding: 0;
 }
 
 /* Evidence */

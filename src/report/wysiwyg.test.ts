@@ -68,7 +68,12 @@ function stress(language: 'en' | 'fr'): ReportInput {
       retest: { result: 'partial', date: '2026-11-02', note: long(20, 'retest') },
     }),
     finding('b', 2, { evidenceCaption: long(30, 'group') }),
-    finding('c', 3, { description: '' }),
+    finding('c', 3, {
+      description: '',
+      steps: [
+        `Send\n\`\`\`\n${Array.from({ length: 70 }, (_, i) => (i % 9 ? `${' '.repeat(i % 7)}X-${i}: ${'v'.repeat(i * 5)}` : '')).join('\n')}\n\`\`\``,
+      ],
+    }),
     finding('d', 4, { status: 'draft' }),
   ];
   const steps = Array.from({ length: 20 }, (_, i) =>

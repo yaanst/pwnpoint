@@ -152,7 +152,8 @@ function textBlocks(ctx: Ctx, f: Finding, retest: boolean): TextBlock[] {
     items
       .map((t) => t.trim())
       .filter(Boolean)
-      .flatMap((t, i) => toParagraphs(`${mark(i)}${t}`));
+      // A step that starts with a code block has its number on the line above.
+      .flatMap((t, i) => toParagraphs(`${mark(i)}${t.startsWith('```') ? '\n' : ''}${t}`));
   // Short items share a line, so that the recommendations keep their place under the text.
   const compact = (items: string[]): Paragraph[] => {
     const short = items.map((t) => t.trim()).filter(Boolean);
@@ -196,8 +197,8 @@ function textBlocks(ctx: Ctx, f: Finding, retest: boolean): TextBlock[] {
     const [first, ...more] = toParagraphs(o.justification);
     const lead = { text: `${change}. `, bold: true };
     add(S.overrideReason, 'section', [
-      first && !first.bullet ? { runs: [lead, ...first.runs] } : { runs: [lead] },
-      ...(first?.bullet ? [first] : []),
+      first && !first.bullet && !first.code ? { runs: [lead, ...first.runs] } : { runs: [lead] },
+      ...(first?.bullet || first?.code ? [first] : []),
       ...more,
     ]);
   }

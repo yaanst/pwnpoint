@@ -3,6 +3,7 @@
  *
  *   **bold**   `inline code`   "- item" or "* item" bullet lines   blank line = new paragraph
  *   A backslash escapes a marker: \* \` \\
+ *   Lines between two lines of three backticks are a code block: kept exactly as typed.
  *
  * The parser returns a small tree, never HTML. Renderers (screen, PPTX, PNG, Markdown export)
  * walk the tree, and the screen renderer only creates text nodes and fixed elements, so user
@@ -17,15 +18,67 @@ export type Inline =
 /** One visual line: a sequence of inline runs. */
 export type Line = Inline[];
 
-export type Block = { type: 'paragraph'; lines: Line[] } | { type: 'list'; items: Line[] };
+export type Block =
+  | { type: 'paragraph'; lines: Line[] }
+  | { type: 'list'; items: Line[] }
+  | { type: 'code'; lines: string[] };
 
 const BULLET = /^\s*[-*]\s+/;
 
+/** Three backticks or more, alone on their line or followed by a language name. */
+const FENCE = /^(\s*)(`{3,})[^`]*$/;
+
+export type Segment = { type: 'text'; text: string } | { type: 'code'; lines: string[] };
+
+/**
+ * Text and code blocks, in order. As in Markdown, a block is closed by at least as many backticks
+ * as opened it, and one that is never closed goes on to the end.
+ */
+export function splitCode(source: string): Segment[] {
+  const out: Segment[] = [];
+  let text: string[] = [];
+  let code: { fence: number; indent: number; lines: string[] } | null = null;
+  const endText = () => {
+    if (text.some((l) => l.trim())) out.push({ type: 'text', text: text.join('\n') });
+    text = [];
+  };
+  const endCode = () => {
+    const lines = code?.lines ?? [];
+    // Blank lines around the code only take room.
+    while (lines.length && !lines[0]?.trim()) lines.shift();
+    while (lines.length && !lines.at(-1)?.trim()) lines.pop();
+    if (lines.length) out.push({ type: 'code', lines });
+    code = null;
+  };
+  for (const raw of source.replace(/\r\n?/g, '\n').split('\n')) {
+    const mark = FENCE.exec(raw);
+    if (code) {
+      const closes = /^\s*`+\s*$/.test(raw) && (mark?.[2]?.length ?? 0) >= code.fence;
+      if (closes) endCode();
+      // The indent of the opening line is not part of the code.
+      else code.lines.push(raw.replace(new RegExp(`^\\s{0,${code.indent}}`), ''));
+    } else if (mark) {
+      endText();
+      code = { fence: mark[2]?.length ?? 3, indent: mark[1]?.length ?? 0, lines: [] };
+    } else text.push(raw);
+  }
+  if (code) endCode();
+  endText();
+  return out;
+}
+
+export const hasCodeBlock = (source: string): boolean =>
+  splitCode(source).some((s) => s.type === 'code');
+
 export function parseMarkdownLite(source: string): Block[] {
+  return splitCode(source).flatMap((s): Block[] => (s.type === 'code' ? [s] : parseText(s.text)));
+}
+
+function parseText(source: string): Block[] {
   const blocks: Block[] = [];
   let current: Block | null = null;
 
-  for (const raw of source.replace(/\r\n?/g, '\n').split('\n')) {
+  for (const raw of source.split('\n')) {
     if (raw.trim() === '') {
       current = null;
       continue;
@@ -113,9 +166,11 @@ export function inlineToPlain(line: Line): string {
 export function toPlainText(blocks: Block[]): string {
   return blocks
     .map((b) =>
-      b.type === 'list'
-        ? b.items.map((item) => `• ${inlineToPlain(item)}`).join('\n')
-        : b.lines.map(inlineToPlain).join('\n'),
+      b.type === 'code'
+        ? b.lines.join('\n')
+        : b.type === 'list'
+          ? b.items.map((item) => `• ${inlineToPlain(item)}`).join('\n')
+          : b.lines.map(inlineToPlain).join('\n'),
     )
     .join('\n\n');
 }
