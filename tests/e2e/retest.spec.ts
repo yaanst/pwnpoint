@@ -56,7 +56,8 @@ test('a retest gives its own report: results, scenarios and what is left', async
   const files = unzipStored(readFileSync(await download.path()));
   const text = [...files]
     .filter(([name]) => /^ppt\/slides\/slide\d+\.xml$/.test(name))
-    .map(([, data]) => new TextDecoder().decode(data).replace(/<[^>]+>/g, ''))
+    .flatMap(([, data]) => [...new TextDecoder().decode(data).matchAll(/<a:t>([^<]*)<\/a:t>/g)])
+    .map((run) => run[1])
     .join(' ');
   for (const t of ['Retest report', 'One fix is missing.', 'The old password still works.']) {
     expect(text).toContain(t);
