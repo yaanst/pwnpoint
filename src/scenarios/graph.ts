@@ -1,4 +1,3 @@
-import { isEnabled } from '../flags';
 import type { ScenarioStep } from './model';
 
 /**
@@ -7,13 +6,10 @@ import type { ScenarioStep } from './model';
  */
 
 /** For each step, the indices of the steps it leads to, in list order. */
-export function successors(
-  steps: Pick<ScenarioStep, 'id' | 'next'>[],
-  branches = isEnabled('scenarioBranches'),
-): number[][] {
+export function successors(steps: Pick<ScenarioStep, 'id' | 'next'>[]): number[][] {
   const index = new Map(steps.map((s, i) => [s.id, i]));
   return steps.map((s, i) => {
-    if (!branches || s.next === undefined) return i + 1 < steps.length ? [i + 1] : [];
+    if (s.next === undefined) return i + 1 < steps.length ? [i + 1] : [];
     const out = s.next
       .map((id) => index.get(id))
       .filter((j): j is number => j !== undefined && j > i);
@@ -73,11 +69,14 @@ export function cleanLinks(steps: ScenarioStep[]): ScenarioStep[] {
  * True when some route from a starting step to the goal avoids step `i`: then fixing it does not
  * stop the attack, so it is not really a chain breaker.
  */
-export function canBypass(succ: number[][], i: number): boolean {
+export const canBypass = (succ: number[][], i: number): boolean => avoidable(succ, new Set([i]));
+
+/** True when some route from a starting step to the goal avoids every step of `blocked`. */
+export function avoidable(succ: number[][], blocked: ReadonlySet<number>): boolean {
   const hasParent = new Set(succ.flat());
   const seen = new Set<number>();
   const reachesGoal = (k: number): boolean => {
-    if (k === i || seen.has(k)) return false;
+    if (blocked.has(k) || seen.has(k)) return false;
     seen.add(k);
     const next = succ[k] ?? [];
     return next.length === 0 || next.some(reachesGoal);

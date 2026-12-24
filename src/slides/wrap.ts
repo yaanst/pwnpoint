@@ -27,7 +27,8 @@ const merge = (line: Line, run: TextRun) => {
 /**
  * Greedy word wrap of styled runs into lines no wider than `width` inches. Words longer than a
  * line are broken by characters. `firstIndent` reserves room at the start of the first line
- * (e.g. a bullet), `indent` at the start of the following lines.
+ * (e.g. a bullet), `indent` at the start of the following lines. With `keepIndent`, the spaces
+ * that start the text are kept (code).
  */
 export function wrapRuns(
   runs: TextRun[],
@@ -36,6 +37,7 @@ export function wrapRuns(
   measure: Measure,
   indent = 0,
   firstIndent = indent,
+  keepIndent = false,
 ): Line[] {
   const tokens: TextRun[] = [];
   for (const run of runs) {
@@ -56,24 +58,25 @@ export function wrapRuns(
 
   for (const token of tokens) {
     const isSpace = /^\s+$/.test(token.text);
-    if (isSpace && line.length === 0) continue; // no leading spaces
+    if (isSpace && line.length === 0 && !(keepIndent && !lines.length)) continue; // no leading spaces
     const w = measure(token.text, font, token);
     if (used + w <= avail() || isSpace) {
       merge(line, token);
       used += w;
       continue;
     }
-    if (line.length) push();
-    if (w <= avail()) {
+    // An indent stays with the word that follows, even if that word has to be broken.
+    if (line.some((r) => r.text.trim())) push();
+    if (used + w <= avail()) {
       merge(line, token);
-      used = w;
+      used += w;
       continue;
     }
     // A single word wider than the line: break it by characters.
     let chunk = '';
     for (const ch of token.text) {
       const cw = measure(chunk + ch, font, token);
-      if (cw > avail() && chunk) {
+      if (used + cw > avail() && chunk) {
         merge(line, { ...token, text: chunk });
         push();
         chunk = ch;
@@ -83,7 +86,7 @@ export function wrapRuns(
     }
     if (chunk) {
       merge(line, { ...token, text: chunk });
-      used = measure(chunk, font, token);
+      used += measure(chunk, font, token);
     }
   }
   push();

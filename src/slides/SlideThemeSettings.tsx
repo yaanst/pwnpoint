@@ -10,10 +10,10 @@ import { slidesOf } from '../report/deck';
 import { canvasMeasure } from './measure';
 import { buildSampleDeck } from './sample';
 import { SlideSvg } from './SlideSvg';
+import { isFontMissing } from './fonts';
 import { DEFAULT_THEME, LABELS, safeFontName, type SlideTheme } from './theme';
 import { canvasReencode } from '../backup/files';
 import { reencodeTheme } from '../backup/repository';
-import { isEnabled } from '../flags';
 import { ReportStyleFields } from './ReportStyleFields';
 import { exportTheme, importTheme, loadTheme, saveTheme } from './themeStore';
 import { useSlideImages } from './useSlideImages';
@@ -148,7 +148,14 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
                     [key]: safeFontName(e.currentTarget.value, DEFAULT_THEME[key]),
                   })
                 }
+                aria-describedby={isFontMissing(theme[key]) ? `theme-${key}-missing` : undefined}
               />
+              {isFontMissing(theme[key]) && (
+                <p class="warning" id={`theme-${key}-missing`}>
+                  {theme[key]} is not installed on this computer: PwnPoint measures the text with
+                  another font, so it may take more or less room in PowerPoint.
+                </p>
+              )}
             </>
           ))}
           <datalist id="font-suggestions">
@@ -300,13 +307,11 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
             }}
           />
 
-          {isEnabled('reportDeck') && (
-            <ReportStyleFields
-              theme={theme}
-              onChange={(next) => update(next, true)}
-              onError={(e) => setErrors(e ? [e] : [])}
-            />
-          )}
+          <ReportStyleFields
+            theme={theme}
+            onChange={(next) => update(next, true)}
+            onError={(e) => setErrors(e ? [e] : [])}
+          />
 
           <span class="field-label">Share this template</span>
           <p class="row">

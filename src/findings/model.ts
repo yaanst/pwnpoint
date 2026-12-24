@@ -1,6 +1,5 @@
 import type { BaseMetrics, Severity } from '../cvss/cvss31';
 import { type CvssResult, cvssResult, type EnvMetrics } from '../cvss/environmental';
-import { isEnabled } from '../flags';
 import type { MissionDetails } from '../report/mission';
 import type { Category } from './categories';
 import { compareRefs } from './refs';
@@ -41,6 +40,8 @@ export interface Project {
   mission?: MissionDetails;
   /** Next scenario number (SCN.NN). Missing on projects created before scenarios: starts at 1. */
   nextScenarioNumber?: number;
+  /** Deleted records (id → when), so that merging a colleague's file does not bring them back. */
+  deleted?: Record<string, number>;
   createdAt: number;
 }
 
@@ -100,6 +101,8 @@ export interface Finding {
   severityOverride?: SeverityOverride;
   /** Outcome of the retest, once the client fixed things. Never changes the severity. */
   retest?: Retest;
+  /** The scanner's id of the problem it was imported from, e.g. `nessus:19506`: finds it again. */
+  scannerId?: string;
   /** Private notes of the auditor: kept in audit files, never shown on slides or in exports. */
   notes?: string;
   createdAt: number;
@@ -170,22 +173,14 @@ export function newFinding(
 
 /**
  * The finding's CVSS score: the base score, or the environmental score when any environmental
- * metric is set (and the cvssAdvanced feature is on).
+ * metric is set.
  */
 export function findingCvss(finding: Pick<Finding, 'cvss' | 'cvssEnv'>): CvssResult {
-  return cvssResult(finding.cvss, isEnabled('cvssAdvanced') ? finding.cvssEnv : undefined);
+  return cvssResult(finding.cvss, finding.cvssEnv);
 }
 
 export function cvssSeverity(finding: Pick<Finding, 'cvss' | 'cvssEnv'>): Severity {
   return findingCvss(finding).severity;
-}
-
-/** The severity shown on slides: the override when there is a valid one, else the CVSS rating. */
-export function effectiveSeverity(
-  finding: Pick<Finding, 'cvss' | 'cvssEnv' | 'severityOverride'>,
-): Severity {
-  const o = finding.severityOverride;
-  return o && o.justification.trim() ? o.severity : cvssSeverity(finding);
 }
 
 /** Whether the finding has a CVSS score the auditor set (0.0 included). */
@@ -218,8 +213,8 @@ export function findingProblems(f: Finding): string[] {
 /** Copy of a finding with a new id and number (same category), back to draft. */
 export function duplicateOf(f: Finding, id: string, number: number, now: number): Finding {
   // A copy gets its own number: a reference kept from an imported file belongs to the original,
-  // and so does its retest.
-  const { ref: _ref, retest: _retest, ...rest } = structuredClone(f);
+  // and so do its retest and its scanner id.
+  const { ref: _ref, retest: _retest, scannerId: _id, ...rest } = structuredClone(f);
   return {
     ...rest,
     id,

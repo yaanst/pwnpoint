@@ -170,6 +170,43 @@ export function footer(ctx: Ctx, page: number): SlideElement[] {
   return out;
 }
 
+export const TILE_H = 0.62;
+
+/** Counts side by side at the top of a slide, each on its colour (grey when there is none). */
+export function countTiles(
+  ctx: Ctx,
+  tiles: { label: string; count: number; bg: string; fg: string }[],
+): SlideElement[] {
+  const gap = 0.15;
+  const w = (CONTENT_W - gap * (tiles.length - 1)) / tiles.length;
+  return tiles.flatMap((t, i): SlideElement[] => {
+    const c = t.count ? t : { bg: ctx.style.light, fg: ctx.theme.colors.muted };
+    const x = MARGIN + i * (w + gap);
+    const text = (value: string, role: string, x: number, w: number, size: number, right = false) =>
+      textBox(
+        [para(value, true)],
+        {
+          role,
+          x,
+          y: CONTENT_TOP,
+          w,
+          h: TILE_H,
+          sizePt: ctx.pt(size),
+          color: c.fg,
+          align: right ? 'right' : 'left',
+          valign: 'middle',
+          ...ctx.body,
+        },
+        ctx.measure,
+      );
+    return [
+      { kind: 'rect', x, y: CONTENT_TOP, w, h: TILE_H, fill: c.bg },
+      text(t.label, 'count-label', x + 0.15, w - 1, 13),
+      text(String(t.count), 'count', x + w - 0.85, 0.7, 24, true),
+    ];
+  });
+}
+
 export type { Cell, TableResult } from '../slides/table';
 
 type DrawOpts = { sizePt?: number; minRowH?: number; maxBottom?: number; grid?: string };

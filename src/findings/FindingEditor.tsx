@@ -34,6 +34,7 @@ import { SeverityBadge } from '../ui/SeverityBadge';
 import { SaveToLibraryButton } from './SaveToLibraryButton';
 import { FindingNavigation } from './FindingNavigation';
 import { RetestFields } from './RetestFields';
+import { TextArea } from '../ui/textLang';
 
 /** Loads a finding, then shows the editor. */
 export function FindingEditorPage({ vault, id }: { vault: Vault; id: string }) {
@@ -267,7 +268,7 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
                     ))}
                   </select>
                   <label for="f-override-why">Justification (required)</label>
-                  <textarea
+                  <TextArea
                     id="f-override-why"
                     rows={2}
                     value={override.justification}
@@ -337,7 +338,7 @@ function FindingEditor({ vault, initial }: { vault: Vault; initial: Finding }) {
               <label for="f-notes" class="visually-hidden">
                 Private notes
               </label>
-              <textarea
+              <TextArea
                 id="f-notes"
                 rows={3}
                 value={f.notes ?? ''}

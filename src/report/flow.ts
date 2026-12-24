@@ -38,7 +38,7 @@ export interface Filled {
 export const BODY_PT = 11;
 const GAP = 0.13;
 export const COLUMN_GAP = 0.4;
-/** One short block reads better across the slide than in two columns. */
+/** A short block, or code, is not cut over two columns while there is room: it stays in one piece. */
 const WIDE_LINES = 6;
 
 const bodyFont = (ctx: Ctx) => ({ ...ctx.body, sizePt: ctx.pt(BODY_PT) });
@@ -53,8 +53,17 @@ export function blocksHeight(ctx: Ctx, blocks: TextBlock[], w: number): number {
   return lines * bodyLine(ctx) + Math.max(0, blocks.length - 1) * GAP;
 }
 
-/** Fills one column from the top. With `force`, always takes at least a line. */
-export function fillColumn(ctx: Ctx, blocks: TextBlock[], box: Box, force = false): Filled {
+/**
+ * Fills one column from the top. With `force`, always takes at least a line. With `whole`, a short
+ * block or one with code is never cut: it waits for the next column.
+ */
+export function fillColumn(
+  ctx: Ctx,
+  blocks: TextBlock[],
+  box: Box,
+  force = false,
+  whole = false,
+): Filled {
   const lineH = bodyLine(ctx);
   const elements: SlideElement[] = [];
   let y = box.y;
@@ -80,8 +89,15 @@ export function fillColumn(ctx: Ctx, blocks: TextBlock[], box: Box, force = fals
       ctx.measure,
       force && !elements.length,
     );
+    const inOnePiece = () =>
+      b.paragraphs.some((p) => p.code) ||
+      countLines(b.paragraphs, box.w, bodyFont(ctx), ctx.measure) <= WIDE_LINES;
     // A heading never stays alone at the bottom.
-    if (room < 0 || (b.paragraphs.length && !cut.first.length)) {
+    if (
+      room < 0 ||
+      (b.paragraphs.length && !cut.first.length) ||
+      (whole && cut.rest.length && inOnePiece())
+    ) {
       return { elements, rest: blocks.slice(i), bottom };
     }
     if (b.label) {
@@ -113,14 +129,20 @@ export function fillWidth(ctx: Ctx, blocks: TextBlock[], box: Box): Filled {
     }
   }
   const w = (box.w - COLUMN_GAP) / 2;
-  const two = (h: number): Filled => {
-    const a = fillColumn(ctx, blocks, { ...box, w, h }, h === box.h);
+  const two = (h: number, whole: boolean): Filled => {
+    const a = fillColumn(ctx, blocks, { ...box, w, h }, h === box.h && !whole, whole);
     const right = { ...box, x: box.x + w + COLUMN_GAP, w, h };
     // The right column goes on with the same block: its heading is not repeated.
     const [next, ...others] = a.rest;
     const goesOn = next?.started && !blocks.includes(next);
     const { label, ...bare } = next ?? { role: '', paragraphs: [] };
-    const b = fillColumn(ctx, goesOn ? [bare, ...others] : a.rest, right, h === box.h);
+    const b = fillColumn(
+      ctx,
+      goesOn ? [bare, ...others] : a.rest,
+      right,
+      h === box.h && !whole,
+      whole,
+    );
     const [left] = b.rest;
     const rest =
       goesOn && left && left.label === undefined && label !== undefined
@@ -132,15 +154,19 @@ export function fillWidth(ctx: Ctx, blocks: TextBlock[], box: Box): Filled {
       bottom: Math.max(a.bottom, b.bottom),
     };
   };
-  const whole = two(box.h);
-  if (whole.rest.length) return whole;
+  let whole = true;
+  let best = two(box.h, whole);
+  if (best.rest.length) {
+    whole = false;
+    best = two(box.h, whole);
+  }
+  if (best.rest.length) return best;
   // Shortest height that holds everything, so that both columns end at about the same level.
-  let best = whole;
   let low = blocksHeight(ctx, blocks, w) / 2;
   let high = box.h;
   while (high - low > bodyLine(ctx) / 2) {
     const mid = (low + high) / 2;
-    const t = two(mid);
+    const t = two(mid, whole);
     if (t.rest.length) low = mid;
     else {
       best = t;

@@ -1,8 +1,6 @@
 import type { Finding, Project } from '../findings/model';
 import type { Recommendation } from '../recommendations/model';
-import { CRITERIA, QUADRANTS, SCALE3 } from '../recommendations/model';
 import type { Scenario } from '../scenarios/model';
-import { RATINGS, scenarioSeverity, SEVERITY_COLOURS } from '../scenarios/rating';
 import {
   fitImage,
   LINE_HEIGHT,
@@ -20,24 +18,29 @@ import { LABELS, type SlideTheme, themeForAudit } from '../slides/theme';
 import type { Measure } from '../slides/wrap';
 import {
   type Cell,
-  CONTENT_BOTTOM,
   CONTENT_TOP,
   CONTENT_W,
   type Ctx,
   fitTable,
   footer,
   header,
-  headRow,
   makeCtx,
   MARGIN,
   newSlide,
   para,
-  table,
   titleBox,
-  titleRow,
 } from './draw';
-import { findingSlides, findingsOverview, NO_TEXT_WARNING, UNRATED_WARNING } from './findingSlides';
-import { type Section, SECTIONS } from './labels';
+import {
+  findingSlides,
+  findingsOverview,
+  NO_NOTE_WARNING,
+  NO_TEXT_WARNING,
+  UNRATED_WARNING,
+} from './findingSlides';
+import { retestResult, retestView } from './retest';
+import { retestResults, retestScenarios } from './retestDeck';
+import { appendixSlides, LEVEL_SEVERITY } from './appendix';
+import { levelNote, type Section, SECTIONS } from './labels';
 import { scenarioSlides } from './scenarioSlides';
 import { actionPlan, reportFindings, scenarioSummary, type SlideBody } from './sections';
 import {
@@ -55,7 +58,12 @@ import {
  * this deck (`slidesOf`). Pure: template + data + Measure → slides.
  */
 
+/** The report of the audit, or of the retest: what the fixes changed. */
+export type ReportKind = 'audit' | 'retest';
+
 export interface ReportInput {
+  /** Missing: the audit report. */
+  kind?: ReportKind;
   project: Project;
   scenarios: Scenario[];
   /** Every finding of the project (validated ones are reported; others resolve scenario steps). */
@@ -87,14 +95,6 @@ export function slidesOf(
       : [],
   );
 }
-
-/** The security level's colours: the severity colours of the matching scenario severity. */
-const LEVEL_SEVERITY = {
-  Satisfactory: 'Low',
-  Pass: 'Medium',
-  'Improvements required': 'High',
-  Unsatisfactory: 'Critical',
-} as const;
 
 const names = (m: MissionDetails) => [m.client, m.product].map((t) => t.trim()).filter(Boolean);
 
@@ -307,7 +307,8 @@ function modalitiesSlides(ctx: Ctx, m: MissionDetails): SlideBody[] {
 function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): SlideBody {
   const { style } = ctx;
   const L = ctx.L.summary;
-  const level = securityStatus(scenarios).level;
+  const status = securityStatus(scenarios, m);
+  const { level } = status;
   const levelName = level ? ctx.L.levels[level].name : LABELS[ctx.theme.language].scenario.notRated;
   const warnings: string[] = [];
   if (!level) warnings.push(NO_LEVEL_WARNING);
@@ -323,7 +324,7 @@ function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): Slide
     { text: reason ? `${L.because}${reason}.` : '.' },
   ];
   const line = ptToIn(body) * LINE_HEIGHT;
-  const status = textBox(
+  const band = textBox(
     [{ runs: sentence }],
     {
       role: 'status-sentence',
@@ -339,14 +340,11 @@ function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): Slide
     },
     ctx.measure,
   );
-  if (status.hiddenLines) {
+  if (band.hiddenLines) {
     warnings.push('The reason for the security level is too long for the slide. Shorten it.');
   }
-  status.h = Math.max(0.55, status.lines.length * line + 0.12);
-  elements.push(
-    { kind: 'rect', x: 0, y: 1.05, w: SLIDE_W, h: status.h, fill: style.primary },
-    status,
-  );
+  band.h = Math.max(0.55, band.lines.length * line + 0.12);
+  elements.push({ kind: 'rect', x: 0, y: 1.05, w: SLIDE_W, h: band.h, fill: style.primary }, band);
 
   // Strengths and areas of improvement.
   const listBox = (
@@ -503,414 +501,38 @@ function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): Slide
       );
     }
   });
-  elements.push(
-    textBox(
-      [para(m.appendix === false ? L.footnoteAlone : L.footnote)],
-      {
-        role: 'footnote',
-        x,
-        y: 6.56,
-        w,
-        h: ptToIn(ctx.pt(8)) * LINE_HEIGHT * 2,
-        sizePt: ctx.pt(8),
-        color: ctx.theme.colors.muted,
-        ...ctx.body,
-      },
-      ctx.measure,
-    ),
-  );
-  return { title: `${L.title} – ${product}`, elements, warnings };
-}
-
-// --- Appendix ---------------------------------------------------------------------------
-
-function statusScaleSlide(ctx: Ctx): SlideBody {
-  const A = ctx.L.appendix;
-  const rows: Cell[][] = [
-    titleRow(ctx, A.statusScale, 2),
-    headRow(ctx, [A.status, A.description]),
-    ...SECURITY_LEVELS.map((l): Cell[] => {
-      const c = ctx.theme.severity[LEVEL_SEVERITY[l]];
-      return [
-        { text: ctx.L.levels[l].name, fill: c.bg, color: c.fg, bold: true, align: 'center' },
-        { text: ctx.L.levels[l].rule, fill: ctx.background },
-      ];
-    }),
-  ];
-  const t = table(ctx, MARGIN, 2, [3, CONTENT_W - 3], rows, {
-    minRowH: 0.5,
-    grid: ctx.style.light,
-  });
-  return { title: A.statusScale, elements: t.elements, warnings: [] };
-}
-
-function severityScaleSlide(ctx: Ctx): SlideBody {
-  const A = ctx.L.appendix;
-  const N = A.severityNames;
-  const sev = ctx.theme.severity;
-  const cell = (s: keyof typeof sev, text: string): Cell => ({
-    text,
-    fill: sev[s].bg,
-    color: sev[s].fg,
-    align: 'center',
-    bold: true,
-  });
-  const rows: Cell[][] = [
-    titleRow(ctx, A.severityScale, 6),
-    headRow(ctx, [A.baseScore, '0', '0.1 – 3.9', '4.0 – 6.9', '7.0 – 8.9', '9.0 – 10.0']),
+  // Why the auditors chose the level takes the width of the slide: it has to be read.
+  const why = levelNote(ctx.L, status);
+  const size = ctx.pt(why ? 10 : 8);
+  const footnote = textBox(
     [
-      { text: A.severity, bold: true, align: 'center', fill: ctx.background },
-      cell('None', N.info),
-      cell('Low', N.low),
-      cell('Medium', N.medium),
-      cell('High', N.high),
-      cell('Critical', N.critical),
-    ],
-  ];
-  const first = 2.4;
-  const rest = (CONTENT_W - first) / 5;
-  const t = table(ctx, MARGIN, 2, [first, rest, rest, rest, rest, rest], rows, { minRowH: 0.45 });
-  return { title: A.severityScale, elements: t.elements, warnings: [] };
-}
-
-/** CVSS 3.1 base metric values with their weights and a one-line description. */
-const METRICS: {
-  metric: { en: string; fr: string };
-  values: {
-    en: string;
-    fr: string;
-    letter: string;
-    weight: string;
-    desc: { en: string; fr: string };
-  }[];
-}[] = [
-  {
-    metric: { en: 'Attack Vector', fr: 'Vecteur d’attaque' },
-    values: [
-      {
-        en: 'Network',
-        fr: 'Réseau',
-        letter: 'N',
-        weight: '0.85',
-        desc: {
-          en: 'Exploitable remotely, up to the whole Internet.',
-          fr: 'Exploitable à distance, jusqu’à tout Internet.',
-        },
-      },
-      {
-        en: 'Adjacent',
-        fr: 'Adjacent',
-        letter: 'A',
-        weight: '0.62',
-        desc: {
-          en: 'Exploitable only from the same local network.',
-          fr: 'Exploitable uniquement depuis le même réseau local.',
-        },
-      },
-      {
-        en: 'Local',
-        fr: 'Local',
-        letter: 'L',
-        weight: '0.55',
-        desc: {
-          en: 'Needs local access to the vulnerable component.',
-          fr: 'Nécessite un accès local au composant vulnérable.',
-        },
-      },
-      {
-        en: 'Physical',
-        fr: 'Physique',
-        letter: 'P',
-        weight: '0.20',
-        desc: {
-          en: 'Needs to physically touch the vulnerable component.',
-          fr: 'Nécessite d’intervenir physiquement sur le composant.',
-        },
-      },
-    ],
-  },
-  {
-    metric: { en: 'Attack Complexity', fr: 'Complexité d’attaque' },
-    values: [
-      {
-        en: 'Low',
-        fr: 'Faible',
-        letter: 'L',
-        weight: '0.77',
-        desc: {
-          en: 'No special conditions: repeatable success.',
-          fr: 'Aucune condition particulière : succès reproductible.',
-        },
-      },
-      {
-        en: 'High',
-        fr: 'Élevée',
-        letter: 'H',
-        weight: '0.44',
-        desc: {
-          en: 'Needs preparation or conditions outside the attacker’s control.',
-          fr: 'Nécessite une préparation ou des conditions hors du contrôle de l’attaquant.',
-        },
-      },
-    ],
-  },
-  {
-    metric: { en: 'Privileges Required', fr: 'Privilèges requis' },
-    values: [
-      {
-        en: 'None',
-        fr: 'Aucun',
-        letter: 'N',
-        weight: '0.85',
-        desc: { en: 'Unauthenticated attacker.', fr: 'Attaquant non authentifié.' },
-      },
-      {
-        en: 'Low',
-        fr: 'Faibles',
-        letter: 'L',
-        weight: '0.62 (0.68)',
-        desc: { en: 'Basic user privileges.', fr: 'Privilèges d’utilisateur standard.' },
-      },
-      {
-        en: 'High',
-        fr: 'Élevés',
-        letter: 'H',
-        weight: '0.27 (0.50)',
-        desc: { en: 'Administrative privileges.', fr: 'Privilèges d’administration.' },
-      },
-    ],
-  },
-  {
-    metric: { en: 'User Interaction', fr: 'Interaction utilisateur' },
-    values: [
-      {
-        en: 'None',
-        fr: 'Aucune',
-        letter: 'N',
-        weight: '0.85',
-        desc: { en: 'No action from another user.', fr: 'Aucune action d’un autre utilisateur.' },
-      },
-      {
-        en: 'Required',
-        fr: 'Requise',
-        letter: 'R',
-        weight: '0.62',
-        desc: { en: 'Another user must take an action.', fr: 'Un autre utilisateur doit agir.' },
-      },
-    ],
-  },
-  {
-    metric: { en: 'Impact (C, I, A)', fr: 'Impact (C, I, D)' },
-    values: [
-      {
-        en: 'None',
-        fr: 'Aucun',
-        letter: 'N',
-        weight: '0',
-        desc: { en: 'No impact.', fr: 'Aucun impact.' },
-      },
-      {
-        en: 'Low',
-        fr: 'Faible',
-        letter: 'L',
-        weight: '0.22',
-        desc: {
-          en: 'Limited loss; the attacker does not control what is affected.',
-          fr: 'Perte limitée ; l’attaquant ne choisit pas ce qui est touché.',
-        },
-      },
-      {
-        en: 'High',
-        fr: 'Élevé',
-        letter: 'H',
-        weight: '0.56',
-        desc: {
-          en: 'Total loss, or a limited loss with a serious direct impact.',
-          fr: 'Perte totale, ou perte limitée à l’impact direct grave.',
-        },
-      },
-    ],
-  },
-  {
-    metric: { en: 'Scope', fr: 'Portée' },
-    values: [
-      {
-        en: 'Unchanged',
-        fr: 'Inchangée',
-        letter: 'U',
-        weight: '—',
-        desc: {
-          en: 'Impact stays within the vulnerable component’s authority.',
-          fr: 'L’impact reste dans le périmètre du composant vulnérable.',
-        },
-      },
-      {
-        en: 'Changed',
-        fr: 'Changée',
-        letter: 'C',
-        weight: '—',
-        desc: {
-          en: 'Impact reaches components beyond its authority.',
-          fr: 'L’impact touche des composants hors de son périmètre.',
-        },
-      },
-    ],
-  },
-];
-
-function metricsSlide(ctx: Ctx): SlideBody {
-  const A = ctx.L.appendix;
-  const lang = ctx.theme.language;
-  const rows: Cell[][] = [
-    titleRow(ctx, A.metrics, 5),
-    headRow(ctx, ['', A.value, A.letter, A.score, A.description]),
-  ];
-  for (const group of METRICS) {
-    group.values.forEach((v, i) => {
-      const row: Cell[] = [];
-      if (i === 0) {
-        row.push({
-          text: group.metric[lang],
-          rowSpan: group.values.length,
-          fill: ctx.style.primary,
-          color: ctx.style.onPrimary,
-          bold: true,
-          align: 'center',
-        });
-      }
-      row.push(
-        { text: v[lang], align: 'center', fill: ctx.background },
-        { text: v.letter, align: 'center', fill: ctx.background },
-        { text: v.weight, align: 'center', fill: ctx.background },
-        { text: v.desc[lang], fill: ctx.background },
-      );
-      rows.push(row);
-    });
-  }
-  const t = table(ctx, MARGIN, CONTENT_TOP, [2.3, 1.4, 0.9, 1.3, CONTENT_W - 5.9], rows, {
-    sizePt: 10,
-    minRowH: 0.27,
-    grid: ctx.style.light,
-  });
-  return {
-    title: A.metrics,
-    elements: t.elements,
-    warnings: t.overflow
-      ? ['The CVSS metrics table does not fit: lower the theme’s minimum font size.']
-      : [],
-  };
-}
-
-function scenarioScaleSlide(ctx: Ctx): SlideBody {
-  const A = ctx.L.appendix;
-  const S = LABELS[ctx.theme.language].scenario;
-  const rows: Cell[][] = [
-    titleRow(ctx, A.scenarioScaleTable, 3),
-    headRow(ctx, ['#', A.exploitability, A.impact]),
-    ...RATINGS.map((r): Cell[] => [
-      { text: String(r), align: 'center', fill: ctx.background, bold: true },
-      { text: S.levels.exploitability[r], align: 'center', fill: ctx.background },
-      { text: S.levels.impact[r], align: 'center', fill: ctx.background },
-    ]),
-  ];
-  const t = table(ctx, MARGIN + 1.5, CONTENT_TOP + 0.3, [0.8, 4.2, 4.3], rows, {
-    minRowH: 0.42,
-    grid: ctx.style.light,
-  });
-  const rules = textBox(
-    [
-      { runs: [{ text: `${A.exploitability}: `, bold: true }, { text: A.exploitabilityRule }] },
-      { runs: [{ text: `${A.impact}: `, bold: true }, { text: A.impactRule }] },
+      para(
+        why
+          ? `*${why}`
+          : status.chosen
+            ? L.footnoteChosen
+            : m.appendix === false
+              ? L.footnoteAlone
+              : L.footnote,
+      ),
     ],
     {
-      role: 'scale-rules',
-      x: MARGIN + 1.5,
-      y: t.bottom + 0.35,
-      w: 9.3,
-      h: CONTENT_BOTTOM - t.bottom - 0.35,
-      sizePt: ctx.pt(12),
-      color: ctx.theme.colors.text,
+      role: 'footnote',
+      x: why ? MARGIN : x,
+      y: 6.56,
+      w: why ? CONTENT_W : w,
+      h: ptToIn(size) * LINE_HEIGHT * 2,
+      sizePt: size,
+      color: why ? ctx.theme.colors.text : ctx.theme.colors.muted,
       ...ctx.body,
     },
     ctx.measure,
   );
-  return { title: A.scenarioScale, elements: [...t.elements, rules], warnings: [] };
-}
-
-function scenarioSeveritySlide(ctx: Ctx): SlideBody {
-  const A = ctx.L.appendix;
-  const S = LABELS[ctx.theme.language].scenario;
-  const label = {
-    fill: ctx.style.primary,
-    color: ctx.style.onPrimary,
-    bold: true,
-    align: 'center' as const,
-  };
-  const rows: Cell[][] = [titleRow(ctx, A.scenarioSeverityTable, 7)];
-  [...RATINGS].reverse().forEach((e, i) => {
-    const row: Cell[] = [];
-    if (i === 0) row.push({ ...label, text: A.exploitability, rowSpan: 5 });
-    row.push({ text: S.levels.exploitability[e], align: 'center', fill: ctx.background });
-    for (const imp of RATINGS) {
-      const sev = scenarioSeverity(e, imp);
-      const c = ctx.theme.severity[SEVERITY_COLOURS[sev]];
-      row.push({ text: S.levels.severity[sev], fill: c.bg, color: c.fg, align: 'center' });
-    }
-    rows.push(row);
-  });
-  rows.push([
-    { text: '', colSpan: 2, fill: ctx.background },
-    ...RATINGS.map((r): Cell => ({
-      text: S.levels.impact[r],
-      align: 'center',
-      fill: ctx.background,
-    })),
-  ]);
-  rows.push([
-    { text: '', colSpan: 2, fill: ctx.background },
-    { ...label, text: A.impact, colSpan: 5 },
-  ]);
-  const cw = (CONTENT_W - 3.3) / 5;
-  const t = table(ctx, MARGIN, CONTENT_TOP + 0.2, [1.5, 1.8, cw, cw, cw, cw, cw], rows, {
-    minRowH: 0.55,
-    grid: ctx.style.light,
-  });
-  return { title: A.scenarioSeverity, elements: t.elements, warnings: [] };
-}
-
-function recoScalesSlide(ctx: Ctx): SlideBody {
-  const A = ctx.L.appendix;
-  const crit = ctx.L.criteria;
-  const first: Cell[][] = [
-    titleRow(ctx, A.recoScales, 4),
-    headRow(ctx, [A.criterion, A.lowest, '2', A.highest]),
-    ...CRITERIA.map((k): Cell[] => [
-      { text: crit[k].name, bold: true, align: 'center', fill: ctx.background },
-      ...SCALE3.map((v): Cell => ({
-        text: crit[k].levels[v],
-        align: 'center',
-        fill: ctx.background,
-      })),
-    ]),
-  ];
-  const w = (CONTENT_W - 2.3) / 3;
-  const t1 = table(ctx, MARGIN, CONTENT_TOP, [2.3, w, w, w], first, { grid: ctx.style.light });
-  const second: Cell[][] = [
-    titleRow(ctx, A.recoClassification, 2),
-    headRow(ctx, [A.classification, A.description]),
-    ...QUADRANTS.map((q): Cell[] => [
-      { text: ctx.L.quadrants[q], bold: true, align: 'center', fill: ctx.background },
-      { text: A.rules[q], fill: ctx.background },
-    ]),
-  ];
-  const t2 = table(ctx, MARGIN, t1.bottom + 0.4, [2.3, CONTENT_W - 2.3], second, {
-    grid: ctx.style.light,
-  });
-  return {
-    title: A.recoScales,
-    elements: [...t1.elements, ...t2.elements],
-    warnings: t2.overflow ? ['The recommendation scales do not fit on one slide.'] : [],
-  };
+  elements.push(footnote);
+  if (footnote.hiddenLines) {
+    warnings.push('The explanation of the chosen security level is too long. Shorten it.');
+  }
+  return { title: `${L.title} – ${product}`, elements, warnings };
 }
 
 const NO_CLIENT_WARNING = 'Add the client and product in the audit details.';
@@ -920,10 +542,11 @@ export const CONTENT_WARNINGS: ReadonlySet<string> = new Set([
   NO_CLIENT_WARNING,
   NO_LEVEL_WARNING,
   NO_TEXT_WARNING,
+  NO_NOTE_WARNING,
   UNRATED_WARNING,
 ]);
 
-/** Builds the deck. Sections without slides are left out of the agenda. */
+/** Builds the deck: the audit report, or the retest report. */
 export function buildReportDeck(
   input: ReportInput,
   template: SlideTheme,
@@ -932,23 +555,22 @@ export function buildReportDeck(
   const theme = themeForAudit(template, input.project.mission);
   const ctx = makeCtx(theme, measure);
   const m = { ...EMPTY_MISSION, ...input.project.mission };
+  const findings = (input.findings ?? []).map((f) =>
+    f.id === input.draftId ? { ...f, status: 'validated' as const } : f,
+  );
+  return input.kind === 'retest'
+    ? retestReport(ctx, m, { ...input, findings })
+    : auditReport(ctx, m, { ...input, findings });
+}
+
+function auditReport(ctx: Ctx, m: MissionDetails, input: ReportInput): ReportDeck {
   const all = input.findings ?? [];
   const findings = new Map(all.map((f) => [f.id, f]));
-  const reported = reportFindings(
-    all.map((f) => (f.id === input.draftId ? { ...f, status: 'validated' as const } : f)),
-  );
+  const reported = reportFindings(all);
   const recs = input.recommendations ?? [];
   const slidesFor = (section: Section, source: SlideSource, bodies: SlideBody[]) =>
     contentSlides(ctx, m, section, source, bodies);
-  const appendix = [
-    statusScaleSlide,
-    severityScaleSlide,
-    metricsSlide,
-    scenarioScaleSlide,
-    scenarioSeveritySlide,
-    recoScalesSlide,
-  ];
-  const content: Record<Section, Slide[]> = {
+  const content: Partial<Record<Section, Slide[]>> = {
     introduction: slidesFor('introduction', { kind: 'details' }, modalitiesSlides(ctx, m)),
     summary: slidesFor('summary', { kind: 'summary' }, [summarySlide(ctx, m, input.scenarios)]),
     scenarios: [
@@ -977,23 +599,97 @@ export function buildReportDeck(
     appendix:
       m.appendix === false
         ? []
-        : appendix.flatMap((build) => slidesFor('appendix', { kind: 'appendix' }, [build(ctx)])),
+        : appendixSlides(ctx).flatMap((b) => slidesFor('appendix', { kind: 'appendix' }, [b])),
   };
-  const used = SECTIONS.filter((s) => content[s].length > 0);
-  const repeat = m.sectionAgendas !== false;
+  return assemble(
+    ctx,
+    m,
+    SECTIONS.map((s) => [s, content[s] ?? []]),
+    m.sectionAgendas !== false,
+  );
+}
+
+/** Only what the retest changed. The rest is in the audit report the client already has. */
+function retestReport(base: Ctx, mission: MissionDetails, input: ReportInput): ReportDeck {
+  const ctx: Ctx = { ...base, L: { ...base.L, title: base.L.retest.report } };
+  const recs = input.recommendations ?? [];
+  const view = retestView({
+    findings: input.findings ?? [],
+    scenarios: input.scenarios,
+    recommendations: recs,
+    mission,
+  });
+  // The cover has the dates of the retest, not of the audit.
+  const m = { ...mission, from: view.from, to: view.to };
+  const slidesFor = (section: Section, source: SlideSource, bodies: SlideBody[]) =>
+    contentSlides(ctx, m, section, source, bodies);
+  // A fixed vulnerability with nothing more to say is only in the table.
+  const detailed = view.findings.filter((f) => {
+    const evidence = input.evidence?.get(f.id) ?? [];
+    return (
+      f.id === input.draftId ||
+      (retestResult(f) !== 'not-tested' &&
+        (retestResult(f) !== 'fixed' || !!f.retest?.note.trim() || evidence.some((e) => e.retest)))
+    );
+  });
+  return assemble(
+    ctx,
+    m,
+    [
+      ['retest', slidesFor('retest', { kind: 'retest' }, retestResults(ctx, view, m))],
+      ['scenarios', slidesFor('scenarios', { kind: 'retest' }, retestScenarios(ctx, view))],
+      [
+        'vulnerabilities',
+        detailed.flatMap((f) =>
+          slidesFor(
+            'vulnerabilities',
+            { kind: 'finding', id: f.id },
+            findingSlides(
+              ctx,
+              f,
+              input.evidence?.get(f.id) ?? [],
+              retestResult(f) === 'fixed' ? [] : recs,
+              input.project,
+              true,
+            ),
+          ),
+        ),
+      ],
+      [
+        'recommendations',
+        slidesFor(
+          'recommendations',
+          { kind: 'plan' },
+          actionPlan(ctx, view.actions, m, ctx.L.retest.actions),
+        ),
+      ],
+    ],
+    false,
+  );
+}
+
+/** Cover, agenda (one, or one before each section), sections, closing slide, page numbers. */
+function assemble(
+  ctx: Ctx,
+  m: MissionDetails,
+  content: [Section, Slide[]][],
+  repeatAgenda: boolean,
+): ReportDeck {
+  // Sections without slides are left out of the agenda.
+  const used = content.filter(([, slides]) => slides.length > 0);
   // Page numbers: the cover, one agenda (or one per section), then each section's slides.
   const sections: ReportDeck['sections'] = [];
-  let page = repeat ? 1 : 2;
-  for (const s of used) {
-    if (repeat) page += 1;
-    sections.push({ section: s, page: page + 1 });
-    page += content[s].length;
+  let page = repeatAgenda ? 1 : 2;
+  for (const [section, slides] of used) {
+    if (repeatAgenda) page += 1;
+    sections.push({ section, page: page + 1 });
+    page += slides.length;
   }
   const slides: Slide[] = [coverSlide(ctx, m)];
-  if (!repeat) slides.push(agendaSlide(ctx, sections, undefined));
-  for (const s of used) {
-    if (repeat) slides.push(agendaSlide(ctx, sections, s));
-    slides.push(...content[s]);
+  if (!repeatAgenda) slides.push(agendaSlide(ctx, sections, undefined));
+  for (const [section, own] of used) {
+    if (repeatAgenda) slides.push(agendaSlide(ctx, sections, section));
+    slides.push(...own);
   }
   slides.push(...closingSlide(ctx));
   slides.forEach((slide, i) => {
@@ -1005,5 +701,5 @@ export function buildReportDeck(
       slide.warnings.push('Some text is too long for the slide and ends with “…”. Shorten it.');
     }
   });
-  return { slides, sections, theme };
+  return { slides, sections, theme: ctx.theme };
 }

@@ -382,6 +382,62 @@ h2:focus {
   font-weight: 600;
 }
 
+.jump-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 2rem;
+  margin-top: -0.6rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+kbd {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  padding: 0 0.35rem;
+  font-family: inherit;
+  font-size: 0.8rem;
+}
+
+.dialog.jump {
+  width: min(36rem, calc(100vw - 2rem));
+  margin-top: 12vh;
+}
+
+.dialog.jump h2 {
+  font-size: 1rem;
+}
+
+.jump-list {
+  max-height: 45vh;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.jump-list li {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  border-radius: var(--radius-s);
+  padding: 0.4rem 0.5rem;
+  cursor: pointer;
+}
+
+.jump-list li.active {
+  background: var(--accent-soft);
+}
+
+.jump-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .audit-name {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1330,6 +1386,62 @@ th[aria-sort] .sort-mark {
   margin-top: 0.75rem;
 }
 
+/* Two choices side by side: which report is shown. */
+.merge-list {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.merge-list li {
+  padding: 0.3rem 0;
+  overflow-wrap: anywhere;
+}
+
+.merge-list fieldset {
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+
+.merge-list legend {
+  padding: 0.3rem 0 0;
+  font-weight: 650;
+}
+
+.merge-list fieldset p {
+  margin: 0;
+}
+
+.merge-list label {
+  font-weight: 400;
+}
+
+.merge-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.kind-switch {
+  display: inline-flex;
+  margin: 0 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--sunken);
+  padding: 2px;
+}
+
+.kind-switch button {
+  border-color: transparent;
+  background: none;
+  color: var(--text);
+}
+
+.kind-switch button[aria-pressed='true'] {
+  border-color: var(--control);
+  background: var(--surface);
+  font-weight: 650;
+}
+
 .report-viewer {
   display: grid;
   grid-template-columns: 13rem minmax(0, 1fr);
@@ -1395,6 +1507,11 @@ th[aria-sort] .sort-mark {
   content: '';
   position: absolute;
   inset: 0;
+}
+
+/* Indents of code, as in the exports. */
+.slide-svg text {
+  white-space: pre;
 }
 
 .report-rail .slide-svg {
@@ -1975,6 +2092,20 @@ input[type='color'] {
   background: var(--sunken);
   padding: 0.05em 0.3em;
   border-radius: 4px;
+}
+
+.md-lite pre {
+  margin: 0 0 0.6em;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.4rem 0.6rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.md-lite pre code {
+  background: none;
+  padding: 0;
 }
 
 /* Evidence */

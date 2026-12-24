@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { safeFileName } from '../export/collect';
 import type { Project } from '../findings/model';
+import { whenSaved } from '../findings/pendingSaves';
+import { emit } from '../ui/events';
+import { plural } from '../ui/plural';
 import { passphraseProblems } from '../storage/passphrase';
 import { Errors, PassphraseFields } from '../storage/PassphraseFields';
 import type { Vault } from '../storage/vault';
@@ -14,8 +17,6 @@ interface Props {
   project: Project | null;
   onClose: (message?: string) => void;
 }
-
-const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 /** Saves one project, or everything, to a `.pwnp` file. Encrypted by default. */
 export function SaveMissionDialog({ vault, project, onClose }: Props) {
@@ -43,12 +44,17 @@ export function SaveMissionDialog({ vault, project, onClose }: Props) {
     if (!target) return;
     setBusy(true);
     try {
+      // What is being typed in the page behind belongs in the file too.
+      emit('flush-saves');
+      await whenSaved();
+      const savedAt = Date.now();
       const content = await collectMission(vault, project ? { projectId: project.id } : 'all');
       const bytes = await buildMissionFile(content, {
         passphrase: encrypt ? passphrase : null,
         appVersion: __APP_VERSION__,
       });
       await writeToTarget(target, bytes);
+      for (const { project: p } of content.projects) await vault.markSaved(p.id, savedAt);
       const c = missionCounts(content);
       const what = project
         ? `${plural(c.findings, 'vulnerability', 'vulnerabilities')}, ${plural(c.images, 'image')}, ${plural(c.scenarios, 'scenario')}` +

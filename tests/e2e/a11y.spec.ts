@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { buildXlsx, templateSheets } from '../../src/import/testing';
+import { buildXlsx, NESSUS_SAMPLE, templateSheets } from '../../src/import/testing';
 import { expect, openPage, openWithNewVault, test, createAudit, showField } from './fixtures';
 
 /**
@@ -70,6 +70,9 @@ for (const scheme of ['light', 'dark'] as const) {
     // ARIA and computed CSS, which are the same in both engines, so Chromium runs the audit.
     test.skip(browserName === 'firefox', 'axe-core crashes the Playwright Firefox page process');
     await page.emulateMedia({ colorScheme: scheme });
+    await page.addInitScript(() => {
+      delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    });
     await page.goto((await import('./fixtures')).APP_URL);
     await audit(page, 'setup');
     await openWithNewVault(page);
@@ -128,7 +131,37 @@ for (const scheme of ['light', 'dark'] as const) {
     await audit(page, 'audit menu');
     await page.getByRole('button', { name: 'Save audit file…' }).click();
     await audit(page, 'save audit dialog');
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByLabel('Encrypt the file with a passphrase').uncheck();
+    const [saved] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('dialog').getByRole('button', { name: 'Save…' }).click(),
+    ]);
+    await page.getByLabel('Select VLN.01').check();
+    await page.getByLabel('Retest result').selectOption('partial');
+    await expect(page.getByText(/^Retest of 1 vulnerability/)).toBeVisible();
+    await page.getByTestId('audit-file').setInputFiles(await saved.path());
+    await audit(page, 'open audit file');
+    await page.getByRole('button', { name: 'Next: check the changes' }).click();
+    await expect(page.getByTestId('merge-differences')).toBeVisible();
+    await audit(page, 'merge review');
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+
+    await page.getByTestId('scan-file').setInputFiles({
+      name: 'scan.nessus',
+      mimeType: 'text/xml',
+      buffer: Buffer.from(NESSUS_SAMPLE),
+    });
+    const scanDialog = page.getByRole('dialog', { name: 'Import from a scanner' });
+    await expect(
+      scanDialog.getByRole('button', { name: 'Import 2 vulnerabilities' }),
+    ).toBeVisible();
+    await audit(page, 'scanner import');
+    await scanDialog.getByRole('button', { name: 'Cancel' }).click();
+    await page.keyboard.press('Control+k');
+    await expect(page.getByRole('dialog').getByRole('option')).toHaveCount(1);
+    await audit(page, 'go to dialog');
+    await page.keyboard.press('Escape');
 
     await page.getByRole('link', { name: 'Scenarios' }).click();
     await audit(page, 'scenarios (empty)');
@@ -158,6 +191,8 @@ for (const scheme of ['light', 'dark'] as const) {
 
     await openPage(page, 'Audit details');
     await page.getByLabel('Client', { exact: true }).fill('ACME');
+    await page.getByLabel('Security level', { exact: true }).selectOption('Pass');
+    await expect(page.getByLabel('Why you chose this level yourself')).toBeVisible();
     await expect(page.getByTestId('report-checks')).toBeVisible();
     await audit(page, 'audit details');
     await openPage(page, 'Report');
@@ -168,7 +203,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await audit(page, 'library');
 
     await page.getByRole('link', { name: 'CVSS calculator' }).click();
-    // Environmental metrics (behind the cvssAdvanced flag): audit them open.
+    // Environmental metrics: audit them open.
     const environmental = page.getByText("Environmental metrics (this client's context)");
     if (await environmental.count()) await environmental.click();
     await audit(page, 'CVSS calculator');

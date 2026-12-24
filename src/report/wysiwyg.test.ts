@@ -68,7 +68,12 @@ function stress(language: 'en' | 'fr'): ReportInput {
       retest: { result: 'partial', date: '2026-11-02', note: long(20, 'retest') },
     }),
     finding('b', 2, { evidenceCaption: long(30, 'group') }),
-    finding('c', 3, { description: '' }),
+    finding('c', 3, {
+      description: '',
+      steps: [
+        `Send\n\`\`\`\n${Array.from({ length: 70 }, (_, i) => (i % 9 ? `${' '.repeat(i % 7)}X-${i}: ${'v'.repeat(i * 5)}` : '')).join('\n')}\n\`\`\``,
+      ],
+    }),
     finding('d', 4, { status: 'draft' }),
   ];
   const steps = Array.from({ length: 20 }, (_, i) =>
@@ -127,9 +132,49 @@ const unescape = (t: string) =>
     .replace(/&apos;|&#39;/g, "'")
     .replace(/&amp;/g, '&');
 
-for (const language of ['en', 'fr'] as const) {
-  describe(`report deck with a lot of content (${language})`, () => {
-    const input = stress(language);
+/** The same audit after a long retest: every state, notes and screenshots of the retest. */
+function retested(input: ReportInput): ReportInput {
+  const findings = [
+    ...(input.findings ?? []).map((f) =>
+      f.id === 'b'
+        ? { ...f, retest: { result: 'fixed' as const, date: '2026-11-03', note: '' } }
+        : f,
+    ),
+    ...Array.from({ length: 40 }, (_, i) =>
+      finding(`x${i}`, 10 + i, {
+        title: long(i % 6, 'more') || 'x',
+        retest: {
+          result: (['fixed', 'not-fixed', 'not-tested'] as const)[i % 3] ?? 'fixed',
+          date: '',
+          note: i % 4 ? '' : long(30, 'checked'),
+        },
+      }),
+    ),
+  ];
+  return {
+    ...input,
+    kind: 'retest',
+    findings,
+    project: {
+      ...input.project,
+      mission: {
+        ...EMPTY_MISSION,
+        ...input.project.mission,
+        retestSummary: long(120, 'conclusion'),
+      },
+    },
+    evidence: new Map([['a', images('a', 6).map((e, i) => ({ ...e, retest: i > 0 }))]]),
+  };
+}
+
+for (const [language, kind] of [
+  ['en', 'audit'],
+  ['fr', 'audit'],
+  ['en', 'retest'],
+  ['fr', 'retest'],
+] as const) {
+  describe(`${kind} report with a lot of content (${language})`, () => {
+    const input = kind === 'retest' ? retested(stress(language)) : stress(language);
     const deck = build(input);
 
     it('keeps every element on its slide, and the content above the footer', () => {
@@ -182,18 +227,21 @@ for (const language of ['en', 'fr'] as const) {
       });
     });
 
-    it('cuts no text of a vulnerability but its long captions and title', () => {
-      const slides = slidesOf(deck, 'finding', 'a').map((p) => p.slide);
-      const cut = slides.flatMap((s) =>
-        s.elements.flatMap((e) => (e.kind === 'text' && e.hiddenLines ? [e.role] : [])),
-      );
-      expect(new Set(cut)).toEqual(new Set(['caption', 'running-header', 'title']));
-      const all = squash(slides.map(drawn).join(''));
-      for (const last of ['description149', 'impact59', 'server-59', 'step29-2', 'retest19']) {
-        expect(all).toContain(last);
-      }
-      expect(all).toContain('fix299'); // the recommendation's description
-    });
+    it.runIf(kind === 'audit')(
+      'cuts no text of a vulnerability but its long captions and title',
+      () => {
+        const slides = slidesOf(deck, 'finding', 'a').map((p) => p.slide);
+        const cut = slides.flatMap((s) =>
+          s.elements.flatMap((e) => (e.kind === 'text' && e.hiddenLines ? [e.role] : [])),
+        );
+        expect(new Set(cut)).toEqual(new Set(['caption', 'running-header', 'title']));
+        const all = squash(slides.map(drawn).join(''));
+        for (const last of ['description149', 'impact59', 'server-59', 'step29-2', 'retest19']) {
+          expect(all).toContain(last);
+        }
+        expect(all).toContain('fix299'); // the recommendation's description
+      },
+    );
 
     it('says so on every slide where something is cut', () => {
       for (const s of deck.slides) {

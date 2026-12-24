@@ -8,7 +8,7 @@ const finding = (patch: Partial<Finding> = {}): Finding => ({
   assets: ['app.example.test', ' '],
   description: 'The **comment** field is not encoded.',
   impact: '- Session theft',
-  steps: ['Log in', 'Post `<script>`'],
+  steps: ['Log in\nas a user', 'Post `<script>`'],
   references: ['OWASP A03'],
   cvss: { AV: 'N', AC: 'L', PR: 'L', UI: 'R', S: 'C', C: 'L', I: 'L', A: 'N' },
   ...patch,
@@ -32,6 +32,28 @@ describe('cell', () => {
     expect(cell('Run `C:\\temp\\a|b` then a\\b')).toBe('Run `C:\\temp\\a\\|b` then a\\\\b');
     expect(cell('An unclosed ` keeps escaping \\')).toBe('An unclosed ` keeps escaping \\\\');
     expect(cell('   ')).toBe('—');
+  });
+});
+
+describe('code blocks', () => {
+  const code = '```\nGET / HTTP/1.1\n\n  a|b\\c\n```';
+
+  it('are kept in steps and notes, inside their item', () => {
+    const text = findingMarkdown(
+      {
+        ...finding(),
+        steps: [`Send\n${code}`],
+        retest: { result: 'fixed', date: '', note: `Sent again:\n${code}` },
+      },
+      [],
+      'en',
+    );
+    expect(text).toContain('1. Send\n   ```\n   GET / HTTP/1.1\n\n     a|b\\c\n   ```');
+    expect(text).toContain(`**Retest:** Fixed.\n\nSent again:\n${code}`);
+  });
+
+  it('become lines of inline code in a table', () => {
+    expect(cell(`Set\n${code}`)).toBe('Set<br>`GET / HTTP/1.1`<br>`  a\\|b\\c`');
   });
 });
 
@@ -65,7 +87,8 @@ describe('findingMarkdown', () => {
         '',
         '### Steps to reproduce',
         '',
-        '1. Log in',
+        '1. Log in  ',
+        '   as a user',
         '2. Post `<script>`',
         '',
         '### Recommendations',

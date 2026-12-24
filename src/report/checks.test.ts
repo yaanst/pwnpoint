@@ -161,6 +161,24 @@ describe('reportChecks', () => {
     expect(check?.text).toContain('VLN.01');
   });
 
+  it('blocks Pass with a critical vulnerability, unless the auditor explains it', () => {
+    const moderate: Scenario = { ...s, exploitability: 2, impact: 3 };
+    const own = (mission: Partial<MissionDetails>) =>
+      reportChecks({ ...good, scenarios: [moderate], project: projectWith(mission) }).map(
+        (c) => `${c.level} ${c.id}`,
+      );
+    expect(own({})).toEqual(['blocker severe-mismatch']);
+    expect(own({ securityLevelNote: 'Unused without a level' })).toEqual([
+      'blocker severe-mismatch',
+    ]);
+    expect(own({ securityLevel: 'Unsatisfactory' })).toEqual([
+      'blocker severe-mismatch',
+      'blocker level-note',
+    ]);
+    expect(own({ securityLevel: 'Unsatisfactory', securityLevelNote: 'Easy to use' })).toEqual([]);
+    expect(own({ securityLevel: 'Pass', securityLevelNote: 'Isolated lab' })).toEqual([]);
+  });
+
   it('adds the slides where text does not fit, with their number', () => {
     const project = projectWith({ strengths: Array.from({ length: 40 }, () => 'Strength') });
     const deck = buildReportDeck({ ...good, project }, DEFAULT_THEME, narrowMeasure);

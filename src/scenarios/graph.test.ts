@@ -6,18 +6,16 @@ const step = (id: string, next?: string[]) =>
   next ? { ...techniqueStep(id), next } : techniqueStep(id);
 
 describe('scenario graph', () => {
-  it('is a plain chain by default, and while the feature is off', () => {
+  it('is a plain chain by default', () => {
     const steps = [step('a'), step('b'), step('c')];
-    expect(successors(steps, true)).toEqual([[1], [2], []]);
-    expect(isLinear(successors(steps, true))).toBe(true);
-    const branching = [step('a', ['b', 'c']), step('b'), step('c')];
-    expect(successors(branching, false)).toEqual([[1], [2], []]);
+    expect(successors(steps)).toEqual([[1], [2], []]);
+    expect(isLinear(successors(steps))).toBe(true);
   });
 
   it('follows explicit links, only forward, and an empty list leads to the goal', () => {
     // a → b, a → c; b → goal; c → goal. Backward and unknown links are ignored.
     const steps = [step('a', ['c', 'b', 'zz']), step('b', []), step('c', ['a'])];
-    const succ = successors(steps, true);
+    const succ = successors(steps);
     expect(succ).toEqual([[1, 2], [], []]);
     expect(isLinear(succ)).toBe(false);
   });

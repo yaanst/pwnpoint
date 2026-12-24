@@ -21,7 +21,7 @@ import {
 } from '../findings/model';
 import { isScale3, type Recommendation, type Scale3 } from '../recommendations/model';
 import type { LibraryEntry } from '../library/model';
-import { DATE, type MissionDetails } from '../report/mission';
+import { DATE, type MissionDetails, SECURITY_LEVELS } from '../report/mission';
 import { type Scenario, type ScenarioStep } from '../scenarios/model';
 import { isRating, LEGACY_LEVELS, type Rating } from '../scenarios/rating';
 import { validateThemeFile } from '../slides/themeStore';
@@ -39,10 +39,12 @@ export const MISSION_FORMAT = 'pwnpoint-mission';
  * recommendations, 5 mission details, 6 dropped the finding's free-text recommendation (older
  * files may still carry it: it is ignored), 7 added the evidence group caption, 8 references kept
  * from an imported file (`ref` on findings, scenarios and recommendations), 9 step titles, retest
- * results, private notes, per-audit report options and the library in full backups. Older versions are still read.
+ * results, private notes, per-audit report options and the library in full backups, 10 what the
+ * retest report and merging need (retest screenshots and conclusion, change dates of the images,
+ * deletions) and a security level chosen without scenarios. Older versions are still read.
  */
-export const MISSION_VERSION = 9;
-export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+export const MISSION_VERSION = 10;
+export const READABLE_VERSIONS: readonly unknown[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 export const LIMITS = {
   projects: 1_000,
@@ -52,6 +54,7 @@ export const LIMITS = {
   recommendations: 10_000,
   library: 5_000,
   categories: 100,
+  deletions: 50_000,
   steps: 200,
   listItems: 1_000,
   shortText: 1_000,
@@ -185,6 +188,15 @@ function project(c: Checker, v: unknown, i: number): Project {
   const recCounters = counterMap(c, o.recommendationCounters, `${where} recommendation category`);
   if (recCounters) p.recommendationCounters = recCounters;
   if (o.mission !== undefined) p.mission = mission(c, o.mission, `${where} details`);
+  if (o.deleted !== undefined) {
+    const entries = Object.entries(c.obj(o.deleted, `${where} deletions`));
+    if (entries.length > LIMITS.deletions) c.fail(`${where} has too many deletions.`);
+    else if (entries.length) {
+      p.deleted = Object.fromEntries(
+        entries.map(([id, at]) => [c.id(id, `${where} deletion`), c.time(at, `${where} deletion`)]),
+      );
+    }
+  }
   return p;
 }
 
@@ -219,6 +231,18 @@ function mission(c: Checker, v: unknown, where: string): MissionDetails {
     m.language = c.oneOf(o.language, ['en', 'fr'], `${where}: report language`);
   }
   if (o.footerText !== undefined) m.footerText = text('footerText', 'footer text');
+  if (o.securityLevel !== undefined) {
+    m.securityLevel = c.oneOf(o.securityLevel, SECURITY_LEVELS, `${where}: security level`);
+  }
+  if (o.retestLevel !== undefined) {
+    m.retestLevel = c.oneOf(o.retestLevel, SECURITY_LEVELS, `${where}: level after the retest`);
+  }
+  for (const key of ['securityLevelNote', 'retestLevelNote'] as const) {
+    if (o[key] !== undefined) m[key] = text(key, 'reason for a chosen level', LIMITS.longText);
+  }
+  if (o.retestSummary !== undefined) {
+    m.retestSummary = text('retestSummary', 'retest conclusion', LIMITS.longText);
+  }
   for (const key of ['sectionAgendas', 'appendix'] as const) {
     if (o[key] !== undefined) m[key] = c.bool(o[key], `${where}: ${key}`);
   }
@@ -296,6 +320,8 @@ function finding(c: Checker, v: unknown, i: number): Finding {
   if (o.category !== undefined) f.category = categoryCode(c, o.category, where);
   const ref = keptRef(c, o.ref, where);
   if (ref) f.ref = ref;
+  if (o.scannerId !== undefined)
+    f.scannerId = c.str(o.scannerId, `${where} scanner id`, LIMITS.longText);
   if (o.evidenceCaption !== undefined) {
     const caption = c.str(o.evidenceCaption, `${where} evidence caption`);
     if (caption) f.evidenceCaption = caption;
@@ -339,7 +365,7 @@ function finding(c: Checker, v: unknown, i: number): Finding {
 function evidence(c: Checker, v: unknown, i: number): Evidence {
   const where = `Image ${i + 1}`;
   const o = c.obj(v, where);
-  return {
+  const e: Evidence = {
     id: c.id(o.id, where),
     findingId: c.id(o.findingId, `${where} vulnerability`),
     projectId: c.id(o.projectId, `${where} project`),
@@ -351,6 +377,10 @@ function evidence(c: Checker, v: unknown, i: number): Evidence {
     byteLength: c.int(o.byteLength, `${where} size`),
     createdAt: c.time(o.createdAt, where),
   };
+  if (o.retest !== undefined && c.bool(o.retest, `${where} retest`)) e.retest = true;
+  if (o.updatedAt !== undefined) e.updatedAt = c.time(o.updatedAt, where);
+  if (o.imageAt !== undefined) e.imageAt = c.time(o.imageAt, where);
+  return e;
 }
 
 function step(c: Checker, v: unknown, where: string): ScenarioStep {

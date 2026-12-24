@@ -1,11 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { LineElement, RectElement, Slide } from '../slides/layout';
 import { scenarioMarkdown } from '../export/markdown';
 import { scenarioSlidesOf, texts } from '../report/testing';
 import { newScenario, type Scenario, type ScenarioStep, techniqueStep } from './model';
-
-const flags = vi.hoisted(() => ({ scenarioBranches: true }));
-vi.mock('../flags', () => ({ isEnabled: (f: 'scenarioBranches') => flags[f] }));
 
 const step = (id: string, technique: string, next?: string[]): ScenarioStep => ({
   ...techniqueStep(id),
@@ -37,7 +34,6 @@ const twoRoutes = () =>
 
 describe('branching scenario layout', () => {
   it('draws the steps in columns, left to right, with one arrow per link', () => {
-    flags.scenarioBranches = true;
     const slides = scenarioSlidesOf(twoRoutes());
     expect(slides).toHaveLength(1);
     const slide = slides[0] as Slide;
@@ -59,17 +55,12 @@ describe('branching scenario layout', () => {
     expect(slide.warnings).toEqual([]);
   });
 
-  it('keeps the snake layout for a plain chain, and while the feature is off', () => {
+  it('keeps the snake layout for a plain chain', () => {
     const chain = scenario([step('a', 'A'), step('b', 'B'), step('c', 'C')]);
     expect(arrows(scenarioSlidesOf(chain)[0] as Slide)).toHaveLength(2);
-    flags.scenarioBranches = false;
-    const off = scenarioSlidesOf(twoRoutes());
-    expect(arrows(off[0] as Slide)).toHaveLength(3); // the 4 steps as a chain
-    flags.scenarioBranches = true;
   });
 
   it('links the starting position to every first step and every last step to the goal', () => {
-    flags.scenarioBranches = true;
     const [slide] = scenarioSlidesOf({ ...twoRoutes(), start: 'Internet', goal: 'Payroll' });
     const [start, phish, rdp, , , goal] = nodes(slide as Slide);
     expect(arrows(slide as Slide)).toHaveLength(3 + 2 + 1);
@@ -79,7 +70,6 @@ describe('branching scenario layout', () => {
   });
 
   it('lists the steps with where they lead when the graph cannot fit', () => {
-    flags.scenarioBranches = true;
     // Twelve alternative first steps stacked in one column cannot fit.
     const wide = scenario([
       ...Array.from({ length: 12 }, (_, i) => step(`s${i}`, `Way in ${i + 1}`, ['goal'])),
@@ -97,7 +87,6 @@ describe('branching scenario layout', () => {
   });
 
   it('says where each step leads in Markdown', () => {
-    flags.scenarioBranches = true;
     const md = scenarioMarkdown(twoRoutes(), new Map(), 'en');
     expect(md).toContain('1. **Technique: Phishing** → Gains: Access (leads to: 3)');
     expect(md).toContain('2. **Technique: Exposed RDP** → Gains: Access (leads to: 4)');

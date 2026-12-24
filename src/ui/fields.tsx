@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MarkdownLite } from '../text/MarkdownLite';
+import { TextArea } from './textLang';
 
 /** Lines of a textarea → list entries (trimmed, empty lines dropped). */
 export function parseLines(text: string): string[] {
@@ -21,6 +22,9 @@ interface TextProps {
   /** The label is read by screen readers only (an OptionalField switch above already names it). */
   labelHidden?: boolean;
 }
+
+const FORMATTING =
+  'Formatting: **bold**, `code`, lines starting with "- " for bullets. For a request or a script, put ``` on the line before and the line after.';
 
 /** Markdown-lite text area with an Edit / Preview switch. */
 export function RichTextField({
@@ -54,7 +58,7 @@ export function RichTextField({
           {value.trim() ? <MarkdownLite text={value} /> : <p class="muted">Nothing yet.</p>}
         </div>
       ) : (
-        <textarea
+        <TextArea
           id={id}
           rows={rows}
           value={value}
@@ -63,7 +67,7 @@ export function RichTextField({
         />
       )}
       <p class="hint" id={`${id}-hint`}>
-        {hint ?? 'Formatting: **bold**, `code`, lines starting with "- " for bullets.'}
+        {hint ?? FORMATTING}
       </p>
     </div>
   );
@@ -84,7 +88,7 @@ export function LinesField(props: {
       <label for={props.id} class={props.labelHidden ? 'visually-hidden' : undefined}>
         {props.label}
       </label>
-      <textarea
+      <TextArea
         id={props.id}
         rows={3}
         value={text}
@@ -122,8 +126,8 @@ export function StepsField(props: {
       <ol class="steps">
         {steps.map((step, i) => (
           <li key={i}>
-            <textarea
-              rows={2}
+            <TextArea
+              rows={Math.min(12, Math.max(2, step.split('\n').length))}
               aria-label={`Step ${i + 1}`}
               value={step}
               onInput={(e) => set(steps.map((s, j) => (j === i ? e.currentTarget.value : s)))}
@@ -162,6 +166,7 @@ export function StepsField(props: {
       <button type="button" class="small" onClick={() => set([...steps, ''])}>
         + Add step
       </button>
+      {steps.length > 0 && <p class="hint">{FORMATTING}</p>}
     </fieldset>
   );
 }

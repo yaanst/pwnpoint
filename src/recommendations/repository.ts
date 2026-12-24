@@ -1,4 +1,5 @@
 import type { Project } from '../findings/model';
+import { rememberDeleted } from '../findings/deletions';
 import type { Vault } from '../storage/vault';
 import {
   newRecommendation,
@@ -67,8 +68,10 @@ export async function listRecommendations(
 }
 
 /** Deletes a recommendation. Its number is not reused. */
-export function deleteRecommendation(vault: Vault, id: string): Promise<void> {
-  return vault.delete('recommendations', id);
+export async function deleteRecommendation(vault: Vault, id: string): Promise<void> {
+  const r = await getRecommendation(vault, id);
+  await vault.delete('recommendations', id);
+  if (r) await rememberDeleted(vault, r.projectId, [id]);
 }
 
 /**

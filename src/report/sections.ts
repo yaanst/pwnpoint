@@ -245,7 +245,12 @@ const QUADRANT_HEAD: Record<Quadrant, string> = {
 };
 const QUADRANT_TEXT = '#1a1d23';
 
-export function actionPlan(ctx: Ctx, recs: Recommendation[], m: MissionDetails): SlideBody[] {
+export function actionPlan(
+  ctx: Ctx,
+  recs: Recommendation[],
+  m: MissionDetails,
+  title = ctx.L.plan.title,
+): SlideBody[] {
   const L = ctx.L.plan;
   const ordered = sortForPlan(recs);
   const tableW = 6.0;
@@ -379,7 +384,7 @@ export function actionPlan(ctx: Ctx, recs: Recommendation[], m: MissionDetails):
       { split: true, ...(first ? { maxBottom } : {}) },
     );
     bodies.push({
-      title: L.title,
+      title,
       elements: [...(t.table?.elements ?? []), ...(first ? elements : [])],
       warnings: first ? warnings : [],
     });

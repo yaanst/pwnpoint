@@ -1,5 +1,4 @@
 import { useRef, useState } from 'preact/hooks';
-import { isEnabled } from '../flags';
 import { nextRadioIndex } from '../ui/roving';
 import { BASE_METRICS, type BaseMetrics, METRIC_ORDER, parseVector } from './cvss31';
 import { METRIC_INFO } from './definitions';
@@ -16,7 +15,7 @@ import {
 interface Props {
   value: BaseMetrics;
   onChange: (value: BaseMetrics) => void;
-  /** Environmental metrics (shown only with the cvssAdvanced feature). */
+  /** Environmental metrics (shown only with `onEnvChange`). */
   env?: EnvMetrics | undefined;
   onEnvChange?: (env: EnvMetrics) => void;
   /** false: the finding has no CVSS yet; no metric shows as chosen and the score is "Not rated". */
@@ -26,8 +25,8 @@ interface Props {
 }
 
 /**
- * CVSS 3.1 editor: one segmented radio group per metric, live score, vector paste. With the
- * cvssAdvanced feature, an Environmental section whose score, once any metric is set, replaces
+ * CVSS 3.1 editor: one segmented radio group per metric, live score, vector paste. With
+ * `onEnvChange`, an Environmental section whose score, once any metric is set, replaces
  * the base score.
  */
 export function CvssCalculator({
@@ -38,7 +37,7 @@ export function CvssCalculator({
   rated = true,
   onClear,
 }: Props) {
-  const advanced = isEnabled('cvssAdvanced') && !!onEnvChange;
+  const advanced = !!onEnvChange;
   const result = cvssResult(value, advanced ? env : undefined);
   const environmental = result.kind === 'environmental';
   return (

@@ -34,6 +34,8 @@ export interface Paragraph {
   bullet?: boolean;
   /** Indented like a bullet's text, without the mark (the rest of a split bullet). */
   indent?: boolean;
+  /** A line of a code block: its spaces are kept, and it takes a line even when empty. */
+  code?: boolean;
 }
 
 type Align = 'left' | 'right' | 'center';
@@ -112,6 +114,7 @@ export interface SlideSource {
     | 'details'
     | 'summary'
     | 'overview'
+    | 'retest'
     | 'appendix'
     | 'closing';
   /** The vulnerability or scenario shown. */
@@ -137,6 +140,8 @@ export interface EvidenceRef {
   width: number;
   height: number;
   caption: string;
+  /** Taken at the retest: in the retest report only. */
+  retest?: boolean;
 }
 
 function inlineRuns(nodes: Inline[], bold = false): TextRun[] {
@@ -149,12 +154,17 @@ function inlineRuns(nodes: Inline[], bold = false): TextRun[] {
   );
 }
 
-/** Markdown-lite → paragraphs (each paragraph line and each bullet is one paragraph). */
+/** Markdown-lite → paragraphs (each line of a paragraph or of code, and each bullet, is one). */
 export function toParagraphs(text: string): Paragraph[] {
-  return parseMarkdownLite(text).flatMap((b) =>
-    b.type === 'list'
-      ? b.items.map((item) => ({ runs: inlineRuns(item), bullet: true }))
-      : b.lines.map((line) => ({ runs: inlineRuns(line) })),
+  return parseMarkdownLite(text).flatMap((b): Paragraph[] =>
+    b.type === 'code'
+      ? b.lines.map((l) => ({
+          runs: [{ text: l.trimEnd().replace(/\t/g, '    '), mono: true }],
+          code: true,
+        }))
+      : b.type === 'list'
+        ? b.items.map((item) => ({ runs: inlineRuns(item), bullet: true }))
+        : b.lines.map((line) => ({ runs: inlineRuns(line) })),
   );
 }
 
@@ -190,7 +200,7 @@ const flat = (runs: TextRun[]): TextRun[] =>
   runs.map((r) =>
     /[\n\t]/.test(r.text) ? { ...r, text: r.text.replace(/\s*[\n\t]\s*/g, ' ') } : r,
   );
-const hasText = (p: Paragraph) => p.runs.some((r) => r.text.trim());
+const hasText = (p: Paragraph) => p.code || p.runs.some((r) => r.text.trim());
 /** The mark's width: bullet text is indented by it. */
 const bulletWidth = (font: FontSpec, measure: Measure) => measure('•  ', font, {});
 
@@ -206,7 +216,10 @@ function wrapParagraph(p: Paragraph, width: number, font: FontSpec, measure: Mea
   const hit = cache.byFont.get(key);
   if (hit) return hit;
   const indent = p.bullet || p.indent ? bulletWidth(font, measure) : 0;
-  const lines = wrapRuns(p.runs, width, font, measure, indent, indent).map((line, i) => ({
+  const text = wrapRuns(p.runs, width, font, measure, indent, indent, p.code);
+  // An empty line of code separates, e.g. the headers of a request from its body.
+  if (p.code && !text.length) text.push([{ text: '', mono: true }]);
+  const lines = text.map((line, i) => ({
     line,
     indent,
     bullet: !!p.bullet && i === 0,
@@ -242,7 +255,11 @@ function cutParagraph(p: Paragraph, all: Wrapped, n: number): [Paragraph, Paragr
   if (head) rest[0] = { ...head, text: head.text.replace(/^\s+/, '') };
   return [
     { ...p, runs: first },
-    { runs: rest, ...(p.bullet || p.indent ? { indent: true } : {}) },
+    {
+      runs: rest,
+      ...(p.bullet || p.indent ? { indent: true } : {}),
+      ...(p.code ? { code: true } : {}),
+    },
   ];
 }
 

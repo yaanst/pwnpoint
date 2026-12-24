@@ -10,7 +10,10 @@ import { setAuditMessage, useAudits } from '../ui/audits';
 import { PageHeader } from '../ui/PageHeader';
 import { plural } from '../ui/plural';
 import { findingHref, scenarioHref } from '../ui/router';
-import { reportMarkdown, reportPptx } from './exportReport';
+import type { ReportKind } from './deck';
+import { reportMarkdown, reportPptx, retestMarkdown } from './exportReport';
+import { KindSwitch } from './KindSwitch';
+import { hasRetest } from './retest';
 import { reportChecks } from './checks';
 import { type ReportData, useReportDeck } from './useReportDeck';
 
@@ -22,8 +25,18 @@ export function ReportPage({ vault }: { vault: Vault }) {
   return <Report key={project.id} vault={vault} project={project} />;
 }
 
+/** The report last shown, kept while the app is open (back from an editor). */
+let lastKind: { projectId: string; kind: ReportKind } | null = null;
+
 function Report({ vault, project }: { vault: Vault; project: Project }) {
-  const report = useReportDeck(vault, project);
+  const [wanted, setWanted] = useState<ReportKind>(
+    lastKind?.projectId === project.id ? lastKind.kind : 'audit',
+  );
+  const [retested, setRetested] = useState(false);
+  const kind = retested ? wanted : 'audit';
+  const report = useReportDeck(vault, project, undefined, kind);
+  const anyRetest = !!report && hasRetest(report.findings);
+  useEffect(() => setRetested(anyRetest), [anyRetest]);
   const [at, setAt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -32,6 +45,7 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
   // Only this page lays the slides out, so only it knows what does not fit.
   const checks = report
     ? reportChecks({
+        kind,
         project,
         findings: report.findings,
         scenarios: report.scenarios,
@@ -55,11 +69,12 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
       setBusy(false);
     }
   };
+  const markdown = kind === 'retest' ? retestMarkdown : reportMarkdown;
   const exportPptx = run((r) => {
-    const file = reportPptx(r, project);
+    const file = reportPptx(r, project, kind);
     downloadBlob(file.blob, file.fileName);
     setAuditMessage(
-      `Report exported: ${plural(file.slides, 'slide')}.` +
+      `${kind === 'retest' ? 'Retest report' : 'Report'} exported: ${plural(file.slides, 'slide')}.` +
         (drafts
           ? ` ${plural(drafts, 'draft vulnerability was', 'draft vulnerabilities were')} left out.`
           : ''),
@@ -73,7 +88,7 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
         title="Report"
         summary={
           report
-            ? `${plural(slides.length, 'slide')}, exactly as they are exported. For a PDF, export the slides and save them as PDF from PowerPoint.`
+            ? `${plural(slides.length, 'slide')}, exactly as they are exported.${kind === 'retest' ? ' Only what the retest changed: results, scenarios still possible, actions left.' : ''} For a PDF, export the slides and save them as PDF from PowerPoint.`
             : 'Preparing the slides…'
         }
         actions={
@@ -83,7 +98,7 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
               class="quiet"
               disabled={!report || busy}
               onClick={run(async (r) => {
-                await copyText(reportMarkdown(r, project).text);
+                await copyText(markdown(r, project).text);
                 setAuditMessage('Report copied as Markdown.');
               })}
             >
@@ -93,18 +108,32 @@ function Report({ vault, project }: { vault: Vault; project: Project }) {
               type="button"
               disabled={!report || busy}
               onClick={run((r) => {
-                const file = reportMarkdown(r, project);
+                const file = markdown(r, project);
                 downloadBlob(new Blob([file.text], { type: 'text/markdown' }), file.fileName);
               })}
             >
               Download Markdown
             </button>
             <button type="button" class="primary" disabled={!report || busy} onClick={exportPptx}>
-              {busy ? 'Exporting…' : 'Export report (.pptx)'}
+              {busy
+                ? 'Exporting…'
+                : kind === 'retest'
+                  ? 'Export retest report (.pptx)'
+                  : 'Export report (.pptx)'}
             </button>
           </>
         }
       />
+      {retested && (
+        <KindSwitch
+          kind={kind}
+          onChange={(next) => {
+            lastKind = { projectId: project.id, kind: next };
+            setWanted(next);
+            setAt(0);
+          }}
+        />
+      )}
       <div role="alert">{error && <p class="notice error">{error}</p>}</div>
 
       {checks.length > 0 && (
@@ -170,7 +199,7 @@ function Viewer(props: {
       ? { href: findingHref(slide.source.id), label: 'Edit this vulnerability' }
       : slide.source?.kind === 'scenario' && slide.source.id
         ? { href: scenarioHref(slide.source.id), label: 'Edit this scenario' }
-        : slide.source?.kind === 'details' || slide.source?.kind === 'summary'
+        : ['details', 'summary', 'retest'].includes(slide.source?.kind ?? '')
           ? { href: '#/audit', label: 'Edit the audit details' }
           : slide.source?.kind === 'plan'
             ? { href: '#/recommendations', label: 'Edit the recommendations' }

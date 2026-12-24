@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newScenario, type Scenario } from '../scenarios/model';
 import type { Rating } from '../scenarios/rating';
-import {
-  EMPTY_MISSION,
-  formatDateRange,
-  missionProblems,
-  securitySentence,
-  securityStatus,
-} from './mission';
+import { EMPTY_MISSION, formatDateRange, securitySentence, securityStatus } from './mission';
 
 const scenario = (n: number, exploitability?: Rating, impact?: Rating): Scenario => ({
   ...newScenario(`s${n}`, 'p', n, 0),
@@ -37,6 +31,23 @@ describe('securityStatus', () => {
     expect(status.level).toBe('Pass');
     expect(status.unrated.map((s) => s.number)).toEqual([1]);
   });
+
+  it('is the level the auditor chose: against the scenarios, only with a reason', () => {
+    const pass = [scenario(1, 3, 2)];
+    const own = { securityLevel: 'Unsatisfactory' } as const;
+    expect(securityStatus([], own)).toMatchObject({ level: 'Unsatisfactory', chosen: true });
+    expect(securityStatus(pass, { ...own, securityLevelNote: ' ' })).toMatchObject({
+      level: 'Pass',
+      chosen: false,
+      unexplained: true,
+    });
+    expect(securityStatus(pass, { ...own, securityLevelNote: 'Easy to use' })).toMatchObject({
+      level: 'Unsatisfactory',
+      chosen: true,
+      fromScenarios: 'Pass',
+      note: 'Easy to use',
+    });
+  });
 });
 
 describe('securitySentence', () => {
@@ -49,7 +60,7 @@ describe('securitySentence', () => {
       'Kiosks’ security level is Pass.',
     );
     expect(securitySentence(m, null)).toBe(
-      'The security level is not rated yet: rate at least one attack scenario.',
+      'The security level is not rated yet: rate an attack scenario, or choose a level.',
     );
   });
 });
@@ -65,30 +76,5 @@ describe('formatDateRange', () => {
     expect(formatDateRange('', '2026-10-16')).toBe('16 October 2026');
     expect(formatDateRange('', '')).toBe('');
     expect(formatDateRange('2026-13-01', 'nope')).toBe('');
-  });
-});
-
-describe('missionProblems', () => {
-  it('lists what the report still needs', () => {
-    const status = securityStatus([scenario(1)]);
-    expect(missionProblems(EMPTY_MISSION, status)).toEqual([
-      'Add the client.',
-      'Add the product or system assessed.',
-      'Add the assessment dates.',
-      'Rate at least one attack scenario to set the security level.',
-      'Explain the security level.',
-      '1 scenario is not rated and not counted in the security level.',
-    ]);
-    const done = {
-      ...EMPTY_MISSION,
-      client: 'ACME',
-      product: 'Portal',
-      from: '2026-10-16',
-      to: '2026-10-12',
-      securityLevelReason: 'x',
-    };
-    expect(missionProblems(done, securityStatus([scenario(1, 1, 1)]))).toEqual([
-      'The first day is after the last day.',
-    ]);
   });
 });

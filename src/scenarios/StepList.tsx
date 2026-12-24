@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Finding } from '../findings/model';
 import { findingHref } from '../ui/router';
 import { SeverityBadge } from '../ui/SeverityBadge';
-import { isEnabled } from '../flags';
 import { cleanLinks, isLinear, successors } from './graph';
 import { moveStep, type ScenarioStep, stepView, validMitreId } from './model';
+import { TextArea } from '../ui/textLang';
 
 /**
  * Ordered scenario steps, one line each; Edit opens a step's fields. Reorder by dragging a step's handle, with the ↑/↓ buttons, or with
@@ -38,8 +38,7 @@ export function StepList({
   };
   const patch = (i: number, p: Partial<ScenarioStep>) =>
     onChange(steps.map((s, j) => (j === i ? { ...s, ...p } : s)));
-  const branches = isEnabled('scenarioBranches');
-  const succ = successors(steps, branches);
+  const succ = successors(steps);
   const branching = !isLinear(succ);
   const then = (next: number[]) =>
     next.length ? `Then step ${next.map((j) => j + 1).join(' or ')}` : 'Then the goal';
@@ -129,7 +128,7 @@ export function StepList({
                             <strong>Breaks the chain</strong>
                           </>
                         )}
-                        {branches && branching && ` · ${then(succ[i] ?? [])}`}
+                        {branching && ` · ${then(succ[i] ?? [])}`}
                       </p>
                     </>
                   )}
@@ -256,7 +255,7 @@ export function StepList({
                       Note
                       <Of n={n} />
                     </label>
-                    <textarea
+                    <TextArea
                       id={`st-note-${step.id}`}
                       rows={2}
                       value={step.note}
@@ -268,7 +267,7 @@ export function StepList({
                       {step.kind === 'finding' ? ' (empty: its linked recommendations)' : ''}.
                     </p>
                   </div>
-                  {branches && (steps.length > 2 || branching) && (
+                  {(steps.length > 2 || branching) && (
                     <LeadsTo
                       n={n}
                       later={steps

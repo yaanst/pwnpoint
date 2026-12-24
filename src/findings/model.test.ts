@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   duplicateOf,
-  effectiveSeverity,
   filterFindings,
   type Finding,
   findingProblems,
@@ -62,9 +61,10 @@ describe('category counters', () => {
 
 describe('severity', () => {
   it('derives severity from the CVSS score', () => {
-    expect(effectiveSeverity(finding(1))).toBe('None');
-    expect(effectiveSeverity(finding(1, { cvss: { ...critical } }))).toBe('Critical');
-    expect(effectiveSeverity(finding(1, { cvss: { ...medium } }))).toBe('Medium');
+    expect(findingSeverity(finding(1))).toBe('NotRated');
+    expect(findingSeverity(finding(1, { cvssRated: true }))).toBe('None');
+    expect(findingSeverity(finding(1, { cvss: { ...critical } }))).toBe('Critical');
+    expect(findingSeverity(finding(1, { cvss: { ...medium } }))).toBe('Medium');
   });
 
   it('uses an override only when it has a justification', () => {
@@ -72,7 +72,7 @@ describe('severity', () => {
       cvss: { ...medium },
       severityOverride: { severity: 'High', justification: '' },
     });
-    expect(effectiveSeverity(f)).toBe('Medium');
+    expect(findingSeverity(f)).toBe('Medium');
     expect(findingProblems({ ...f, title: 'x' })).toEqual([
       'Explain why the severity differs from the CVSS score, or remove the override.',
     ]);
@@ -80,7 +80,7 @@ describe('severity', () => {
       ...f,
       severityOverride: { severity: 'High' as const, justification: 'Exposed to the Internet' },
     };
-    expect(effectiveSeverity(justified)).toBe('High');
+    expect(findingSeverity(justified)).toBe('High');
     expect(findingProblems({ ...justified, title: 'x' })).toEqual([]);
   });
 

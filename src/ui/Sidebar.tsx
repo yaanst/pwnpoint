@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { auditProgress, type StopName } from '../audit/progress';
 import { useAuditData } from '../audit/useAuditData';
 import type { Vault } from '../storage/vault';
@@ -9,6 +9,7 @@ import { AuditSwitcher } from './AuditSwitcher';
 import { Logo } from './Logo';
 import { ConfirmDialog } from './ConfirmDialog';
 import { emit } from './events';
+import { JumpDialog } from './JumpDialog';
 import type { Page } from './router';
 
 const STOPS: { stop: StopName; label: string; href: string; pages: Page['name'][] }[] = [
@@ -48,6 +49,20 @@ export function Sidebar({ vault, page }: { vault: Vault; page: Page['name'] }) {
   const { project } = useAudits(vault);
   const { data, checks } = useAuditData(vault, project);
   const [unsaved, setUnsaved] = useState(false);
+  const [jumping, setJumping] = useState(false);
+  const searchable = !!data;
+  useEffect(() => {
+    if (!searchable) return;
+    const key = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'k' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey)
+        return;
+      if (document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      setJumping(true);
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [searchable]);
   const lockNow = () => {
     vault.lock();
     notifyVaultChanged();
@@ -68,6 +83,17 @@ export function Sidebar({ vault, page }: { vault: Vault; page: Page['name'] }) {
         <h1>PwnPoint</h1>
       </div>
       <AuditSwitcher vault={vault} page={page} />
+      {data && (
+        <button
+          type="button"
+          class="jump-button"
+          aria-keyshortcuts="Control+K Meta+K"
+          onClick={() => setJumping(true)}
+        >
+          Go to… <kbd aria-hidden="true">Ctrl K</kbd>
+        </button>
+      )}
+      {jumping && data && <JumpDialog audit={data} onClose={() => setJumping(false)} />}
       <nav class="main-nav" aria-label="Main">
         <ol>
           {STOPS.map(({ stop, label, href, pages }) => {

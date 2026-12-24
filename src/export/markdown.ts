@@ -5,17 +5,63 @@ import { REPORT_LABELS } from '../report/labels';
 import { formatDateRange } from '../report/mission';
 import { type Scenario, scenarioRef, stepView } from '../scenarios/model';
 import { scenarioSeverity } from '../scenarios/rating';
+import { hasCodeBlock, splitCode } from '../text/markdownLite';
 import { LABELS, severityText, type SlideLabels, type SlideLanguage } from '../slides/theme';
 
-/** Markdown-lite (bold, code, bullets) is a subset of Markdown, so user text is kept as is. */
+/** Markdown-lite is a subset of Markdown, so user text is kept as is. */
 const block = (title: string, body: string) =>
   body.trim() ? `### ${title}\n\n${body.trim()}\n` : '';
+
+/** The longest run of backticks in a text. */
+const ticks = (t: string) => Math.max(0, ...[...t.matchAll(/`+/g)].map((m) => m[0].length));
+
+/** A code block as Markdown, between marks its text cannot close. */
+function fenced(lines: string[]): string[] {
+  const mark = '`'.repeat(Math.max(3, ticks(lines.join('\n')) + 1));
+  return [mark, ...lines, mark];
+}
+
 const list = (items: string[], ordered = false) =>
   items
     .map((s) => s.trim())
     .filter(Boolean)
-    .map((s, i) => `${ordered ? `${i + 1}.` : '-'} ${s.replace(/\n+/g, ' ')}`)
+    .map((s, i) => {
+      const mark = ordered ? `${i + 1}. ` : '- ';
+      // Two spaces keep a line break; the indent keeps the line in its item.
+      return (
+        mark +
+        splitCode(s)
+          .map((part) =>
+            part.type === 'code'
+              ? fenced(part.lines).join('\n')
+              : part.text.trim().replace(/\s*\n\s*/g, '  \n'),
+          )
+          .join('\n')
+          .replace(/\n(?=.)/g, `\n${' '.repeat(mark.length)}`)
+      );
+    })
     .join('\n');
+
+/** Code blocks written as `inline code`, line by line, where there is only room for one line. */
+const inlineCode = (lines: string[], between: string) =>
+  lines
+    .filter((l) => l.trim())
+    .map((l) => {
+      const mark = '`'.repeat(ticks(l) + 1);
+      const pad = l.includes('`') ? ' ' : '';
+      return `${mark}${pad}${l.trimEnd()}${pad}${mark}`;
+    })
+    .join(between);
+
+/** Text on one line. */
+const one = (t: string) =>
+  splitCode(t)
+    .map((s) => (s.type === 'code' ? inlineCode(s.lines, ' ') : s.text.replace(/\s+/g, ' ').trim()))
+    .join(' ');
+
+/** Text under a bold label: next to it, or below when it has a code block. */
+const labelled = (label: string, text: string) =>
+  hasCodeBlock(text) ? [label, '', text.trim()] : [`${label} ${one(text)}`.trim()];
 
 /**
  * Text for a Markdown table cell: one line, pipes escaped. Backslashes are escaped first, but not
@@ -23,12 +69,18 @@ const list = (items: string[], ordered = false) =>
  * Pipes are escaped everywhere: a table splits its cells on them even inside code.
  */
 export function cell(t: string): string {
-  const text = t
-    .replace(/\s+/g, ' ')
-    .trim()
-    .split(/(`[^`]*`)/)
-    .map((part, i) => (i % 2 ? part : part.replace(/\\/g, '\\\\')))
-    .join('');
+  const text = splitCode(t)
+    .map((s) =>
+      s.type === 'code'
+        ? inlineCode(s.lines, '<br>')
+        : s.text
+            .replace(/\s+/g, ' ')
+            .trim()
+            .split(/(`[^`]*`)/)
+            .map((part, i) => (i % 2 ? part : part.replace(/\\/g, '\\\\')))
+            .join(''),
+    )
+    .join('<br>');
   return text.replace(/\|/g, '\\|') || '—';
 }
 
@@ -64,13 +116,13 @@ export function findingMarkdown(
       : `**${L.severityLabel}:** ${L.severity[severity]} (${label} ${score}, \`${cvss.vector}\`)`,
   ];
   const reason = f.severityOverride?.justification.trim();
-  if (reason) lines.push('', `**${L.overrideReason}:** ${reason.replace(/\n+/g, ' ')}`);
+  if (reason) lines.push('', ...labelled(`**${L.overrideReason}:**`, reason));
   if (f.retest) {
     const R = REPORT_LABELS[language].retest;
     const date = formatDateRange(f.retest.date, f.retest.date, language);
-    const note = f.retest.note.replace(/\s+/g, ' ').trim();
+    const note = f.retest.note.trim();
     const what = `${R.results[f.retest.result]}${date ? ` (${date})` : ''}`;
-    lines.push('', `**${R.title}:** ${what}${note ? `. ${note}` : ''}`);
+    lines.push('', ...labelled(`**${R.title}:** ${what}${note ? '.' : ''}`, note));
   }
   const sections = [
     block(L.assets, list(f.assets)),
@@ -112,7 +164,6 @@ export function scenarioMarkdown(
   const S = L.scenario;
   const h = '#'.repeat(headingLevel);
   const sub = '#'.repeat(headingLevel + 1);
-  const one = (t: string) => t.replace(/\s+/g, ' ').trim();
   const views = s.steps.map((st) => stepView(st, findings, recs));
   const name = (i: number) => {
     const v = views[i];

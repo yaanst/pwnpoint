@@ -20,6 +20,13 @@ export default defineConfig({
         ...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {}),
       },
     },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    {
+      name: 'firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        // Playwright turns this off, but people have it on: each local file is its own origin.
+        launchOptions: { firefoxUserPrefs: { 'security.fileuri.strict_origin_policy': true } },
+      },
+    },
   ],
 });

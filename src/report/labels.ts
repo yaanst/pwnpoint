@@ -10,7 +10,8 @@ import {
 } from '../recommendations/model';
 import type { Project, RetestResult } from '../findings/model';
 import type { SlideLanguage } from '../slides/theme';
-import type { SecurityLevel } from './mission';
+import type { SecurityLevel, SecurityStatus } from './mission';
+import type { ScenarioState } from './retest';
 
 /** Report deck sections, in order. */
 export const SECTIONS = [
@@ -21,7 +22,8 @@ export const SECTIONS = [
   'recommendations',
   'appendix',
 ] as const;
-export type Section = (typeof SECTIONS)[number];
+/** `retest`: the first section of the retest report. */
+export type Section = (typeof SECTIONS)[number] | 'retest';
 
 export interface ReportLabels {
   title: string;
@@ -52,6 +54,10 @@ export interface ReportLabels {
     footnote: string;
     /** The same without the mention of the appendix, when the report has none. */
     footnoteAlone: string;
+    /** The auditor chose the level: no scenario is rated. */
+    footnoteChosen: string;
+    /** The auditor chose the level and says why; `alone`: the level the scenarios give. */
+    setByAuditors: (why: string, alone?: string) => string;
     none: string;
     /** "<product>'s security level is " */
     statusOf: (product: string) => string;
@@ -60,7 +66,29 @@ export interface ReportLabels {
   };
   /** Stands for the product while it is not filled in. */
   assessedScope: string;
-  retest: { title: string; on: (date: string) => string; results: Record<RetestResult, string> };
+  retest: {
+    title: string;
+    on: (date: string) => string;
+    results: Record<RetestResult, string>;
+    /** Title of the retest report. */
+    report: string;
+    resultsTitle: string;
+    result: string;
+    date: string;
+    conclusion: string;
+    /** The security level in the audit report, and once the fixes are checked. */
+    before: string;
+    after: string;
+    /** Heading of the explanation of the level after the retest. */
+    levelAfter: string;
+    scenariosTitle: string;
+    initialSeverity: string;
+    states: Record<ScenarioState, string>;
+    fixed: string;
+    open: string;
+    /** Title of the action plan without the actions already done. */
+    actions: string;
+  };
   levels: Record<SecurityLevel, { name: string; rule: string }>;
   appendix: {
     statusScale: string;
@@ -169,6 +197,7 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
     closing: 'Closing',
     page: 'Page',
     sections: {
+      retest: 'Retest results',
       introduction: 'Introduction',
       summary: 'Executive summary',
       scenarios: 'Attack scenarios',
@@ -197,6 +226,9 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
       weaknesses: 'Areas of improvement',
       footnote: '*Based on the attack scenario severity scale described in the appendix.',
       footnoteAlone: '*Based on the severity of the attack scenarios.',
+      footnoteChosen: '*Set by the auditors: no attack scenario was rated.',
+      setByAuditors: (why, alone) =>
+        `${alone ? `Set by the auditors (attack scenarios alone: ${alone})` : 'Set by the auditors'}: ${why}`,
       none: 'None listed.',
       statusOf: (p) => `${p}${p.endsWith('s') ? '’' : '’s'} security level is `,
       because: ', as ',
@@ -211,6 +243,24 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
         'not-fixed': 'Not fixed',
         'not-tested': 'Not retested',
       },
+      report: 'Retest report',
+      resultsTitle: 'Retest results',
+      result: 'Result',
+      date: 'Retested on',
+      conclusion: 'Conclusion',
+      before: 'Initial audit',
+      after: 'After the retest',
+      levelAfter: 'Security level after the retest',
+      scenariosTitle: 'Attack scenarios after the retest',
+      initialSeverity: 'Severity',
+      states: {
+        broken: 'No longer possible',
+        reduced: 'Possible by another path',
+        possible: 'Still possible',
+      },
+      fixed: 'Fixed',
+      open: 'Still open',
+      actions: 'Remaining actions*',
     },
     levels: {
       Satisfactory: {
@@ -313,6 +363,7 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
     closing: 'Fin',
     page: 'Page',
     sections: {
+      retest: 'Résultats du contre-audit',
       introduction: 'Introduction',
       summary: 'Synthèse',
       scenarios: 'Scénarios d’attaque',
@@ -341,6 +392,9 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
       weaknesses: 'Axes d’amélioration',
       footnote: '*Selon l’échelle de sévérité des scénarios d’attaque décrite en annexe.',
       footnoteAlone: '*Selon la sévérité des scénarios d’attaque.',
+      footnoteChosen: '*Fixé par les auditeurs : aucun scénario d’attaque n’a été coté.',
+      setByAuditors: (why, alone) =>
+        `${alone ? `Fixé par les auditeurs (scénarios d’attaque seuls : ${alone})` : 'Fixé par les auditeurs'} : ${why}`,
       none: 'Aucun.',
       statusOf: (p) => `Le niveau de sécurité ${deFr(p)} est `,
       because: ', car ',
@@ -355,6 +409,24 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
         'not-fixed': 'Non corrigée',
         'not-tested': 'Non retestée',
       },
+      report: 'Rapport de contre-audit',
+      resultsTitle: 'Résultats du contre-audit',
+      result: 'Résultat',
+      date: 'Retestée le',
+      conclusion: 'Conclusion',
+      before: 'Audit initial',
+      after: 'Après contre-audit',
+      levelAfter: 'Niveau de sécurité après contre-audit',
+      scenariosTitle: 'Scénarios d’attaque après le contre-audit',
+      initialSeverity: 'Sévérité',
+      states: {
+        broken: 'Plus réalisable',
+        reduced: 'Réalisable par un autre chemin',
+        possible: 'Toujours réalisable',
+      },
+      fixed: 'Corrigées',
+      open: 'Encore ouvertes',
+      actions: 'Actions restantes*',
     },
     levels: {
       Satisfactory: {
@@ -471,3 +543,13 @@ export const REPORT_LABELS: Record<SlideLanguage, ReportLabels> = {
     },
   },
 };
+
+/** Why the auditors chose the security level themselves, or empty when they did not explain it. */
+export function levelNote(
+  L: ReportLabels,
+  status: Pick<SecurityStatus, 'chosen' | 'fromScenarios' | 'note'>,
+): string {
+  if (!status.chosen || !status.note) return '';
+  const alone = status.fromScenarios && L.levels[status.fromScenarios].name;
+  return L.summary.setByAuditors(status.note.replace(/\s+/g, ' '), alone ?? undefined);
+}

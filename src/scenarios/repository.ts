@@ -1,4 +1,5 @@
 import type { Project } from '../findings/model';
+import { rememberDeleted } from '../findings/deletions';
 import type { Vault } from '../storage/vault';
 import { newScenario, type Scenario, upgradeScenario } from './model';
 
@@ -45,6 +46,8 @@ export async function listScenarios(vault: Vault, projectId: string): Promise<Sc
     .sort((a, b) => a.number - b.number);
 }
 
-export function deleteScenario(vault: Vault, id: string): Promise<void> {
-  return vault.delete('scenarios', id);
+export async function deleteScenario(vault: Vault, id: string): Promise<void> {
+  const scenario = await getScenario(vault, id);
+  await vault.delete('scenarios', id);
+  if (scenario) await rememberDeleted(vault, scenario.projectId, [id]);
 }

@@ -74,6 +74,54 @@ describe('vulnerability slides', () => {
     expect(steps && textOf(steps)).toEqual(['1. Open the search', "2. Send q=1'"]);
   });
 
+  it('keeps the lines of a step: a script must still run once copied', () => {
+    const [s] = slides(finding({ steps: ['for u in a b; do\n  curl -s "$u"\ndone'] }));
+    const steps = byRole(s, 'section').at(-1);
+    expect(steps && textOf(steps)).toEqual(['1. for u in a b; do', 'curl -s "$u"', 'done']);
+  });
+
+  it('writes a code block as it was typed, in the monospaced font, over as many slides as needed', () => {
+    const code = [
+      'POST /login HTTP/1.1',
+      '',
+      '    {"user": "a",   "x": 1}',
+      ...Array.from({ length: 90 }, (_, i) => `  line ${i}`),
+    ];
+    const all = slides(
+      finding({ description: '', steps: [`Send:\n\`\`\`\n${code.join('\n')}\n\`\`\``] }),
+    );
+    expect(all.length).toBeGreaterThan(1);
+    // The section's name in the slide header has the same role.
+    const texts = all.flatMap((s) => byRole(s, 'section')).filter((e) => e.y > 1);
+    const paragraphs = texts.flatMap((e) => e.paragraphs);
+    expect(paragraphs.map((p) => p.runs.map((r) => r.text).join(''))).toEqual([
+      '1. Send:',
+      ...code,
+    ]);
+    expect(paragraphs.slice(1).every((p) => p.runs.every((r) => r.mono))).toBe(true);
+    // The preview has the same lines, indents and empty lines included.
+    const lines = texts.flatMap((e) => e.lines);
+    expect(lines.map((l) => l.line.map((r) => r.text).join(''))).toEqual(['1. Send:', ...code]);
+  });
+
+  it('puts the number above a step that is only code', () => {
+    const [s] = slides(finding({ steps: ['```\n  id\n```'] }));
+    const steps = byRole(s, 'section').at(-1);
+    expect(steps && textOf(steps)).toEqual(['1.', '  id']);
+  });
+
+  it('does not cut a short script over two columns', () => {
+    const retest = { result: 'not-fixed', date: '2026-11-02', note: '' } as const;
+    const [s] = slides(finding({ description: '', steps: ['one\ntwo\nthree'], retest }));
+    expect(byRole(s, 'section').map(textOf)).toContainEqual(['1. one', 'two', 'three']);
+  });
+
+  it('does not cut a request over two columns while there is room', () => {
+    const code = Array.from({ length: 14 }, (_, i) => `X-${i}: 1`);
+    const [s] = slides(finding({ description: `Send\n\`\`\`\n${code.join('\n')}\n\`\`\`` }));
+    expect(byRole(s, 'description').map(textOf)).toEqual([['Send', ...code]]);
+  });
+
   it('shows up to 4 images and warns about the rest', () => {
     const [s] = slides(finding(), ev(5));
     expect(s?.elements.filter((e) => e.kind === 'image')).toHaveLength(4);

@@ -10,6 +10,7 @@ import type { SlideTheme } from '../slides/theme';
 import { loadTheme, saveTheme } from '../slides/themeStore';
 import type { ContentStore } from '../storage/schema';
 import type { Vault } from '../storage/vault';
+import { type MergeOutcome, mergeAudits, type Side } from './merge';
 import type { MissionContent, ProjectContent } from './validate';
 
 /** Re-encodes PNG bytes through a canvas (drops anything but pixels) and reports the real size. */
@@ -93,13 +94,16 @@ export interface RestoreResult {
   library?: MergeResult;
 }
 
+const withoutDeletions = ({ deleted: _deleted, ...rest }: Project): Project => rest;
+
 /** Gives every record of a project a fresh id, keeping the links between them. */
 function remap(p: ProjectContent, newId: () => string, name: string): ProjectContent {
   const projectId = newId();
   const findingIds = new Map(p.findings.map((f) => [f.id, newId()]));
   const fid = (id: string) => findingIds.get(id) ?? id;
   return {
-    project: { ...p.project, id: projectId, name },
+    // The copy has ids of its own: the deletions of the original mean nothing to it.
+    project: { ...withoutDeletions(p.project), id: projectId, name },
     findings: p.findings.map((f) => ({ ...f, id: fid(f.id), projectId })),
     evidence: p.evidence.map((e) => ({
       meta: { ...e.meta, id: newId(), projectId, findingId: fid(e.meta.findingId) },
@@ -125,10 +129,14 @@ function remap(p: ProjectContent, newId: () => string, name: string): ProjectCon
 }
 
 /** True when a record id of `p` is already used in this browser by another project. */
-async function collides(vault: Vault, p: ProjectContent): Promise<boolean> {
+async function collides(
+  vault: Vault,
+  p: ProjectContent,
+  projectId = p.project.id,
+): Promise<boolean> {
   const check = async (store: ContentStore, id: string) => {
     const r = await vault.get<{ projectId?: string }>(store, id);
-    return !!r && r.projectId !== p.project.id;
+    return !!r && r.projectId !== projectId;
   };
   const checks = [
     ...p.findings.map((f) => check('findings', f.id)),
@@ -193,6 +201,76 @@ export async function reencodeTheme(theme: SlideTheme, reencode: Reencode): Prom
   return out;
 }
 
+async function reencodeImage(
+  e: ProjectContent['evidence'][number],
+  reencode: Reencode,
+): Promise<ProjectContent['evidence'][number]> {
+  const img = await reencode(e.bytes);
+  return {
+    meta: { ...e.meta, width: img.width, height: img.height, byteLength: img.bytes.byteLength },
+    bytes: img.bytes,
+  };
+}
+
+/** What merging `file` into an audit of this browser would do. Nothing is written. */
+export async function previewMerge(
+  vault: Vault,
+  projectId: string,
+  file: ProjectContent,
+  choices?: ReadonlyMap<string, Side>,
+): Promise<{ local: ProjectContent; outcome: MergeOutcome }> {
+  const project = await vault.get<Project>('projects', projectId);
+  if (!project) throw new Error('This audit is no longer in this browser.');
+  const local = await projectContent(vault, project);
+  return { local, outcome: mergeAudits(local, file, choices) };
+}
+
+/**
+ * Merges `file` into an audit of this browser. The images taken from the file are re-encoded
+ * before anything is written, and records are only deleted once the others are saved.
+ */
+export async function mergeIntoAudit(
+  vault: Vault,
+  projectId: string,
+  file: ProjectContent,
+  options: {
+    choices?: ReadonlyMap<string, Side>;
+    reencode: Reencode;
+    newId?: () => string;
+  },
+): Promise<MergeOutcome> {
+  const newId = options.newId ?? (() => globalThis.crypto.randomUUID());
+  // An audit that is not a version of this one shares no id with it: its records get fresh ones
+  // when another audit of this browser already uses theirs.
+  const own =
+    file.project.id !== projectId && (await collides(vault, file, projectId))
+      ? remap(file, newId, file.project.name)
+      : file;
+  const { local, outcome } = await previewMerge(vault, projectId, own, options.choices);
+  const { content } = outcome;
+  const had = new Set<unknown>([
+    ...local.findings,
+    ...local.scenarios,
+    ...local.recommendations,
+    ...local.evidence,
+  ]);
+  const ownBytes = new Set(local.evidence.map((e) => e.bytes));
+  const evidence: ProjectContent['evidence'] = [];
+  for (const e of content.evidence) {
+    if (had.has(e)) continue;
+    evidence.push(ownBytes.has(e.bytes) ? e : await reencodeImage(e, options.reencode));
+  }
+  await write(vault, {
+    project: content.project,
+    findings: content.findings.filter((f) => !had.has(f)),
+    scenarios: content.scenarios.filter((s) => !had.has(s)),
+    recommendations: content.recommendations.filter((r) => !had.has(r)),
+    evidence,
+  });
+  await deleteStale(vault, content);
+  return outcome;
+}
+
 /**
  * Restores a validated mission into the vault. Every image is re-encoded first, so a bad image
  * stops the import before anything is written. A replaced project gets the file's records
@@ -208,13 +286,7 @@ export async function restoreMission(
   const clean: ProjectContent[] = [];
   for (const p of content.projects) {
     const evidence: ProjectContent['evidence'] = [];
-    for (const e of p.evidence) {
-      const img = await options.reencode(e.bytes);
-      evidence.push({
-        meta: { ...e.meta, width: img.width, height: img.height, byteLength: img.bytes.byteLength },
-        bytes: img.bytes,
-      });
-    }
+    for (const e of p.evidence) evidence.push(await reencodeImage(e, options.reencode));
     clean.push({ ...p, evidence });
   }
   // Theme images are re-encoded too, before anything is written.
@@ -237,6 +309,8 @@ export async function restoreMission(
       await deleteStale(vault, target);
       result.replaced++;
     }
+    // Up to date with the file it comes from.
+    await vault.markSaved(target.project.id);
     result.projects.push(target.project);
   }
   if (options.theme && theme) {

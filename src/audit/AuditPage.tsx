@@ -12,21 +12,25 @@ import {
   DATE,
 } from '../report/mission';
 import { saveMission } from '../report/repository';
+import { hasRetest, retestView } from '../report/retest';
 import { scenarioRef } from '../scenarios/model';
 import { scenarioSeverity } from '../scenarios/rating';
 import type { SlideTheme } from '../slides/theme';
 import { loadTheme } from '../slides/themeStore';
-import type { Vault } from '../storage/vault';
+import type { FileState, Vault } from '../storage/vault';
 import { setAuditMessage, upsertAudit, useAudits } from '../ui/audits';
 import { LinesField, RichTextField } from '../ui/fields';
 import { FormSection } from '../ui/FormSection';
 import { PageHeader } from '../ui/PageHeader';
+import { plural } from '../ui/plural';
 import { SAVE_TEXT } from '../ui/saveText';
 import { scenarioHref } from '../ui/router';
 import { SeverityBadge } from '../ui/SeverityBadge';
 import { CheckList } from './CheckList';
+import { LevelChoice } from './LevelChoice';
 import { StartScreen } from './StartScreen';
 import { type AuditData, useAuditData } from './useAuditData';
+import { TextArea } from '../ui/textLang';
 
 const LEVEL_CLASS: Record<SecurityLevel, string> = {
   Satisfactory: 'sev-low',
@@ -43,6 +47,29 @@ export function AuditPage({ vault }: { vault: Vault }) {
   return <AuditDetails key={project.id} vault={vault} project={project} />;
 }
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/** Whether a file on disk has the latest work: a browser can lose its storage. */
+function FileStatus({ file: { changedAt, savedAt } }: { file: FileState }) {
+  if (!changedAt) return null;
+  if (savedAt && savedAt >= changedAt) {
+    return (
+      <span class="muted" data-testid="file-status">
+        The audit file is up to date.
+      </span>
+    );
+  }
+  const last = savedAt && new Date(savedAt).toLocaleString();
+  return (
+    <span
+      class={!savedAt || Date.now() - savedAt > DAY ? 'badge state needs-action' : 'muted'}
+      data-testid="file-status"
+    >
+      {last ? `Changed since it was saved to a file (${last}).` : 'Never saved to a file.'}
+    </span>
+  );
+}
+
 /** The field of this page that settles a check. */
 const FIELDS: Record<string, string | undefined> = {
   'no-client': 'm-client',
@@ -50,6 +77,11 @@ const FIELDS: Record<string, string | undefined> = {
   'no-dates': 'm-from',
   'date-order': 'm-from',
   'no-reason': 'm-reason',
+  'severe-mismatch': 'm-level',
+  'level-note': 'm-level-note',
+  'retest-severe': 'm-retest-level',
+  'retest-level': 'm-retest-level',
+  'retest-level-note': 'm-retest-level-note',
 };
 
 function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
@@ -67,8 +99,21 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
       const { [key]: _old, ...rest } = prev;
       return value ? ({ ...rest, [key]: value } as MissionDetails) : rest;
     });
+  /** Sets a level, or goes back to the one of the scenarios: its explanation goes with it. */
+  const chooseLevel = (
+    level: 'securityLevel' | 'retestLevel',
+    note: 'securityLevelNote' | 'retestLevelNote',
+    value: string,
+  ) =>
+    setM((prev) => {
+      const { [level]: _level, [note]: why, ...rest } = prev;
+      return value
+        ? ({ ...rest, [level]: value, ...(why ? { [note]: why } : {}) } as MissionDetails)
+        : rest;
+    });
   const { data, checks } = useAuditData(vault, { ...project, mission: m });
-  const status = securityStatus(data?.scenarios ?? []);
+  const status = securityStatus(data?.scenarios ?? [], m);
+  const retest = data && hasRetest(data.findings) ? retestView({ ...data, mission: m }) : null;
 
   const text = (key: keyof MissionDetails, label: string, placeholder = '') => (
     <div class="field">
@@ -106,9 +151,12 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
         title="Audit details"
         summary="What this audit is, for whom, and what it concludes. It fills the first slides of the report."
         meta={
-          <span class="muted" role="status" data-testid="save-status">
-            {SAVE_TEXT[autosave.status]}
-          </span>
+          <>
+            <span class="muted" role="status" data-testid="save-status">
+              {SAVE_TEXT[autosave.status]}
+            </span>
+            {data && <FileStatus file={data.file} />}
+          </>
         }
         actions={
           <button
@@ -173,7 +221,7 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
         />
         <div class="field">
           <label for="m-scope">Scope</label>
-          <textarea
+          <TextArea
             id="m-scope"
             rows={2}
             value={m.scope}
@@ -193,9 +241,21 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
         <p data-testid="security-sentence">
           <em>{securitySentence(m, status.level)}</em>
         </p>
+        {data && (
+          <LevelChoice
+            id="m-level"
+            label="Security level"
+            source="From the attack scenarios"
+            status={status}
+            level={m.securityLevel}
+            note={m.securityLevelNote}
+            onLevel={(v) => chooseLevel('securityLevel', 'securityLevelNote', v)}
+            onNote={(securityLevelNote) => update({ securityLevelNote })}
+          />
+        )}
         <div class="field">
           <label for="m-reason">Why (completes the sentence above)</label>
-          <textarea
+          <TextArea
             id="m-reason"
             rows={2}
             placeholder="e.g. an attacker on the guest Wi-Fi can become domain admin"
@@ -218,6 +278,43 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
           onChange={(weaknesses) => update({ weaknesses })}
         />
       </FormSection>
+
+      {retest && (
+        <FormSection
+          title="Retest"
+          hint="The first slide of the retest report, a report of its own with only what changed."
+        >
+          <p data-testid="retest-summary">
+            {plural(retest.counts.fixed, 'vulnerability', 'vulnerabilities')} fixed out of{' '}
+            {retest.findings.length}
+            {retest.scenarios.length > 0 &&
+              `, ${plural(retest.scenarios.filter((s) => s.state === 'broken').length, 'scenario')} no longer possible out of ${retest.scenarios.length}`}
+            {retest.before && (
+              <>
+                . Security level: {retest.before} → <strong>{retest.after ?? 'Not rated'}</strong>
+              </>
+            )}
+            .
+          </p>
+          <LevelChoice
+            id="m-retest-level"
+            label="Security level after the retest"
+            source="From the scenarios still possible"
+            status={retest.afterStatus}
+            level={m.retestLevel}
+            note={m.retestLevelNote}
+            onLevel={(v) => chooseLevel('retestLevel', 'retestLevelNote', v)}
+            onNote={(retestLevelNote) => update({ retestLevelNote })}
+          />
+          <RichTextField
+            id="m-retest"
+            label="Conclusion of the retest"
+            rows={3}
+            value={m.retestSummary ?? ''}
+            onChange={(retestSummary) => update({ retestSummary })}
+          />
+        </FormSection>
+      )}
 
       <FormSection
         title="Report options"
@@ -303,16 +400,27 @@ function Result(props: { data: AuditData | null; status: ReturnType<typeof secur
             {status.level}
           </span>
           <p class="hint" data-testid="security-basis">
-            {SECURITY_LEVEL_RULES[status.level]}. Set by{' '}
-            {status.worst.map((s, i) => (
-              <span key={s.id}>
-                {i > 0 && ', '}
-                <a href={scenarioHref(s.id)}>{scenarioRef(s)}</a>
-                {s.exploitability && s.impact
-                  ? ` (${scenarioSeverity(s.exploitability, s.impact)})`
-                  : ''}
-              </span>
-            ))}
+            {status.chosen ? (
+              <>
+                Chosen by you:{' '}
+                {status.fromScenarios
+                  ? `the attack scenarios alone give ${status.fromScenarios}`
+                  : 'no attack scenario is rated'}
+              </>
+            ) : (
+              <>
+                {SECURITY_LEVEL_RULES[status.level]}. Set by{' '}
+                {status.worst.map((s, i) => (
+                  <span key={s.id}>
+                    {i > 0 && ', '}
+                    <a href={scenarioHref(s.id)}>{scenarioRef(s)}</a>
+                    {s.exploitability && s.impact
+                      ? ` (${scenarioSeverity(s.exploitability, s.impact)})`
+                      : ''}
+                  </span>
+                ))}
+              </>
+            )}
             .
           </p>
         </>
@@ -322,7 +430,8 @@ function Result(props: { data: AuditData | null; status: ReturnType<typeof secur
             Not rated
           </span>
           <p class="hint" data-testid="security-basis">
-            No rated attack scenario yet: the worst one sets the level.
+            No rated attack scenario yet: the worst one sets the level. Without scenarios, choose it
+            below.
           </p>
         </>
       )}

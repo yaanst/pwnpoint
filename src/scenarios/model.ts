@@ -22,7 +22,7 @@ export interface ScenarioStep {
   /** Fixing this step breaks the whole chain. */
   chainBreaker: boolean;
   /**
-   * Branching scenarios (scenarioBranches flag): ids of the later steps this one leads to. Absent
+   * Branching scenarios: ids of the later steps this one leads to. Absent
    * means the next step in the list. Empty means it leads straight to the goal.
    */
   next?: string[];

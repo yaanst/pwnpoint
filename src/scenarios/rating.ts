@@ -1,6 +1,5 @@
 import type { BaseMetrics, Severity } from '../cvss/cvss31';
 import type { EnvMetrics } from '../cvss/environmental';
-import { isEnabled } from '../flags';
 import type { Finding } from '../findings/model';
 import { successors } from './graph';
 import type { ScenarioStep } from './model';
@@ -59,7 +58,7 @@ const W = {
 
 /** The metrics that apply: modified (environmental) ones when set, else the base ones. */
 function effective(base: BaseMetrics, env: EnvMetrics | undefined): BaseMetrics {
-  const e = isEnabled('cvssAdvanced') ? (env ?? {}) : {};
+  const e = env ?? {};
   return {
     AV: e.MAV ?? base.AV,
     AC: e.MAC ?? base.AC,
