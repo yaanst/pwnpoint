@@ -91,6 +91,24 @@ function SetupScreen({ vault, onDone }: { vault: Vault; onDone: () => void }) {
         PwnPoint encrypts everything it stores in this browser with a passphrase. You will enter it
         each time you open PwnPoint.
       </p>
+      {/firefox/i.test(navigator.userAgent) && (
+        <div class="notice" data-testid="firefox-data">
+          <p>
+            <strong>Already have audits in PwnPoint?</strong> They are not lost. Firefox keeps them
+            with the exact file you used before (same folder, same name).
+          </p>
+          <ul>
+            <li>
+              To use this version with them, give the new file the old one’s name and put it in its
+              place. Then open it again.
+            </li>
+            <li>
+              Or open the old file, choose <strong>Settings → Back up everything…</strong>, then
+              restore that file here once this screen is done.
+            </li>
+          </ul>
+        </div>
+      )}
       <div class="notice">
         <p>
           <strong>There is no recovery.</strong> If you forget the passphrase, the data stored in

@@ -2,7 +2,13 @@ import { type Finding, type RetestResult, sortForReport } from '../findings/mode
 import type { Recommendation } from '../recommendations/model';
 import { avoidable, successors } from '../scenarios/graph';
 import type { Scenario } from '../scenarios/model';
-import { type SecurityLevel, securityStatus } from './mission';
+import {
+  type MissionDetails,
+  type SecurityLevel,
+  type SecurityStatus,
+  securityStatus,
+  settleLevel,
+} from './mission';
 
 /**
  * What the retest changed: the results of the reported vulnerabilities, the attack scenarios that
@@ -65,12 +71,12 @@ export interface RetestView {
   findings: Finding[];
   counts: Record<RetestResult, number>;
   scenarios: ScenarioAfter[];
-  /**
-   * The security level of the audit, and the one left by the scenarios still possible. Both null
-   * when the auditor chose the level: without rated scenarios it cannot be worked out again.
-   */
+  /** The security level of the audit report. Null when there is nothing to compare it with. */
   before: SecurityLevel | null;
+  /** The level left by the scenarios still possible, or the one the auditor chose. */
   after: SecurityLevel | null;
+  /** How `after` was settled. */
+  afterStatus: Pick<SecurityStatus, 'chosen' | 'fromScenarios' | 'note' | 'unexplained'>;
   /** Actions that address a vulnerability still open. */
   actions: Recommendation[];
   /** First and last day of the retest (YYYY-MM-DD), or empty. */
@@ -82,6 +88,7 @@ export function retestView(input: {
   findings: Finding[];
   scenarios: Scenario[];
   recommendations: Recommendation[];
+  mission?: MissionDetails;
 }): RetestView {
   const reported = sortForReport(input.findings.filter((f) => f.status === 'validated'));
   const byId = new Map(input.findings.map((f) => [f.id, f]));
@@ -90,9 +97,19 @@ export function retestView(input: {
   const scenarios = [...input.scenarios]
     .sort((a, b) => a.number - b.number)
     .map((s) => scenarioAfter(s, byId));
-  const before = securityStatus(input.scenarios).level;
+  const initial = securityStatus(input.scenarios, input.mission);
   const left = scenarios.filter((s) => s.state !== 'broken').map((s) => s.scenario);
-  const rated = securityStatus(left).level;
+  // An unrated scenario that still works leaves the level open. So does a level the auditor chose
+  // for the audit: the scenarios alone cannot say what is left of the reasons for it.
+  const worked =
+    initial.chosen || !initial.level
+      ? null
+      : (securityStatus(left).level ?? (left.length ? null : 'Satisfactory'));
+  const { level: after, ...afterStatus } = settleLevel(
+    worked,
+    input.mission?.retestLevel,
+    input.mission?.retestLevelNote,
+  );
   const dates = reported.flatMap((f) =>
     f.retest?.date && f.retest.result !== 'not-tested' ? [f.retest.date] : [],
   );
@@ -102,9 +119,9 @@ export function retestView(input: {
     findings: RETEST_ORDER.flatMap((r) => reported.filter((f) => retestResult(f) === r)),
     counts,
     scenarios,
-    before,
-    // An unrated scenario that still works leaves the level open.
-    after: before && (rated ?? (left.length ? null : 'Satisfactory')),
+    before: after || initial.fromScenarios ? initial.level : null,
+    after,
+    afterStatus,
     actions: input.recommendations.filter((r) => r.findingIds.some((id) => open.has(id))),
     from: dates[0] ?? '',
     to: dates[dates.length - 1] ?? '',

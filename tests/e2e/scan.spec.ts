@@ -23,7 +23,17 @@ test('imports the chosen issues of a scan as drafts, then finds them by host', a
   await expect(page.getByTestId('row-VLN.01')).toContainText('Example Server < 2.4.9 RCE');
   await expect(page.getByTestId('row-VLN.01')).toContainText('9.8');
 
-  // The same file again: what is already there is not ticked.
+  // The scanner's severity is not lost when it gives no CVSS 3 vector.
+  await page.getByRole('link', { name: 'TLS Version 1.0 Detected' }).click();
+  await expect(page.getByTestId('finding-severity')).toHaveText('Not rated');
+  await expect(page.getByRole('textbox', { name: 'Private notes' })).toHaveValue(
+    /given by the scanner: Medium/,
+  );
+  await page.getByLabel('Title', { exact: true }).fill('Obsolete TLS');
+  await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
+  await page.getByRole('link', { name: '← Vulnerabilities' }).click();
+
+  // The same file again: what is already there is not ticked, even with another title.
   await choose('scan.nessus', NESSUS_SAMPLE);
   await expect(dialog.getByTestId('scan-count')).toContainText('0 selected');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -39,8 +49,9 @@ test('imports the chosen issues of a scan as drafts, then finds them by host', a
   // From any page, to a vulnerability by the host it affects.
   await openPage(page, 'Recommendations');
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox').fill('192.0.2.11');
-  await expect(page.getByRole('option')).toHaveCount(1);
+  const goTo = page.getByRole('dialog');
+  await goTo.getByRole('combobox').fill('192.0.2.11');
+  await expect(goTo.getByRole('option')).toHaveCount(1);
   await page.keyboard.press('Enter');
-  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('TLS Version 1.0 Detected');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Obsolete TLS');
 });

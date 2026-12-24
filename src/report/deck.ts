@@ -40,7 +40,7 @@ import {
 import { retestResult, retestView } from './retest';
 import { retestResults, retestScenarios } from './retestDeck';
 import { appendixSlides, LEVEL_SEVERITY } from './appendix';
-import { type Section, SECTIONS } from './labels';
+import { levelNote, type Section, SECTIONS } from './labels';
 import { scenarioSlides } from './scenarioSlides';
 import { actionPlan, reportFindings, scenarioSummary, type SlideBody } from './sections';
 import {
@@ -307,7 +307,8 @@ function modalitiesSlides(ctx: Ctx, m: MissionDetails): SlideBody[] {
 function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): SlideBody {
   const { style } = ctx;
   const L = ctx.L.summary;
-  const { level, chosen } = securityStatus(scenarios, m);
+  const status = securityStatus(scenarios, m);
+  const { level } = status;
   const levelName = level ? ctx.L.levels[level].name : LABELS[ctx.theme.language].scenario.notRated;
   const warnings: string[] = [];
   if (!level) warnings.push(NO_LEVEL_WARNING);
@@ -323,7 +324,7 @@ function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): Slide
     { text: reason ? `${L.because}${reason}.` : '.' },
   ];
   const line = ptToIn(body) * LINE_HEIGHT;
-  const status = textBox(
+  const band = textBox(
     [{ runs: sentence }],
     {
       role: 'status-sentence',
@@ -339,14 +340,11 @@ function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): Slide
     },
     ctx.measure,
   );
-  if (status.hiddenLines) {
+  if (band.hiddenLines) {
     warnings.push('The reason for the security level is too long for the slide. Shorten it.');
   }
-  status.h = Math.max(0.55, status.lines.length * line + 0.12);
-  elements.push(
-    { kind: 'rect', x: 0, y: 1.05, w: SLIDE_W, h: status.h, fill: style.primary },
-    status,
-  );
+  band.h = Math.max(0.55, band.lines.length * line + 0.12);
+  elements.push({ kind: 'rect', x: 0, y: 1.05, w: SLIDE_W, h: band.h, fill: style.primary }, band);
 
   // Strengths and areas of improvement.
   const listBox = (
@@ -503,22 +501,37 @@ function summarySlide(ctx: Ctx, m: MissionDetails, scenarios: Scenario[]): Slide
       );
     }
   });
-  elements.push(
-    textBox(
-      [para(chosen ? L.footnoteChosen : m.appendix === false ? L.footnoteAlone : L.footnote)],
-      {
-        role: 'footnote',
-        x,
-        y: 6.56,
-        w,
-        h: ptToIn(ctx.pt(8)) * LINE_HEIGHT * 2,
-        sizePt: ctx.pt(8),
-        color: ctx.theme.colors.muted,
-        ...ctx.body,
-      },
-      ctx.measure,
-    ),
+  // Why the auditors chose the level takes the width of the slide: it has to be read.
+  const why = levelNote(ctx.L, status);
+  const size = ctx.pt(why ? 10 : 8);
+  const footnote = textBox(
+    [
+      para(
+        why
+          ? `*${why}`
+          : status.chosen
+            ? L.footnoteChosen
+            : m.appendix === false
+              ? L.footnoteAlone
+              : L.footnote,
+      ),
+    ],
+    {
+      role: 'footnote',
+      x: why ? MARGIN : x,
+      y: 6.56,
+      w: why ? CONTENT_W : w,
+      h: ptToIn(size) * LINE_HEIGHT * 2,
+      sizePt: size,
+      color: why ? ctx.theme.colors.text : ctx.theme.colors.muted,
+      ...ctx.body,
+    },
+    ctx.measure,
   );
+  elements.push(footnote);
+  if (footnote.hiddenLines) {
+    warnings.push('The explanation of the chosen security level is too long. Shorten it.');
+  }
   return { title: `${L.title} – ${product}`, elements, warnings };
 }
 
@@ -604,6 +617,7 @@ function retestReport(base: Ctx, mission: MissionDetails, input: ReportInput): R
     findings: input.findings ?? [],
     scenarios: input.scenarios,
     recommendations: recs,
+    mission,
   });
   // The cover has the dates of the retest, not of the audit.
   const m = { ...mission, from: view.from, to: view.to };

@@ -1,8 +1,9 @@
-import { findingCvss, findingRef, findingSeverity, sortForReport } from '../findings/model';
+import { findingCvss, findingRef, findingSeverity } from '../findings/model';
 import { scenarioRef } from '../scenarios/model';
 import { type SlideElement, textBox, toParagraphs } from '../slides/layout';
 import { LABELS } from '../slides/theme';
 import { LEVEL_SEVERITY } from './appendix';
+import { levelNote } from './labels';
 import {
   type Cell,
   CONTENT_BOTTOM,
@@ -100,29 +101,11 @@ export function retestResults(ctx: Ctx, view: RetestView, m: MissionDetails): Sl
       ...resultColours(ctx, r),
     })),
   );
-  const warnings: string[] = [];
   let y = CONTENT_TOP + TILE_H + 0.2;
   if (view.before) {
     const change = levelChange(ctx, view, y);
     first.push(...change.elements);
     y += change.h + 0.2;
-    // The level comes from the scenarios alone: a severe vulnerability in none of them is missed.
-    const tooSevere =
-      view.after === 'Satisfactory'
-        ? ['Critical', 'High']
-        : view.after === 'Pass'
-          ? ['Critical']
-          : [];
-    const severe = sortForReport(
-      view.findings.filter(
-        (f) => retestResult(f) !== 'fixed' && tooSevere.includes(findingSeverity(f)),
-      ),
-    );
-    if (severe.length) {
-      warnings.push(
-        `The security level after the retest is ${view.after}, but ${severe.map(findingRef).join(', ')} ${severe.length === 1 ? 'is' : 'are'} still open. Check the scenarios that use ${severe.length === 1 ? 'it' : 'them'}.`,
-      );
-    }
   }
 
   const dated = view.findings.some((f) => f.retest?.date);
@@ -159,6 +142,8 @@ export function retestResults(ctx: Ctx, view: RetestView, m: MissionDetails): Sl
   let blocks: TextBlock[] = paragraphs.length
     ? [{ label: L.conclusion, role: 'retest-conclusion', paragraphs }]
     : [];
+  const why = view.before && levelNote(ctx.L, view.afterStatus);
+  if (why) blocks.unshift({ label: L.levelAfter, role: 'retest-level', paragraphs: [para(why)] });
   const bodies: SlideBody[] = [];
   while (!bodies.length || blocks.length || rows.length) {
     const fresh = bodies.length > 0;
@@ -176,7 +161,7 @@ export function retestResults(ctx: Ctx, view: RetestView, m: MissionDetails): Sl
       elements.push(...(t.table?.elements ?? []));
       rows = t.rest;
     }
-    bodies.push({ title: L.resultsTitle, elements, warnings: fresh ? [] : warnings });
+    bodies.push({ title: L.resultsTitle, elements, warnings: [] });
   }
   return bodies;
 }

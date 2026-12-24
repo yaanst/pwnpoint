@@ -60,6 +60,8 @@ export interface MergeOutcome {
   checkImages: string[];
   /** Audit details filled in differently on both sides: this browser's text is kept. */
   keptDetails: string[];
+  /** Lines of the audit details that only the file has, added to this browser's. */
+  joinedLists: { name: string; lines: string[] }[];
 }
 
 type Image = ProjectContent['evidence'][number];
@@ -87,6 +89,7 @@ const FIELD_NAMES: Record<string, string> = {
   severityOverride: 'adjusted severity',
   retest: 'retest',
   notes: 'private notes',
+  scannerId: 'scanner id',
   start: 'starting position',
   goal: 'goal',
   context: 'description',
@@ -160,14 +163,25 @@ const TEXTS = {
   retestSummary: 'conclusion of the retest',
 } as const satisfies Partial<Record<keyof MissionDetails, string>>;
 
+const LISTS = [
+  ['auditors', 'Auditors'],
+  ['strengths', 'Strengths'],
+  ['weaknesses', 'Areas of improvement'],
+] as const;
+
+const LEVELS = [
+  ['securityLevel', 'securityLevelNote', 'security level'],
+  ['retestLevel', 'retestLevelNote', 'security level after the retest'],
+] as const;
+
 /** This side's details, completed with the file's: empty texts are filled and lists joined. */
 function mergeDetails(
   local: MissionDetails | undefined,
   file: MissionDetails | undefined,
-): { mission: MissionDetails | undefined; kept: string[] } {
-  if (!file) return { mission: local, kept: [] };
+): Pick<MergeOutcome, 'keptDetails' | 'joinedLists'> & { mission: MissionDetails | undefined } {
+  if (!file) return { mission: local, keptDetails: [], joinedLists: [] };
   // Report options of the file only when this audit has none of its own.
-  const mission: MissionDetails = { ...EMPTY_MISSION, ...file, ...local };
+  let mission: MissionDetails = { ...EMPTY_MISSION, ...file, ...local };
   const kept: string[] = [];
   for (const [key, name] of Object.entries(TEXTS) as [keyof typeof TEXTS, string][]) {
     const mine = local?.[key]?.trim() ?? '';
@@ -175,12 +189,25 @@ function mergeDetails(
     if (!mine && theirs) mission[key] = file[key] ?? '';
     else if (theirs && theirs !== mine) kept.push(name);
   }
-  for (const key of ['auditors', 'strengths', 'weaknesses'] as const) {
+  // A chosen level goes with its explanation: they are never taken from different sides.
+  for (const [level, note, name] of LEVELS) {
+    if (!local?.[level]) continue;
+    if (!local[note]) {
+      const { [note]: _theirs, ...rest } = mission;
+      mission = rest;
+    }
+    const same = file[level] === local[level] && (file[note] ?? '') === (local[note] ?? '');
+    if (file[level] && !same) kept.push(name);
+  }
+  const joinedLists: MergeOutcome['joinedLists'] = [];
+  for (const [key, name] of LISTS) {
     const mine = local?.[key] ?? [];
     const has = new Set(mine.map((t) => t.trim().toLowerCase()));
-    mission[key] = [...mine, ...file[key].filter((t) => !has.has(t.trim().toLowerCase()))];
+    const lines = file[key].filter((t) => t.trim() && !has.has(t.trim().toLowerCase()));
+    mission[key] = [...mine, ...lines];
+    if (mine.length && lines.length) joinedLists.push({ name, lines });
   }
-  return { mission, kept };
+  return { mission, keptDetails: kept, joinedLists };
 }
 
 export function mergeAudits(
@@ -276,7 +303,10 @@ export function mergeAudits(
     return same ? r : { ...r, findingIds: next, updatedAt: r.updatedAt + 1 };
   });
 
-  const { mission, kept } = mergeDetails(local.project.mission, file.project.mission);
+  const { mission, keptDetails, joinedLists } = mergeDetails(
+    local.project.mission,
+    file.project.mission,
+  );
   let project: Project = {
     ...local.project,
     nextFindingNumber: Math.max(local.project.nextFindingNumber, file.project.nextFindingNumber),
@@ -428,7 +458,8 @@ export function mergeAudits(
     renumbered,
     images,
     checkImages: findings.filter((f) => editedTwice.has(f.id)).map(findingRef),
-    keptDetails: kept,
+    keptDetails,
+    joinedLists,
   };
 }
 
@@ -439,4 +470,5 @@ export const nothingToMerge = (o: MergeOutcome): boolean =>
   !o.differences.some((d) => d.use === 'file') &&
   !o.images.added &&
   !o.images.updated &&
-  !o.images.removed;
+  !o.images.removed &&
+  !o.joinedLists.length;

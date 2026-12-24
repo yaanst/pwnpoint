@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type Finding, findingRef, newFinding, type Project } from '../findings/model';
 import { newRecommendation, type Recommendation } from '../recommendations/model';
-import { EMPTY_MISSION } from '../report/mission';
+import { EMPTY_MISSION, type MissionDetails } from '../report/mission';
 import { newScenario } from '../scenarios/model';
 import { mergeAudits, nothingToMerge } from './merge';
 import type { ProjectContent } from './validate';
@@ -200,6 +200,21 @@ describe('mergeAudits', () => {
       strengths: ['MFA', 'Logs'],
     });
     expect(o.keptDetails).toEqual(['client']);
+    expect(o.joinedLists).toEqual([{ name: 'Strengths', lines: ['Logs'] }]);
     expect(o.content.project.categories).toEqual([{ code: 'IOT', name: 'Devices' }]);
+  });
+
+  it('never pairs a chosen level with the explanation of the other side', () => {
+    const own = (mission: Partial<MissionDetails>) =>
+      audit({}, { mission: { ...EMPTY_MISSION, ...mission } });
+    const file = own({ securityLevel: 'Pass', securityLevelNote: 'Isolated lab' });
+    const o = mergeAudits(own({ securityLevel: 'Unsatisfactory' }), file);
+    expect(o.content.project.mission).toMatchObject({ securityLevel: 'Unsatisfactory' });
+    expect(o.content.project.mission?.securityLevelNote).toBeUndefined();
+    expect(o.keptDetails).toEqual(['security level']);
+    expect(mergeAudits(own({}), file).content.project.mission).toMatchObject({
+      securityLevel: 'Pass',
+      securityLevelNote: 'Isolated lab',
+    });
   });
 });

@@ -96,6 +96,22 @@ export function MergeReview(p: {
           Only the latest edit is kept: check that nothing hidden shows again.
         </p>
       )}
+      {o.joinedLists.length > 0 && (
+        <section aria-labelledby="merge-lists">
+          <h3 id="merge-lists">Added to the audit details</h3>
+          <p class="hint">
+            Only in the file. A line reworded or deleted in one version comes back next to the
+            other: check the audit details after the merge.
+          </p>
+          <ul class="merge-list">
+            {o.joinedLists.map((l) => (
+              <li key={l.name}>
+                <strong>{l.name}</strong>: {l.lines.join(' · ')}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {o.keptDetails.length > 0 && (
         <p>
           Audit details that differ stay as they are in this browser: {o.keptDetails.join(', ')}.

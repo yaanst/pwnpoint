@@ -34,9 +34,9 @@ export function ScanDialog(props: {
     void (async () => {
       try {
         if (file.size > MAX_SCAN_BYTES) throw new ScanError('This file is larger than 200 MB.');
-        const titles = (await listFindings(vault, project.id)).map((f) => sameTitle(f.title));
+        const have = await listFindings(vault, project.id);
         const read = readScan(new Uint8Array(await file.arrayBuffer()));
-        setKnown(new Set(titles));
+        setKnown(new Set(have.flatMap((f) => [sameTitle(f.title), f.scannerId ?? ''])));
         // Nothing but information: show it rather than an empty list.
         if (read.issues.every((i) => i.severity === 'None')) setLeast('None');
         setScan(read);
@@ -53,15 +53,17 @@ export function ScanDialog(props: {
       ),
     [scan, least],
   );
-  const isKnown = (title: string) => known.has(sameTitle(title));
-  const ticked = (i: { key: string; title: string }) => flipped.has(i.key) === isKnown(i.title);
+  /** Already imported (even with another title since), or written by hand with this title. */
+  const isKnown = (i: { key: string; title: string }) =>
+    known.has(i.key) || known.has(sameTitle(i.title));
+  const ticked = (i: { key: string; title: string }) => flipped.has(i.key) === isKnown(i);
   const picked = shown.filter(ticked);
   const tick = (keys: string[], on: boolean) =>
     setFlipped((old) => {
       const next = new Set(old);
       for (const i of shown) {
         if (!keys.includes(i.key)) continue;
-        if (on === isKnown(i.title)) next.add(i.key);
+        if (on === isKnown(i)) next.add(i.key);
         else next.delete(i.key);
       }
       return next;
@@ -167,7 +169,7 @@ export function ScanDialog(props: {
                     </td>
                     <th scope="row">
                       {i.title}
-                      {isKnown(i.title) && <span class="muted"> (already in this audit)</span>}
+                      {isKnown(i) && <span class="muted"> (already in this audit)</span>}
                     </th>
                     <td>
                       <SeverityBadge severity={i.severity} />
@@ -189,7 +191,7 @@ export function ScanDialog(props: {
             Also create a recommendation from each solution
           </label>
           <p class="hint">
-            The scanner's output goes to the private notes. Without a CVSS 3 vector, the
+            The scanner's output and severity go to the private notes. Without a CVSS 3 vector, the
             vulnerability is not rated yet.
           </p>
           <div class="dialog-actions">

@@ -234,6 +234,12 @@ function mission(c: Checker, v: unknown, where: string): MissionDetails {
   if (o.securityLevel !== undefined) {
     m.securityLevel = c.oneOf(o.securityLevel, SECURITY_LEVELS, `${where}: security level`);
   }
+  if (o.retestLevel !== undefined) {
+    m.retestLevel = c.oneOf(o.retestLevel, SECURITY_LEVELS, `${where}: level after the retest`);
+  }
+  for (const key of ['securityLevelNote', 'retestLevelNote'] as const) {
+    if (o[key] !== undefined) m[key] = text(key, 'reason for a chosen level', LIMITS.longText);
+  }
   if (o.retestSummary !== undefined) {
     m.retestSummary = text('retestSummary', 'retest conclusion', LIMITS.longText);
   }
@@ -314,6 +320,8 @@ function finding(c: Checker, v: unknown, i: number): Finding {
   if (o.category !== undefined) f.category = categoryCode(c, o.category, where);
   const ref = keptRef(c, o.ref, where);
   if (ref) f.ref = ref;
+  if (o.scannerId !== undefined)
+    f.scannerId = c.str(o.scannerId, `${where} scanner id`, LIMITS.longText);
   if (o.evidenceCaption !== undefined) {
     const caption = c.str(o.evidenceCaption, `${where} evidence caption`);
     if (caption) f.evidenceCaption = caption;

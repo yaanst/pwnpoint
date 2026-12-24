@@ -31,6 +31,23 @@ describe('securityStatus', () => {
     expect(status.level).toBe('Pass');
     expect(status.unrated.map((s) => s.number)).toEqual([1]);
   });
+
+  it('is the level the auditor chose: against the scenarios, only with a reason', () => {
+    const pass = [scenario(1, 3, 2)];
+    const own = { securityLevel: 'Unsatisfactory' } as const;
+    expect(securityStatus([], own)).toMatchObject({ level: 'Unsatisfactory', chosen: true });
+    expect(securityStatus(pass, { ...own, securityLevelNote: ' ' })).toMatchObject({
+      level: 'Pass',
+      chosen: false,
+      unexplained: true,
+    });
+    expect(securityStatus(pass, { ...own, securityLevelNote: 'Easy to use' })).toMatchObject({
+      level: 'Unsatisfactory',
+      chosen: true,
+      fromScenarios: 'Pass',
+      note: 'Easy to use',
+    });
+  });
 });
 
 describe('securitySentence', () => {

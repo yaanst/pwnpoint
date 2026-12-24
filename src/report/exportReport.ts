@@ -12,7 +12,7 @@ import type { Slide } from '../slides/layout';
 import { scenarioRef } from '../scenarios/model';
 import { LABELS, severityText, type SlideTheme } from '../slides/theme';
 import type { ReportKind } from './deck';
-import { REPORT_LABELS, reportRecommendationRows } from './labels';
+import { levelNote, REPORT_LABELS, reportRecommendationRows } from './labels';
 import { EMPTY_MISSION, formatDateRange, securityStatus } from './mission';
 import { retestResult, retestView } from './retest';
 import { reportFindings } from './sections';
@@ -84,7 +84,20 @@ export function reportMarkdown(
   const m = { ...EMPTY_MISSION, ...project.mission };
   const list = (title: string, items: string[]) =>
     items.length ? [`### ${title}\n\n${items.map((t) => `- ${t.trim()}`).join('\n')}\n`] : [];
-  const { level } = securityStatus(report.scenarios, m);
+  const status = securityStatus(report.scenarios, m);
+  const { level } = status;
+  const why = levelNote(R, status);
+  const D = R.modalities;
+  const details = [
+    [D.leadAuditor, m.leadAuditor],
+    [D.auditors, m.auditors.join(', ')],
+    [D.client, m.client],
+    [D.auditType, m.auditType],
+    [D.scope, m.scope],
+    [D.infraType, m.infraType],
+  ].flatMap(([name, text]) =>
+    text?.trim() ? [`- **${name}:** ${text.replace(/\s+/g, ' ').trim()}`] : [],
+  );
   const reason = m.securityLevelReason.trim().replace(/\.$/, '');
   const meta = [formatDateRange(m.from, m.to, language), m.version.trim() && `v${m.version.trim()}`]
     .filter(Boolean)
@@ -99,12 +112,17 @@ export function reportMarkdown(
   const parts = [
     `# ${R.title}: ${who || project.name.trim() || R.assessedScope}\n`,
     ...(meta ? [`${meta}\n`] : []),
+    ...(details.length || m.comments.trim()
+      ? [`## ${D.title}\n`, ...(details.length ? [`${details.join('\n')}\n`] : [])]
+      : []),
+    ...(m.comments.trim() ? [`${m.comments.trim()}\n`] : []),
     `## ${R.sections.summary}\n`,
     ...(level
       ? [
           `${R.summary.statusOf(m.product.trim() || R.assessedScope)}**${R.levels[level].name}**${reason ? `${R.summary.because}${reason}` : ''}.\n`,
         ]
       : []),
+    ...(why ? [`${why}\n`] : []),
     ...list(R.summary.strengths, m.strengths),
     ...list(R.summary.weaknesses, m.weaknesses),
     ...(scenarios.length ? [`## ${R.sections.scenarios}\n`] : []),
@@ -126,7 +144,8 @@ export function retestMarkdown(
   const L = R.retest;
   const S = LABELS[language];
   const m = { ...EMPTY_MISSION, ...project.mission };
-  const view = retestView(report);
+  const view = retestView({ ...report, mission: m });
+  const why = view.before && levelNote(R, view.afterStatus);
   const who = [m.client, m.product]
     .map((t) => t.trim())
     .filter(Boolean)
@@ -153,6 +172,7 @@ export function retestMarkdown(
     ...(view.before
       ? [`**${L.before}:** ${levelName(view.before)} → **${L.after}:** ${levelName(view.after)}\n`]
       : []),
+    ...(why ? [`${why}\n`] : []),
     ...(m.retestSummary?.trim() ? [`${m.retestSummary.trim()}\n`] : []),
     table(
       [R.vulns.reference, R.vulns.vulnerability, R.vulns.severity, L.result, L.date],

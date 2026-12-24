@@ -57,6 +57,8 @@ describe('readScan', () => {
     // A vector of CVSS 2 only: not rated, but the auditor sees it.
     expect(tls?.cvss).toBeUndefined();
     expect(tls?.notes).toContain('CVSS 2 score: 5.0');
+    expect(tls?.cvss).toBeUndefined();
+    expect(tls?.notes).toContain('Severity given by the scanner: Medium');
     expect(tls?.notes).toContain('192.0.2.11:443:\nTLSv1 is enabled');
     expect(ping?.solution).toBe('');
   });

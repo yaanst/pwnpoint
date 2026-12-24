@@ -22,7 +22,7 @@ const MAX_OUTPUT = 4_000;
 const MAX_REFERENCES = 30;
 
 export interface ScanIssue {
-  /** The scanner's id of this kind of problem. */
+  /** The scanner and its id of this kind of problem, kept on the vulnerability. */
   key: string;
   title: string;
   /** Severity given by the scanner. */
@@ -63,6 +63,7 @@ function metrics(vector: string): BaseMetrics | undefined {
 /** Collects one kind of problem over every place it was found. */
 interface Group {
   issue: Omit<ScanIssue, 'assets' | 'references' | 'notes'>;
+  /** First line of the notes. The severity follows. */
   about: string;
   assets: Set<string>;
   references: Set<string>;
@@ -74,7 +75,8 @@ function finish(groups: Iterable<Group>): ScanIssue[] {
   const rank = (i: ScanIssue) => SEVERITIES.indexOf(i.severity);
   return [...groups]
     .map((g): ScanIssue => {
-      let notes = g.about;
+      const severity = g.issue.severity === 'None' ? 'Info' : g.issue.severity;
+      let notes = `${g.about}\nSeverity given by the scanner: ${severity}`;
       for (const { where, text } of g.outputs) {
         const room = MAX_OUTPUT - notes.length;
         if (room < 200) break;
@@ -109,6 +111,7 @@ function nessus(root: XmlElement): ScanIssue[] {
         if (!key || !title) continue;
         const port = item.attrs.port ?? '0';
         const where = port === '0' ? name : `${name}:${port}`;
+        const severity = NESSUS_SEVERITY[item.attrs.severity ?? ''] ?? 'None';
         let g = groups.get(key);
         if (!g) {
           const cvss = metrics(field(item, 'cvss3_vector'));
@@ -117,9 +120,9 @@ function nessus(root: XmlElement): ScanIssue[] {
           const family = oneLine(item.attrs.pluginFamily ?? '');
           g = {
             issue: {
-              key,
+              key: `nessus:${key}`,
               title,
-              severity: NESSUS_SEVERITY[item.attrs.severity ?? ''] ?? 'None',
+              severity,
               ...(cvss ? { cvss } : {}),
               description: unwrapText(field(item, 'description') || field(item, 'synopsis')),
               solution: /^n\/?a\.?$/i.test(solution) ? '' : solution,
@@ -137,6 +140,8 @@ function nessus(root: XmlElement): ScanIssue[] {
             outputs: [],
           };
           groups.set(key, g);
+        } else if (SEVERITIES.indexOf(severity) < SEVERITIES.indexOf(g.issue.severity)) {
+          g.issue.severity = severity; // changed by the tester on one host
         }
         g.assets.add(where);
         const text = field(item, 'plugin_output');
@@ -161,7 +166,7 @@ function burp(root: XmlElement): ScanIssue[] {
     const severity = BURP_SEVERITY[field(el, 'severity').toLowerCase()];
     // What the tester marked as a false positive has a severity of its own: left out.
     if (!title || !severity) continue;
-    const key = `${field(el, 'type')}:${title}`;
+    const key = `burp:${field(el, 'type')}:${title}`;
     const where = `${field(el, 'host')}${oneLine(field(el, 'location') || field(el, 'path'))}`;
     let g = groups.get(key);
     if (!g) {
@@ -181,7 +186,7 @@ function burp(root: XmlElement): ScanIssue[] {
             .filter(Boolean)
             .join('\n\n'),
         },
-        about: `Burp Suite: ${field(el, 'severity')}, confidence ${field(el, 'confidence') || 'unknown'}`,
+        about: `Burp Suite, confidence ${field(el, 'confidence') || 'unknown'}`,
         assets: new Set(),
         references: new Set([...classes, ...linksOf(field(el, 'references'))]),
         outputs: [],

@@ -74,6 +74,18 @@ describe('vulnerability slides', () => {
     expect(steps && textOf(steps)).toEqual(['1. Open the search', "2. Send q=1'"]);
   });
 
+  it('keeps the lines of a step: a script must still run once copied', () => {
+    const [s] = slides(finding({ steps: ['for u in a b; do\n  curl -s "$u"\ndone'] }));
+    const steps = byRole(s, 'section').at(-1);
+    expect(steps && textOf(steps)).toEqual(['1. for u in a b; do', 'curl -s "$u"', 'done']);
+  });
+
+  it('does not cut a short script over two columns', () => {
+    const retest = { result: 'not-fixed', date: '2026-11-02', note: '' } as const;
+    const [s] = slides(finding({ description: '', steps: ['one\ntwo\nthree'], retest }));
+    expect(byRole(s, 'section').map(textOf)).toContainEqual(['1. one', 'two', 'three']);
+  });
+
   it('shows up to 4 images and warns about the rest', () => {
     const [s] = slides(finding(), ev(5));
     expect(s?.elements.filter((e) => e.kind === 'image')).toHaveLength(4);

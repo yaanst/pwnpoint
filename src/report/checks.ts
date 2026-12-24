@@ -3,8 +3,8 @@ import { quadrantOf, type Recommendation, recommendationRef } from '../recommend
 import { type Scenario, scenarioRef } from '../scenarios/model';
 import { findingHref, recommendationHref, scenarioHref, VULNERABILITIES_HREF } from '../ui/router';
 import { CONTENT_WARNINGS, type ReportDeck, type ReportKind } from './deck';
-import { DATE, EMPTY_MISSION, securityStatus } from './mission';
-import { hasRetest } from './retest';
+import { DATE, EMPTY_MISSION, type SecurityLevel, securityStatus, tooSevereFor } from './mission';
+import { hasRetest, retestResult, retestView } from './retest';
 
 /** What to look at before sending the report. Pure: records + deck → checks. */
 
@@ -44,6 +44,10 @@ const leftover = (texts: (string | undefined)[]) =>
 /** "VLN.01, VLN.02 and 3 more". */
 const refList = (refs: string[]) =>
   refs.length > 4 ? `${refs.slice(0, 3).join(', ')} and ${refs.length - 3} more` : refs.join(', ');
+
+/** What `tooSevereFor` looks for at this level. */
+const severeName = (level: SecurityLevel | null) =>
+  level === 'Satisfactory' ? 'Critical or High' : 'Critical';
 
 /** Everything to fix or finish, blockers first, then in the order of the report. */
 export function reportChecks(input: ChecksInput): Check[] {
@@ -94,6 +98,9 @@ export function reportChecks(input: ChecksInput): Check[] {
     ...m.strengths,
     ...m.weaknesses,
     m.securityLevelReason,
+    m.securityLevelNote,
+    m.retestSummary,
+    m.retestLevelNote,
     m.footerText,
   ]);
   if (inDetails) {
@@ -273,20 +280,67 @@ export function reportChecks(input: ChecksInput): Check[] {
   }
 
   // The report as a whole.
-  const severe = reported.filter((f) => ['Critical', 'High'].includes(findingSeverity(f)));
-  if (status.level === 'Satisfactory' && severe.length) {
+  const retestOnly = input.kind === 'retest';
+  if (!retestOnly && !status.note) {
+    const severe = tooSevereFor(status.level, reported);
+    if (severe.length) {
+      add(
+        'blocker',
+        'report',
+        'severe-mismatch',
+        `The security level is ${status.level}, but the report has ${severe.length} ${severeName(status.level)} ${severe.length === 1 ? 'vulnerability' : 'vulnerabilities'} (${refList(severe.map(findingRef))}). ${
+          status.chosen
+            ? 'Choose another level, or explain this one.'
+            : `Check the scenarios that use ${severe.length === 1 ? 'it' : 'them'}, or choose the level yourself and say why.`
+        }`,
+        DETAILS_HREF,
+        severe.length,
+      );
+    }
+  }
+  if (status.unexplained) {
     add(
       'blocker',
-      'report',
-      'severe-mismatch',
-      `The security level is Satisfactory, but the report has ${severe.length} Critical or High ${severe.length === 1 ? 'vulnerability' : 'vulnerabilities'} (${refList(severe.map(findingRef))}). ${
-        status.chosen
-          ? 'Choose another level.'
-          : `Add or rate the scenarios that use ${severe.length === 1 ? 'it' : 'them'}.`
-      }`,
-      status.chosen ? DETAILS_HREF : '#/scenarios',
-      severe.length,
+      'details',
+      'level-note',
+      `The security level you chose is ignored until you explain it: the report says ${status.level}.`,
+      DETAILS_HREF,
     );
+  }
+  if (hasRetest(reported)) {
+    // In the audit report these can wait: it does not show the level after the retest.
+    const level = retestOnly ? 'blocker' : 'todo';
+    const view = retestView({ ...input, mission: m });
+    const open = view.findings.filter((f) => retestResult(f) !== 'fixed');
+    const severe = view.before && !view.afterStatus.note ? tooSevereFor(view.after, open) : [];
+    if (severe.length) {
+      add(
+        level,
+        'report',
+        'retest-severe',
+        `The security level after the retest is ${view.after}, but ${refList(severe.map(findingRef))} (${severeName(view.after)}) ${severe.length === 1 ? 'is' : 'are'} still open. Check the scenarios, or choose the level yourself and say why.`,
+        DETAILS_HREF,
+        severe.length,
+      );
+    }
+    if (view.afterStatus.unexplained) {
+      add(
+        level,
+        'details',
+        'retest-level-note',
+        `The level you chose after the retest is ignored until you explain it: the retest report says ${view.after}.`,
+        DETAILS_HREF,
+      );
+    }
+    if (status.chosen && status.fromScenarios && !view.after) {
+      add(
+        level,
+        'details',
+        'retest-level',
+        'You set the security level yourself, so it cannot be worked out again after the retest: choose that level too.',
+        DETAILS_HREF,
+      );
+    }
   }
   input.deck?.slides.forEach((slide, i) =>
     slide.warnings

@@ -44,6 +44,28 @@ test('fills the mission details and executive summary; the security level follow
   );
   await expect(page.getByTestId('report-checks')).not.toContainText('Rate at least one scenario');
 
+  // The auditor's own level counts once it is explained, and the slide says so.
+  await page.getByLabel('Security level', { exact: true }).selectOption('Unsatisfactory');
+  await expect(page.getByTestId('security-level')).toHaveText('Improvements required');
+  await expect(page.getByTestId('report-checks')).toContainText('ignored until you explain it');
+  await page.getByLabel('Why you chose this level yourself').fill('Exposed to the Internet.');
+  await expect(page.getByTestId('security-level')).toHaveText('Unsatisfactory');
+  await expect(page.getByTestId('security-basis')).toHaveText(
+    'Chosen by you: the attack scenarios alone give Improvements required.',
+  );
+  await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
+  await openPage(page, 'Report');
+  await expect(
+    page
+      .getByRole('list', { name: 'Report slides' })
+      .getByText(/Set by the auditors/)
+      .first(),
+  ).toBeAttached();
+  await openPage(page, 'Audit details');
+  await page.getByLabel('Security level', { exact: true }).selectOption('');
+  await expect(page.getByTestId('security-level')).toHaveText('Improvements required');
+  await expect(page.getByTestId('save-status')).toHaveText('All changes saved');
+
   await page.reload();
   await page.getByLabel('Passphrase').fill(TEST_PASSPHRASE);
   await page.getByRole('button', { name: 'Unlock' }).click();

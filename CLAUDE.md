@@ -42,7 +42,7 @@ from disk (`file://`). Supported browsers: Chrome, Edge, Firefox (all first-clas
 - Release: bump `version` in `package.json` in a PR and merge it. Then either push tag `vX.Y.Z`
   on `main`, or run the Release workflow manually on `main` (Actions → Release → Run workflow),
   which creates the tag itself. `.github/workflows/release.yml` checks the version, runs every
-  check and publishes `pwnpoint-vX.Y.Z.html`, `SHA256SUMS` and a build provenance attestation.
+  check and publishes `pwnpoint.html` (always this name: Firefox ties the data to the file's path), `SHA256SUMS` and a build provenance attestation.
 
 ## Definition of done (per PR)
 
@@ -82,7 +82,11 @@ when behaviour changes.
   Colours are CSS variables in `src/styles.css`, redefined for dark mode.
 - **Where things go**: what changes with the client is in Audit details (`#/audit`, the home page), what
   is the same for every audit is in Settings (`#/settings`, `/template`, `/backup`, `/security`).
-- `src/audit/`: `AuditPage.tsx` (security level, checks, details, report options), `StartScreen.tsx` (no
+- **Security level**: always from `securityStatus(scenarios, mission)` (`report/mission.ts`): the worst rated
+  scenario, or the auditor's own level, which needs an explanation (`securityLevelNote`, printed) once a
+  scenario is rated. Same for the level after the retest (`retestLevel`, `retestView`). `tooSevereFor` is the
+  one rule for “too good a level for these vulnerabilities”, a blocker in both reports.
+- `src/audit/`: `LevelChoice.tsx`, `AuditPage.tsx` (security level, checks, details, report options), `StartScreen.tsx` (no
   audit yet, shown by every audit page), `useAuditData.ts` (records + `reportChecks`, refreshed by
   `vault.onChange`; used by the sidebar and the pages, so they never disagree), `progress.ts` (pure:
   state of each stop of the sidebar), `CheckList.tsx`.
@@ -178,12 +182,12 @@ when behaviour changes.
   number; scenarios with several steps get `stepsUnordered` until the auditor confirms the order),
   `ImportDialog.tsx` (sheets → columns → review; `ImportExcelButton`, `afterImport`).
   Scanners: `scan.ts` (pure `readScan`: Nessus v2 and Burp XML → issues grouped by plugin),
-  `plainText.ts` (scanner text and HTML → Markdown-lite), `scanRepository.ts`, `ScanDialog.tsx`. Entry points:
+  `plainText.ts` (scanner text and HTML → Markdown-lite), `scanRepository.ts` (keeps the scanner's id as `Finding.scannerId`), `ScanDialog.tsx`. Entry points:
   the audit menu and the Findings empty state. Never write the HTML comment opener as one string
   literal in app code: the single-file build refuses it.
 - `src/backup/`: mission files (`.pwnp`, format version 10; versions 1–9 still read, a finding's old
   free-text `recommendation` is ignored; 8 added kept `ref`s, 9 step titles, retest, private notes and per-audit report options, 10 retest
-  screenshots and conclusion, image dates, deletions and a chosen security level). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
+  screenshots and conclusion, image dates, deletions, chosen security levels with their reason and scanner ids). `mission.ts` (stored ZIP; plain or AES-GCM payload under a
   PBKDF2 key, `encryptWithPassphrase` in `crypto.ts`), `validate.ts` (strict field-by-field rebuild,
   limits, cross-references; never trust the file), `repository.ts` (collect, restore with replace /
   copy, re-encode every image before writing), `files.ts` (native save dialog or download),

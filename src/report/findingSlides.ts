@@ -147,9 +147,10 @@ function cvssStrip(ctx: Ctx, f: Finding) {
 function textBlocks(ctx: Ctx, f: Finding, retest: boolean): TextBlock[] {
   const S = LABELS[ctx.theme.language];
   const lang = ctx.theme.language;
+  // Lines are kept: a request or a script in a step must stay as the auditor wrote it.
   const list = (items: string[], mark: (i: number) => string): Paragraph[] =>
     items
-      .map((t) => t.replace(/\s+/g, ' ').trim())
+      .map((t) => t.trim())
       .filter(Boolean)
       .flatMap((t, i) => toParagraphs(`${mark(i)}${t}`));
   // Short items share a line, so that the recommendations keep their place under the text.

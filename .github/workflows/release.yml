@@ -63,15 +63,15 @@ jobs:
       - run: npx playwright install chromium firefox # browsers only; see ci.yml
       - run: npm run test:e2e
       - name: Name the file and compute its checksum
-        env:
-          TAG: ${{ steps.tag.outputs.name }}
         run: |
           mkdir release
-          cp dist/index.html "release/pwnpoint-$TAG.html"
-          (cd release && sha256sum "pwnpoint-$TAG.html" > SHA256SUMS)
+          # Always the same name: Firefox ties the user's data to the path of the file, so an update
+          # must be able to take the place of the version before.
+          cp dist/index.html release/pwnpoint.html
+          (cd release && sha256sum pwnpoint.html > SHA256SUMS)
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: release/pwnpoint-*.html
+          subject-path: release/pwnpoint.html
       - name: Create the GitHub Release (and the tag, for a manual run)
         env:
           GH_TOKEN: ${{ github.token }}

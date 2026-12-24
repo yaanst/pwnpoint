@@ -14,7 +14,11 @@ const list = (items: string[], ordered = false) =>
   items
     .map((s) => s.trim())
     .filter(Boolean)
-    .map((s, i) => `${ordered ? `${i + 1}.` : '-'} ${s.replace(/\n+/g, ' ')}`)
+    .map((s, i) => {
+      const mark = ordered ? `${i + 1}. ` : '- ';
+      // Two spaces keep the line break; the indent keeps the line in its item.
+      return mark + s.replace(/\s*\n\s*/g, `  \n${' '.repeat(mark.length)}`);
+    })
     .join('\n');
 
 /**

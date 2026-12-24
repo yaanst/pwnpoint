@@ -25,6 +25,7 @@ function sample(): MissionContent {
     ...newFinding('f1', 'p1', 1, 1000),
     title: 'SQL injection',
     evidenceCaption: 'Burp history',
+    scannerId: 'nessus:900001',
   };
   const scenario = {
     ...newScenario('s1', 'p1', 1, 1000),
@@ -112,6 +113,7 @@ describe('mission file', () => {
     expect(content.exportedAt).toBe(5);
     expect(content.projects[0]?.findings[0]?.title).toBe('SQL injection');
     expect(content.projects[0]?.findings[0]?.evidenceCaption).toBe('Burp history');
+    expect(content.projects[0]?.findings[0]?.scannerId).toBe('nessus:900001');
     expect(content.projects[0]?.evidence[0]?.bytes).toEqual(TINY_PNG);
     expect(content.projects[0]?.scenarios[0]?.steps).toHaveLength(2);
   });
@@ -395,6 +397,10 @@ describe('mission file', () => {
       auditors: ['A. Auditor'],
       strengths: ['MFA everywhere'],
       securityLevelReason: 'one major scenario was found',
+      securityLevel: 'Unsatisfactory',
+      securityLevelNote: 'easy to exploit',
+      retestLevel: 'Pass',
+      retestLevelNote: 'one flaw left',
     };
     const file = await tampered((d) => {
       first(d.projects as Record<string, unknown>[]).mission = { ...details, extra: 'dropped' };

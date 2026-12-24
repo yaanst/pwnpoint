@@ -10,6 +10,7 @@ import { slidesOf } from '../report/deck';
 import { canvasMeasure } from './measure';
 import { buildSampleDeck } from './sample';
 import { SlideSvg } from './SlideSvg';
+import { isFontMissing } from './fonts';
 import { DEFAULT_THEME, LABELS, safeFontName, type SlideTheme } from './theme';
 import { canvasReencode } from '../backup/files';
 import { reencodeTheme } from '../backup/repository';
@@ -147,7 +148,14 @@ export function SlideThemeSettings({ vault }: { vault: Vault }) {
                     [key]: safeFontName(e.currentTarget.value, DEFAULT_THEME[key]),
                   })
                 }
+                aria-describedby={isFontMissing(theme[key]) ? `theme-${key}-missing` : undefined}
               />
+              {isFontMissing(theme[key]) && (
+                <p class="warning" id={`theme-${key}-missing`}>
+                  {theme[key]} is not installed on this computer: PwnPoint measures the text with
+                  another font, so it may take more or less room in PowerPoint.
+                </p>
+              )}
             </>
           ))}
           <datalist id="font-suggestions">

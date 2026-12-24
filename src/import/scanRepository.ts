@@ -27,6 +27,7 @@ export const importIssues = (
           assets: issue.assets,
           references: issue.references,
           notes: issue.notes,
+          scannerId: issue.key,
           ...(issue.cvss ? { cvss: issue.cvss, cvssRated: true } : {}),
         };
         await saveFinding(vault, f);

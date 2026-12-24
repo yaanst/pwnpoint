@@ -101,6 +101,8 @@ export interface Finding {
   severityOverride?: SeverityOverride;
   /** Outcome of the retest, once the client fixed things. Never changes the severity. */
   retest?: Retest;
+  /** The scanner's id of the problem it was imported from, e.g. `nessus:19506`: finds it again. */
+  scannerId?: string;
   /** Private notes of the auditor: kept in audit files, never shown on slides or in exports. */
   notes?: string;
   createdAt: number;
@@ -181,14 +183,6 @@ export function cvssSeverity(finding: Pick<Finding, 'cvss' | 'cvssEnv'>): Severi
   return findingCvss(finding).severity;
 }
 
-/** The severity shown on slides: the override when there is a valid one, else the CVSS rating. */
-export function effectiveSeverity(
-  finding: Pick<Finding, 'cvss' | 'cvssEnv' | 'severityOverride'>,
-): Severity {
-  const o = finding.severityOverride;
-  return o && o.justification.trim() ? o.severity : cvssSeverity(finding);
-}
-
 /** Whether the finding has a CVSS score the auditor set (0.0 included). */
 export function isCvssRated(f: Pick<Finding, 'cvss' | 'cvssEnv' | 'cvssRated'>): boolean {
   return f.cvssRated ?? findingCvss(f).score > 0;
@@ -219,8 +213,8 @@ export function findingProblems(f: Finding): string[] {
 /** Copy of a finding with a new id and number (same category), back to draft. */
 export function duplicateOf(f: Finding, id: string, number: number, now: number): Finding {
   // A copy gets its own number: a reference kept from an imported file belongs to the original,
-  // and so does its retest.
-  const { ref: _ref, retest: _retest, ...rest } = structuredClone(f);
+  // and so do its retest and its scanner id.
+  const { ref: _ref, retest: _retest, scannerId: _id, ...rest } = structuredClone(f);
   return {
     ...rest,
     id,

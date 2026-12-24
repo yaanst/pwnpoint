@@ -8,7 +8,7 @@ import { DEFAULT_THEME } from '../slides/theme';
 import { reportChecks } from './checks';
 import { buildReportDeck, type ReportInput, slidesOf } from './deck';
 import { retestMarkdown } from './exportReport';
-import { EMPTY_MISSION } from './mission';
+import { EMPTY_MISSION, type MissionDetails } from './mission';
 import { hasRetest, retestView, scenarioAfter } from './retest';
 import { allText } from './testing';
 
@@ -183,8 +183,62 @@ describe('the retest report', () => {
     expect(captions('audit')).not.toContain('After');
   });
 
-  it('warns when the level looks too good for what is still open', () => {
-    expect(deck.slides[2]?.warnings.join()).toMatch(/Satisfactory, but VLN\.02, VLN\.03 are/);
+  const levelChecks = (mission: Partial<MissionDetails>, kind: 'audit' | 'retest' = 'retest') =>
+    reportChecks({
+      scenarios: input.scenarios,
+      findings: input.findings ?? [],
+      recommendations: [],
+      kind,
+      project: { ...project, mission: { ...EMPTY_MISSION, ...mission } },
+    })
+      .filter((c) => /severe|level/.test(c.id))
+      .map((c) => `${c.level} ${c.id}`);
+
+  it('blocks a level that looks too good for what is still open, until it is explained', () => {
+    expect(levelChecks({})).toEqual(['blocker retest-severe']);
+    expect(levelChecks({}, 'audit')).toEqual(['todo retest-severe']);
+    expect(levelChecks({ retestLevel: 'Satisfactory' })).toContain('blocker retest-severe');
+    expect(levelChecks({ retestLevel: 'Satisfactory', retestLevelNote: 'Isolated lab' })).toEqual(
+      [],
+    );
+  });
+
+  it('asks for the level after the retest when the auditor chose the one of the audit', () => {
+    const own = { securityLevel: 'Pass', securityLevelNote: 'Isolated lab' } as const;
+    expect(levelChecks(own)).toEqual(['blocker retest-level']);
+    const view = (mission: Partial<MissionDetails>) =>
+      retestView({
+        ...input,
+        recommendations: [],
+        findings: input.findings ?? [],
+        mission: { ...EMPTY_MISSION, ...mission },
+      });
+    expect(view(own)).toMatchObject({ before: 'Pass', after: null });
+    expect(view({ ...own, retestLevel: 'Satisfactory' })).toMatchObject({
+      before: 'Pass',
+      after: 'Satisfactory',
+    });
+    // A choice against the scenarios without a reason is not used.
+    expect(view({ retestLevel: 'Unsatisfactory' })).toMatchObject({
+      after: 'Satisfactory',
+      afterStatus: { unexplained: true },
+    });
+  });
+
+  it('prints why the auditor chose the level after the retest', () => {
+    const mission = {
+      ...EMPTY_MISSION,
+      retestLevel: 'Pass' as const,
+      retestLevelNote: 'One flaw left.',
+    };
+    const own = buildReportDeck(
+      { ...input, project: { ...project, mission } },
+      DEFAULT_THEME,
+      fakeMeasure,
+    );
+    expect(allText(own.slides[2] as (typeof own.slides)[number])).toContain(
+      'Set by the auditors (attack scenarios alone: Satisfactory): One flaw left.',
+    );
   });
 
   it('has its own checks', () => {

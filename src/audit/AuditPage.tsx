@@ -7,7 +7,6 @@ import {
   type MissionDetails,
   type SecurityLevel,
   SECURITY_LEVEL_RULES,
-  SECURITY_LEVELS,
   securitySentence,
   securityStatus,
   DATE,
@@ -28,6 +27,7 @@ import { SAVE_TEXT } from '../ui/saveText';
 import { scenarioHref } from '../ui/router';
 import { SeverityBadge } from '../ui/SeverityBadge';
 import { CheckList } from './CheckList';
+import { LevelChoice } from './LevelChoice';
 import { StartScreen } from './StartScreen';
 import { type AuditData, useAuditData } from './useAuditData';
 import { TextArea } from '../ui/textLang';
@@ -77,6 +77,11 @@ const FIELDS: Record<string, string | undefined> = {
   'no-dates': 'm-from',
   'date-order': 'm-from',
   'no-reason': 'm-reason',
+  'severe-mismatch': 'm-level',
+  'level-note': 'm-level-note',
+  'retest-severe': 'm-retest-level',
+  'retest-level': 'm-retest-level',
+  'retest-level-note': 'm-retest-level-note',
 };
 
 function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
@@ -89,14 +94,26 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
   );
   const update = (patch: Partial<MissionDetails>) => setM((prev) => ({ ...prev, ...patch }));
   /** Sets an option, or removes it to follow the report template again. */
-  const option = (key: 'language' | 'footerText' | 'securityLevel', value: string) =>
+  const option = (key: 'language' | 'footerText', value: string) =>
     setM((prev) => {
       const { [key]: _old, ...rest } = prev;
       return value ? ({ ...rest, [key]: value } as MissionDetails) : rest;
     });
+  /** Sets a level, or goes back to the one of the scenarios: its explanation goes with it. */
+  const chooseLevel = (
+    level: 'securityLevel' | 'retestLevel',
+    note: 'securityLevelNote' | 'retestLevelNote',
+    value: string,
+  ) =>
+    setM((prev) => {
+      const { [level]: _level, [note]: why, ...rest } = prev;
+      return value
+        ? ({ ...rest, [level]: value, ...(why ? { [note]: why } : {}) } as MissionDetails)
+        : rest;
+    });
   const { data, checks } = useAuditData(vault, { ...project, mission: m });
   const status = securityStatus(data?.scenarios ?? [], m);
-  const retest = data && hasRetest(data.findings) ? retestView(data) : null;
+  const retest = data && hasRetest(data.findings) ? retestView({ ...data, mission: m }) : null;
 
   const text = (key: keyof MissionDetails, label: string, placeholder = '') => (
     <div class="field">
@@ -224,27 +241,17 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
         <p data-testid="security-sentence">
           <em>{securitySentence(m, status.level)}</em>
         </p>
-        {data && (!status.level || status.chosen) && (
-          <div class="field">
-            <label for="m-level">Security level</label>
-            <select
-              id="m-level"
-              value={m.securityLevel ?? ''}
-              aria-describedby="m-level-hint"
-              onChange={(e) => option('securityLevel', e.currentTarget.value)}
-            >
-              <option value="">Not rated</option>
-              {SECURITY_LEVELS.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-            <p class="hint" id="m-level-hint">
-              For an audit without attack scenarios. Once a scenario is rated, the worst one sets
-              the level.
-            </p>
-          </div>
+        {data && (
+          <LevelChoice
+            id="m-level"
+            label="Security level"
+            source="From the attack scenarios"
+            status={status}
+            level={m.securityLevel}
+            note={m.securityLevelNote}
+            onLevel={(v) => chooseLevel('securityLevel', 'securityLevelNote', v)}
+            onNote={(securityLevelNote) => update({ securityLevelNote })}
+          />
         )}
         <div class="field">
           <label for="m-reason">Why (completes the sentence above)</label>
@@ -289,6 +296,16 @@ function AuditDetails({ vault, project }: { vault: Vault; project: Project }) {
             )}
             .
           </p>
+          <LevelChoice
+            id="m-retest-level"
+            label="Security level after the retest"
+            source="From the scenarios still possible"
+            status={retest.afterStatus}
+            level={m.retestLevel}
+            note={m.retestLevelNote}
+            onLevel={(v) => chooseLevel('retestLevel', 'retestLevelNote', v)}
+            onNote={(retestLevelNote) => update({ retestLevelNote })}
+          />
           <RichTextField
             id="m-retest"
             label="Conclusion of the retest"
@@ -383,18 +400,27 @@ function Result(props: { data: AuditData | null; status: ReturnType<typeof secur
             {status.level}
           </span>
           <p class="hint" data-testid="security-basis">
-            {status.chosen
-              ? 'Chosen below: no attack scenario is rated'
-              : `${SECURITY_LEVEL_RULES[status.level]}. Set by `}
-            {status.worst.map((s, i) => (
-              <span key={s.id}>
-                {i > 0 && ', '}
-                <a href={scenarioHref(s.id)}>{scenarioRef(s)}</a>
-                {s.exploitability && s.impact
-                  ? ` (${scenarioSeverity(s.exploitability, s.impact)})`
-                  : ''}
-              </span>
-            ))}
+            {status.chosen ? (
+              <>
+                Chosen by you:{' '}
+                {status.fromScenarios
+                  ? `the attack scenarios alone give ${status.fromScenarios}`
+                  : 'no attack scenario is rated'}
+              </>
+            ) : (
+              <>
+                {SECURITY_LEVEL_RULES[status.level]}. Set by{' '}
+                {status.worst.map((s, i) => (
+                  <span key={s.id}>
+                    {i > 0 && ', '}
+                    <a href={scenarioHref(s.id)}>{scenarioRef(s)}</a>
+                    {s.exploitability && s.impact
+                      ? ` (${scenarioSeverity(s.exploitability, s.impact)})`
+                      : ''}
+                  </span>
+                ))}
+              </>
+            )}
             .
           </p>
         </>

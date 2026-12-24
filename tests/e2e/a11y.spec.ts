@@ -191,6 +191,8 @@ for (const scheme of ['light', 'dark'] as const) {
 
     await openPage(page, 'Audit details');
     await page.getByLabel('Client', { exact: true }).fill('ACME');
+    await page.getByLabel('Security level', { exact: true }).selectOption('Pass');
+    await expect(page.getByLabel('Why you chose this level yourself')).toBeVisible();
     await expect(page.getByTestId('report-checks')).toBeVisible();
     await audit(page, 'audit details');
     await openPage(page, 'Report');

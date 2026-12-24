@@ -60,11 +60,12 @@ steps in attack order and confirm. The workbook is read in the browser; formulas
 exports as XML, and adds the ones you tick to the current audit:
 
 - **One vulnerability per kind of problem**, with every host and port, or web address, where it was
-  found. Issues of severity Info are hidden at first, and those whose title is already in the audit
-  are not ticked.
+  found. Issues of severity Info are hidden at first, and those already in the audit (even if you
+  changed their title since) are not ticked.
 - **Everything is a draft.** The CVSS 3 vector is used when the file has one (Burp has none: those
   are not rated). References are kept as text.
-- **What the scanner printed** goes to the private notes, cut to about 4,000 characters.
+- **What the scanner printed** and the severity it gave go to the private notes, cut to about 4,000
+  characters.
 - **Each solution** becomes a recommendation, one per different text, linked to what it fixes. Untick
   the box to do without.
 
@@ -162,8 +163,12 @@ do before the report (each point links to where it is fixed), and what the first
   | Major          | Improvements required     |
   | Severe         | Unsatisfactory            |
 
-  For an audit without attack scenarios, you choose the level yourself, and the slide says so.
-  You explain it in one sentence: "Customer portal's security level is Improvements required,
+  You can also choose the level yourself, for an audit without attack scenarios or when they do not
+  tell the whole story. Once a scenario is rated, your choice counts only when you say why. The
+  summary slide prints that explanation and the level of the scenarios alone. PwnPoint asks you to
+  fix a level that looks too good: Satisfactory with a Critical or High vulnerability in the report,
+  or Pass with a Critical one.
+  You complete the level in in one sentence: "Customer portal's security level is Improvements required,
   as …".
 
 - **Report options**, for this audit only: report language (English or French), version, footer
@@ -215,7 +220,9 @@ deck of its own with only what changed:
 4. **Remaining actions:** the action plan without what is done.
 
 The level after the retest comes from the scenarios that are still possible: Satisfactory when none
-is. PwnPoint warns when that looks too good, because a severe vulnerability is still open.
+is. You can choose it yourself, with an explanation that is printed, and you have to when you chose
+the level of the audit yourself. PwnPoint asks you to fix a level that looks too good for the
+vulnerabilities still open.
 
 ### Look
 
@@ -372,7 +379,9 @@ two versions**. You see every change before anything is written:
 - Each screenshot keeps its latest redaction and its latest caption, whichever side made them. When
   both of you redacted the same one, only the latest is kept and PwnPoint asks you to check it.
   Redactions made before v0.10 have no date: check those screenshots after a merge.
-- Audit details: empty fields are filled, lists are joined, and what differs stays as it is here.
+- Audit details: empty fields are filled, and what differs stays as it is here. Lists (auditors,
+  strengths, areas of improvement) are joined, and you see the lines added: a line that one of you
+  reworded or deleted comes back, so check them after the merge.
 
 To share the result, save the audit file again. A file from another audit can be added to the current
 one in the same way.
@@ -402,12 +411,22 @@ template's colours.
 
 ## Running it
 
-1. Download `pwnpoint-vX.Y.Z.html` from the [latest release](https://github.com/yaanst/pwnpoint/releases/latest),
+1. Download `pwnpoint.html` from the [latest release](https://github.com/yaanst/pwnpoint/releases/latest),
    or build it yourself (below).
 2. Open the file in Chrome, Edge or Firefox (double-click it, or drag it into the browser).
 
 That's it: no server, no install. The file contains all of the app's code and styles.
-To update, download the newer file.
+
+### Updating
+
+The version is at the bottom of the sidebar. Before you update, save a backup (**Settings → Back up
+everything…**).
+
+- **Firefox** keeps your data with the exact file you opened: same folder, same name. Replace the old
+  file with the new one, **keeping the old one's name** (for example `pwnpoint-v0.9.0.html`). Firefox
+  names a second download `pwnpoint(1).html`: opened under that name, or from another folder, PwnPoint
+  starts empty. Your audits are not lost: open the old file again, or restore the backup.
+- **Chrome and Edge** share the data between all local files: open the new file from anywhere.
 
 ### Verify a download
 
@@ -416,7 +435,7 @@ ties the file to the workflow run that built it:
 
 ```bash
 sha256sum -c SHA256SUMS
-gh attestation verify pwnpoint-vX.Y.Z.html --repo yaanst/pwnpoint
+gh attestation verify pwnpoint.html --repo yaanst/pwnpoint
 ```
 
 ## Development

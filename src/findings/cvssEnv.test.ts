@@ -3,9 +3,9 @@ import { findingMarkdown } from '../export/markdown';
 import { findingSlidesOf } from '../report/testing';
 import {
   cvssSeverity,
-  effectiveSeverity,
   type Finding,
   findingCvss,
+  findingSeverity,
   newFinding,
   sortForReport,
 } from './model';
@@ -29,13 +29,13 @@ describe('environmental score precedence', () => {
     expect(findingCvss(f)).toMatchObject({ kind: 'base', score: 9.8 });
     expect(findingCvss(lowered(f))).toMatchObject({ kind: 'environmental', score: 8.0 });
     expect(cvssSeverity(lowered(f))).toBe('High');
-    expect(effectiveSeverity(lowered(f))).toBe('High');
+    expect(findingSeverity(lowered(f))).toBe('High');
     // A severity override still wins over both.
     const overridden = {
       ...lowered(f),
       severityOverride: { severity: 'Low' as const, justification: 'Lab only' },
     };
-    expect(effectiveSeverity(overridden)).toBe('Low');
+    expect(findingSeverity(overridden)).toBe('Low');
   });
 
   it('sorts by the score in use', () => {
